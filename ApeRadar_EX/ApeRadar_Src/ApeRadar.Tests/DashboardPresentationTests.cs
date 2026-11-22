@@ -223,6 +223,47 @@ public sealed class DashboardPresentationTests
     }
 
     [Fact]
+    public void ShipGroupLines_FollowAdjacentVisibleRowsOnEachTeamOnlyForShipTypeSorts()
+    {
+        Player Ship(string name, string type, double winrate, bool marked, string team = "1")
+        {
+            Player ship = CreatePlayer(name, team, 1000, winrate, 1200, 40, 0.5, 1200);
+            ship.ShipType = type;
+            ship.IsCustomMarked = marked;
+            return ship;
+        }
+
+        Player firstCruiser = Ship("CA1", "Cruiser", 0.56, false);
+        firstCruiser.ShipBattles = 8;
+        var dashboard = CreateDashboard(
+            Ship("BB", "Battleship", 0.60, true), firstCruiser,
+            Ship("CA2", "Cruiser", 0.53, true), Ship("CA3", "Cruiser", 0.51, true),
+            Ship("DD", "Destroyer", 0.52, true), Ship("BB2", "Battleship", 0.58, true, "2"),
+            Ship("DD2", "Destroyer", 0.48, false, "2"));
+        string[] Boundaries(IReadOnlyList<DashboardPlayerRowViewModel> rows) =>
+            rows.Where(row => row.StartsShipGroup).Select(row => row.Player.Name).ToArray();
+
+        foreach (int mode in new[] { 0, 1, 2 })
+        {
+            dashboard.SetSortMode(mode);
+            Assert.Equal(new[] { "CA1", "DD" }, Boundaries(dashboard.Allies));
+            Assert.Equal(new[] { "DD2" }, Boundaries(dashboard.Enemies));
+        }
+        dashboard.SetFilter(true, DashboardRosterFilter.Marked);
+        Assert.Equal(new[] { "CA2", "DD" }, Boundaries(dashboard.Allies));
+        Assert.Equal(new[] { "DD2" }, Boundaries(dashboard.Enemies));
+        dashboard.SetFilter(true, DashboardRosterFilter.LowSample);
+        Assert.Same(firstCruiser, Assert.Single(dashboard.Allies).Player);
+        Assert.Empty(Boundaries(dashboard.Allies));
+        dashboard.SetFilter(false, DashboardRosterFilter.Marked);
+        Assert.Empty(Boundaries(dashboard.Enemies));
+        dashboard.SetFilter(true, DashboardRosterFilter.All);
+        Assert.Equal(new[] { "CA1", "DD" }, Boundaries(dashboard.Allies));
+        dashboard.SetSortMode(4);
+        Assert.Empty(Boundaries(dashboard.Allies));
+    }
+
+    [Fact]
     public void Filter_PreservesOriginalOrderAssignedAfterGlobalSort()
     {
         Player marked = CreatePlayer("Marked", "1", 1_000, 0.45, 800, 10, 0.42, 700);

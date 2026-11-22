@@ -172,6 +172,14 @@
         <Style x:Key="RosterRowStyle" TargetType="DataGridRow">
             <EventSetter Event="MouseEnter" Handler="RosterRow_MouseEnter"/>
             <EventSetter Event="MouseLeave" Handler="RosterRow_MouseLeave"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StartsShipGroup}" Value="True">
+                    <!-- Reuse the preceding gridline's space instead of moving the cells. -->
+                    <Setter Property="BorderBrush" Value="#B9C9D6"/>
+                    <Setter Property="BorderThickness" Value="0,1,0,0"/>
+                    <Setter Property="Margin" Value="0,-1,0,0"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="CellText" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center"/>

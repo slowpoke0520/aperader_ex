@@ -72,9 +72,23 @@ namespace ApeRadar.ViewModels
         }
     }
 
-    internal sealed class DashboardPlayerRowViewModel
+    internal sealed class DashboardPlayerRowViewModel : INotifyPropertyChanged
     {
         private const int VisibleBadgeLimit = 1;
+        private bool startsShipGroup;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public bool StartsShipGroup
+        {
+            get => startsShipGroup;
+            internal set
+            {
+                if (startsShipGroup == value) return;
+                startsShipGroup = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StartsShipGroup)));
+            }
+        }
 
         public int OriginalOrder { get; }
         public Player Player { get; }
@@ -365,13 +379,22 @@ namespace ApeRadar.ViewModels
             Enemies = Filter(allEnemies, enemyFilter);
         }
 
-        private static IReadOnlyList<DashboardPlayerRowViewModel> Filter(IReadOnlyList<DashboardPlayerRowViewModel> rows, DashboardRosterFilter filter) => filter switch
+        private IReadOnlyList<DashboardPlayerRowViewModel> Filter(IReadOnlyList<DashboardPlayerRowViewModel> rows, DashboardRosterFilter filter)
         {
-            DashboardRosterFilter.Marked => rows.Where(row => row.IsMarked).ToArray(),
-            DashboardRosterFilter.LowSample => rows.Where(row => row.IsShipLowSample).ToArray(),
-            DashboardRosterFilter.Anomaly => rows.Where(row => row.IsAnomaly).ToArray(),
-            _ => rows
-        };
+            var visible = filter switch
+            {
+                DashboardRosterFilter.Marked => rows.Where(row => row.IsMarked).ToArray(),
+                DashboardRosterFilter.LowSample => rows.Where(row => row.IsShipLowSample).ToArray(),
+                DashboardRosterFilter.Anomaly => rows.Where(row => row.IsAnomaly).ToArray(),
+                _ => rows
+            };
+            for (int i = 0; i < visible.Count; i++)
+            {
+                visible[i].StartsShipGroup = SortMode is 0 or 1 or 2 && i > 0 &&
+                    !string.Equals(visible[i - 1].Player.ShipType, visible[i].Player.ShipType, StringComparison.OrdinalIgnoreCase);
+            }
+            return visible;
+        }
 
         private void NotifyCounts()
         {
