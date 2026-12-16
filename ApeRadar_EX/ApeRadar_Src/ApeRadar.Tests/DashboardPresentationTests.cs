@@ -209,17 +209,22 @@ public sealed class DashboardPresentationTests
     }
 
     [Fact]
-    public void ComparisonDirection_UsesDisplayedPrecision()
+    public void ComparisonDifference_UsesDisplayedPrecision()
     {
         DashboardComparisonMetric equal = DashboardComparisonMetric.Percentage(0.50041, 0.50044, "WR");
+        DashboardComparisonMetric winrate = DashboardComparisonMetric.Percentage(0.586, 0.567, "WR");
         DashboardComparisonMetric ally = DashboardComparisonMetric.Integer(1_200.6, 1_200.4, "PR");
         DashboardComparisonMetric enemy = DashboardComparisonMetric.Integer(1_200.4, 1_200.6, "PR");
+        DashboardComparisonMetric midpoint = DashboardComparisonMetric.Integer(1_200.5, 1_200.4, "PR");
         DashboardComparisonMetric missing = DashboardComparisonMetric.Integer(null, 1_200, "PR");
 
-        Assert.Equal("=", equal.Direction);
-        Assert.Equal("←", ally.Direction);
-        Assert.Equal("→", enemy.Direction);
-        Assert.Equal("", missing.Direction);
+        Assert.Equal(("0", 0), (equal.DifferenceText, equal.DifferenceSign));
+        Assert.Equal(("+" + 1.9.ToString("0.0"), 1), (winrate.DifferenceText, winrate.DifferenceSign));
+        Assert.Equal(("+1", 1), (ally.DifferenceText, ally.DifferenceSign));
+        Assert.Equal(("−1", -1), (enemy.DifferenceText, enemy.DifferenceSign));
+        Assert.Equal(midpoint.AllyText, midpoint.EnemyText);
+        Assert.Equal(("0", 0), (midpoint.DifferenceText, midpoint.DifferenceSign));
+        Assert.Equal(("—", 0), (missing.DifferenceText, missing.DifferenceSign));
     }
 
     [Fact]

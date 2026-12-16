@@ -32,6 +32,7 @@ namespace ApeRadar.History
         Task<IReadOnlyDictionary<long, BattleAdvancedMetrics>> GetAdvancedMetricsAsync(IEnumerable<long> battleIds, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<BattleDamageBreakdown>> GetDamageBreakdownsAsync(long battleId, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<BattlePlayerRecord>> GetBattlePlayersAsync(long battleId, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<PlayerEncounter>> GetEncountersAsync(string server, string accountId, CancellationToken cancellationToken = default);
         Task<BattleReview?> GetBattleReviewAsync(long battleId, CancellationToken cancellationToken = default);
         Task SaveBattleReviewAsync(BattleReview review, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<ApiBattleInterval>> GetApiIntervalsAsync(HistoryQuery query, CancellationToken cancellationToken = default) =>

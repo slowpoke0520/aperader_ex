@@ -49,9 +49,9 @@ namespace ApeRadar.Utils
         static readonly string[] occupiedFileList = { @".\ApeRadar.exe", @".\libSkiaSharp.dll" };
         private static readonly SemaphoreSlim SoftwareUpdateGate = new(1, 1);
 
-        public static async Task<SoftwareUpdateCheckResult> CheckForSoftwareUpdates(bool installWhenFound = true, CancellationToken cancellationToken = default)
+        public static async Task<SoftwareUpdateCheckResult> CheckForSoftwareUpdates(bool installWhenFound = true, CancellationToken cancellationToken = default, string? channelOverride = null)
         {
-            SoftwareUpdateChannel channel = SoftwareReleaseSelector.ParseChannel(Properties.Settings.Default.SoftwareUpdateChannel);
+            SoftwareUpdateChannel channel = SoftwareReleaseSelector.ParseChannel(channelOverride ?? Properties.Settings.Default.SoftwareUpdateChannel);
             string currentVersion = Properties.Settings.Default.SoftwareVersion;
             if (!await SoftwareUpdateGate.WaitAsync(0, cancellationToken))
             {
@@ -116,6 +116,19 @@ namespace ApeRadar.Utils
                     };
                 }
 
+                // A settings or note dialog may have opened while the network request was pending.
+                Window? owner = Application.Current.MainWindow;
+                installWhenFound = installWhenFound && owner is { IsVisible: true, IsActive: true, IsEnabled: true };
+                if (installWhenFound)
+                {
+                    var prompt = new ConfirmActionWindow("UpdatePromptTitle",
+                        string.Format((string)Application.Current.FindResource("UpdatePromptBody"), currentVersion, softwareLatestVersion),
+                        "InstallNow", "UpdateLater")
+                    {
+                        Owner = owner
+                    };
+                    installWhenFound = prompt.ShowDialog() == true;
+                }
                 if (!installWhenFound)
                 {
                     string channelName = Application.Current.FindResource(channel == SoftwareUpdateChannel.Development

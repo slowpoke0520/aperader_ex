@@ -41,34 +41,52 @@ namespace ApeRadar.ViewModels
         string Label,
         string AllyText,
         string EnemyText,
-        string Direction,
-        bool HasBothValues)
+        string DifferenceText,
+        int DifferenceSign,
+        bool IsWinrate)
     {
         public int AllyValidCount { get; init; }
         public int EnemyValidCount { get; init; }
         public int AllyTotalCount { get; init; }
         public int EnemyTotalCount { get; init; }
         public string CoverageText => $"{AllyValidCount}/{AllyTotalCount} · {EnemyValidCount}/{EnemyTotalCount}";
+        public bool HasIncompleteCoverage => AllyValidCount < AllyTotalCount || EnemyValidCount < EnemyTotalCount;
+        public string SideCoverageText => $"{CoverageForSide(true)}  {CoverageForSide(false)}";
+        public string IncompleteCoverageText => (AllyValidCount < AllyTotalCount, EnemyValidCount < EnemyTotalCount) switch
+        {
+            (true, true) => SideCoverageText,
+            (true, false) => CoverageForSide(true),
+            (false, true) => CoverageForSide(false),
+            _ => ""
+        };
         public DashboardComparisonMetric WithCoverage(int allyValid, int allyTotal, int enemyValid, int enemyTotal) =>
             this with { AllyValidCount = allyValid, AllyTotalCount = allyTotal, EnemyValidCount = enemyValid, EnemyTotalCount = enemyTotal };
 
         public static DashboardComparisonMetric Percentage(double? ally, double? enemy, string label) =>
-            Create(label, ally, enemy, 3, value => value.ToString("P1", CultureInfo.CurrentCulture));
+            Create(label, ally, enemy, isWinrate: true);
 
         public static DashboardComparisonMetric Integer(double? ally, double? enemy, string label) =>
-            Create(label, ally, enemy, 0, value => Math.Round(value).ToString("0", CultureInfo.CurrentCulture));
+            Create(label, ally, enemy, isWinrate: false);
 
-        private static DashboardComparisonMetric Create(string label, double? ally, double? enemy, int digits, Func<double, string> formatter)
+        private string CoverageForSide(bool ally)
         {
-            string allyText = ally.HasValue ? formatter(ally.Value) : "—";
-            string enemyText = enemy.HasValue ? formatter(enemy.Value) : "—";
-            if (!ally.HasValue || !enemy.HasValue)
-                return new(label, allyText, enemyText, "", false);
+            string side = System.Windows.Application.Current?.TryFindResource(ally ? "DashboardMetricAllyShort" : "DashboardMetricEnemyShort") as string
+                ?? (ally ? "A" : "E");
+            return ally ? $"{side} {AllyValidCount}/{AllyTotalCount}" : $"{side} {EnemyValidCount}/{EnemyTotalCount}";
+        }
 
-            double left = Math.Round(ally.Value, digits, MidpointRounding.AwayFromZero);
-            double right = Math.Round(enemy.Value, digits, MidpointRounding.AwayFromZero);
-            string direction = left > right ? "←" : right > left ? "→" : "=";
-            return new(label, allyText, enemyText, direction, true);
+        private static DashboardComparisonMetric Create(string label, double? ally, double? enemy, bool isWinrate)
+        {
+            // Use the same precision for the averages and the difference shown below them.
+            double scale = isWinrate ? 1000 : 1;
+            double? left = ally.HasValue ? Math.Round(ally.Value * scale) : null;
+            double? right = enemy.HasValue ? Math.Round(enemy.Value * scale) : null;
+            string FormatAverage(double? value) =>
+                (value / scale)?.ToString(isWinrate ? "P1" : "0", CultureInfo.CurrentCulture) ?? "—";
+
+            double? difference = (left - right) / (isWinrate ? 10 : 1);
+            string differenceText = difference?.ToString(isWinrate ? "+0.0;−0.0;0" : "+0;−0;0", CultureInfo.CurrentCulture) ?? "—";
+            return new(label, FormatAverage(left), FormatAverage(right), differenceText, Math.Sign(difference ?? 0), isWinrate);
         }
     }
 
@@ -242,12 +260,12 @@ namespace ApeRadar.ViewModels
 
     internal sealed class DashboardSummary
     {
-        public DashboardTeamSummary Ally { get; init; } = new();
-        public DashboardTeamSummary Enemy { get; init; } = new();
-        public DashboardComparisonMetric ContextWinrate { get; init; } = DashboardComparisonMetric.Percentage(null, null, "");
-        public DashboardComparisonMetric ContextPr { get; init; } = DashboardComparisonMetric.Integer(null, null, "");
-        public DashboardComparisonMetric ShipWinrate { get; init; } = DashboardComparisonMetric.Percentage(null, null, "");
-        public DashboardComparisonMetric ShipPr { get; init; } = DashboardComparisonMetric.Integer(null, null, "");
+        public DashboardTeamSummary Ally { get; }
+        public DashboardTeamSummary Enemy { get; }
+        public DashboardComparisonMetric ContextWinrate { get; }
+        public DashboardComparisonMetric ContextPr { get; }
+        public DashboardComparisonMetric ShipWinrate { get; }
+        public DashboardComparisonMetric ShipPr { get; }
         public DashboardShipClassMatchup Carrier { get; init; } = new();
         public DashboardShipClassMatchup Destroyer { get; init; } = new();
         public bool HasKeyShipMatchup => Carrier.IsVisible || Destroyer.IsVisible;
@@ -256,6 +274,12 @@ namespace ApeRadar.ViewModels
         public bool CoverageInsufficient => new[] { Ally, Enemy }.Any(team =>
             Insufficient(team.ContextValidCount, team.TeamSize) || Insufficient(team.ShipValidCount, team.TeamSize) ||
             Insufficient(team.ContextPrValidCount, team.TeamSize) || Insufficient(team.ShipPrValidCount, team.TeamSize));
+        public string SharedCoverageText =>
+            ContextWinrate.HasIncompleteCoverage && !CoverageInsufficient &&
+            ContextWinrate.CoverageText == ContextPr.CoverageText &&
+            ContextWinrate.CoverageText == ShipWinrate.CoverageText &&
+            ContextWinrate.CoverageText == ShipPr.CoverageText
+                ? $"{Text("DashboardComparisonValidPlayers", "Valid players")}  {ContextWinrate.SideCoverageText}" : "";
         public string CoverageNotice => CoverageInsufficient
             ? Text("DashboardCoverageInsufficient", "Coverage is incomplete; comparisons are for reference only")
             : Text("DashboardCoverageSufficient", "Data coverage is sufficient");
@@ -263,6 +287,24 @@ namespace ApeRadar.ViewModels
             (CoverageInsufficient ? $" · {Text("DashboardCoverageLowShort", "Low coverage")}" : "");
         public string LowSampleObservation => $"{Text("DashboardObservationLowSample", "Low sample")}  {Ally.ShipLowSampleCount} · {Enemy.ShipLowSampleCount}";
         public string AnomalyObservation => $"{Text("DashboardObservationAnomaly", "Anomaly")}  {Ally.AnomalyCount} · {Enemy.AnomalyCount}";
+
+        public DashboardSummary(DashboardRosterContext context = DashboardRosterContext.Account,
+            DashboardTeamSummary? ally = null, DashboardTeamSummary? enemy = null)
+        {
+            Ally = ally ?? new();
+            Enemy = enemy ?? new();
+            bool account = context == DashboardRosterContext.Account;
+            ContextWinrate = DashboardComparisonMetric.Percentage(Ally.ContextWinrate, Enemy.ContextWinrate,
+                account ? Text("DashboardMetricAccountWinrate", "Account win rate") : Text("DashboardMetricTierWinrate", "Tier win rate"))
+                .WithCoverage(Ally.ContextValidCount, Ally.TeamSize, Enemy.ContextValidCount, Enemy.TeamSize);
+            ContextPr = DashboardComparisonMetric.Integer(Ally.ContextPr, Enemy.ContextPr,
+                account ? Text("DashboardMetricAccountPr", "Account PR") : Text("DashboardMetricTierPr", "Tier PR"))
+                .WithCoverage(Ally.ContextPrValidCount, Ally.TeamSize, Enemy.ContextPrValidCount, Enemy.TeamSize);
+            ShipWinrate = DashboardComparisonMetric.Percentage(Ally.ShipWinrate, Enemy.ShipWinrate, Text("DashboardMetricShipWinrate", "Ship win rate"))
+                .WithCoverage(Ally.ShipValidCount, Ally.TeamSize, Enemy.ShipValidCount, Enemy.TeamSize);
+            ShipPr = DashboardComparisonMetric.Integer(Ally.ShipPr, Enemy.ShipPr, Text("DashboardMetricShipPr", "Ship PR"))
+                .WithCoverage(Ally.ShipPrValidCount, Ally.TeamSize, Enemy.ShipPrValidCount, Enemy.TeamSize);
+        }
 
         private static bool Insufficient(int valid, int total) => total > 0 && valid * 3 < total * 2;
         private static string FormatCoverage(int valid, int total) =>
@@ -297,8 +339,7 @@ namespace ApeRadar.ViewModels
         public DashboardRosterFilter EnemyFilter => enemyFilter;
         public int SortMode => sortMode;
         public string ContextHeader => context == DashboardRosterContext.Account ? Text("DashboardContextAccount", "Account") : Text("DashboardContextTier", "Tier");
-        public string ContextSummaryTitle => context == DashboardRosterContext.Account
-            ? Text("DashboardSummaryAccount", "Account overview") : Text("DashboardSummaryTier", "Tier overview");
+        public bool IsRosterEmpty => allAllies.Count == 0 && allEnemies.Count == 0;
         public int AllyTotalCount => allAllies.Count;
         public int EnemyTotalCount => allEnemies.Count;
         public int AllyMarkedCount => allAllies.Count(row => row.IsMarked);
@@ -329,7 +370,6 @@ namespace ApeRadar.ViewModels
             context = value;
             NotifyPropertyChanged(nameof(Context));
             NotifyPropertyChanged(nameof(ContextHeader));
-            NotifyPropertyChanged(nameof(ContextSummaryTitle));
             Rebuild();
         }
 
@@ -349,18 +389,14 @@ namespace ApeRadar.ViewModels
             Rebuild();
         }
 
-        public void RefreshPresentation()
-        {
-            NotifyPropertyChanged(nameof(ContextSummaryTitle));
-            Rebuild();
-        }
+        public void RefreshPresentation() => Rebuild();
 
         private void Rebuild()
         {
             if (battlefield == null)
             {
                 allAllies = allEnemies = Array.Empty<DashboardPlayerRowViewModel>();
-                Summary = new();
+                Summary = new(context);
                 ApplyFilters();
                 return;
             }
@@ -398,6 +434,7 @@ namespace ApeRadar.ViewModels
 
         private void NotifyCounts()
         {
+            NotifyPropertyChanged(nameof(IsRosterEmpty));
             NotifyPropertyChanged(nameof(AllyTotalCount));
             NotifyPropertyChanged(nameof(EnemyTotalCount));
             NotifyPropertyChanged(nameof(AllyMarkedCount));

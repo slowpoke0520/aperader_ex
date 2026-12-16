@@ -38,6 +38,7 @@ namespace ApeRadar.Controls
             this.keepOpenWhileOverRow = keepOpenWhileOverRow;
             openTimer.Tick += OpenTimer_Tick;
             closeTimer.Tick += CloseTimer_Tick;
+            owner.ContextMenuOpening += (_, _) => Close();
             popup.CustomPopupPlacementCallback = PlacePopup;
             popup.Closed += (_, _) =>
             {
@@ -122,7 +123,7 @@ namespace ApeRadar.Controls
 
         private void ShowPendingRow()
         {
-            if (pendingRow == null || pendingTarget == null) return;
+            if (pendingRow == null || pendingTarget == null || pendingTarget.ContextMenu?.IsOpen == true) return;
             closeTimer.Stop();
             bool reanchor = popup.IsOpen && !ReferenceEquals(popup.PlacementTarget, pendingTarget);
             PopupAnimation animation = popup.PopupAnimation;

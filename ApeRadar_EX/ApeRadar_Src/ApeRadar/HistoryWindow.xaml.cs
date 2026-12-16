@@ -62,7 +62,39 @@ namespace ApeRadar
         }
 
         internal History.HistoryServices HistoryServices => historyServices;
+        internal long? InitialBattleId { get; init; }
         internal void SetAccountContext(string server,string account) => viewModel.SetAccountContext(server,account);
+
+        private void OpenEncounters(object sender, RoutedEventArgs e)
+        {
+            new EncounterWindow(historyServices, viewModel.SelectedServer?.Value, viewModel.SelectedAccount?.Value)
+                { Owner = this }.Show();
+        }
+
+        private async void OpenPlayerEncounter(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { DataContext: BattlePlayerRowViewModel { CanOpenEncounter: true } player } ||
+                viewModel.SelectedBattle?.Battle is not BattleRecord battle) return;
+            await RunSafeAsync(async () =>
+            {
+                string? id = battle.AccountId;
+                if (!HistoryBattleIdentity.KnownAccount(id) && !string.IsNullOrWhiteSpace(battle.AccountName))
+                {
+                    // Reuse the history filter's owner mapping even for details opened outside the current page.
+                    var accounts = await historyServices.Repository.GetAccountsAsync(battle.Server);
+                    if (!IsLoaded || viewModel.SelectedBattle?.Battle.Id != battle.Id) return;
+                    var matching = accounts.Where(x => x.Display.Equals(battle.AccountName, StringComparison.OrdinalIgnoreCase))
+                        .Select(x => x.Value).Distinct().ToArray();
+                    id = matching.Length == 1 ? matching[0] : null;
+                }
+                if (id == null || !PlayerEncounter.ValidPlayer($"{battle.Server}:{id}", id))
+                {
+                    MessageBox.Show(this, (string)FindResource("EncounterNoId"), (string)FindResource("EncounterTitle"));
+                    return;
+                }
+                new EncounterWindow(historyServices, battle.Server, id, player.PlayerKey) { Owner = this }.Show();
+            });
+        }
 
         private async void HistoryWindow_Closed(object? sender, EventArgs e)
         {
@@ -77,6 +109,12 @@ namespace ApeRadar
             {
                 await viewModel.InitializeAsync();
                 ready = true;
+                if (InitialBattleId is long id)
+                {
+                    await viewModel.OpenBattleAsync(id);
+                    if (viewModel.SelectedBattle?.Battle.Id != id)
+                        MessageBox.Show(this, (string)FindResource("EncounterMissing"), (string)FindResource("EncounterTitle"));
+                }
             });
         }
 
@@ -114,6 +152,18 @@ namespace ApeRadar
                 viewModel.ResetPage();
                 await RunSafeAsync(() => viewModel.ReloadAsync(debounce: true));
             }
+        }
+
+        private async void EmptyRecords_Click(object sender, RoutedEventArgs e)
+        {
+            if (!ready || filterRefreshInProgress) return;
+            filterRefreshInProgress = true;
+            try
+            {
+                viewModel.RelaxEmptyFilter();
+                await RunSafeAsync(() => viewModel.ReloadAsync());
+            }
+            finally { filterRefreshInProgress = false; }
         }
 
         private async void ResetFilters_Click(object sender, RoutedEventArgs e)
@@ -262,10 +312,25 @@ namespace ApeRadar
         private async void OpenData_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(() => { viewModel.OpenDataDirectory(); return System.Threading.Tasks.Task.CompletedTask; });
         private async void SaveReview_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.SaveReviewAsync);
 
+        private void SessionSelection_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (MergeSessionsButton == null || SplitSessionButton == null) return;
+            var sessions = SessionGrid.SelectedItems.Cast<SessionRowViewModel>().ToArray();
+            MergeSessionsButton.IsEnabled = CanMerge(sessions);
+            SplitSessionButton.IsEnabled = sessions.Length == 1 &&
+                SessionBattleGrid.SelectedItem is HistoryRowViewModel battle && CanSplit(sessions[0], battle);
+        }
+
+        internal static bool CanMerge(SessionRowViewModel[] rows) =>
+            rows.Length >= 2 && rows.All(row => row.Session.Server == rows[0].Session.Server && row.Session.AccountId == rows[0].Session.AccountId);
+
+        internal static bool CanSplit(SessionRowViewModel session, HistoryRowViewModel battle) =>
+            battle.Battle.SessionId == session.Session.Id && battle.Battle.StartedAt > session.Session.StartedAt;
+
         private async void MergeSessions_Click(object sender, RoutedEventArgs e)
         {
             SessionRowViewModel[] selected = SessionGrid.SelectedItems.Cast<SessionRowViewModel>().ToArray();
-            if (selected.Length < 2)
+            if (!CanMerge(selected))
             {
                 MessageBox.Show(FindResource("HistorySelectTwoSessions") as string, FindResource("HistoryMergeSessions") as string,
                     MessageBoxButton.OK, MessageBoxImage.Information);
@@ -278,7 +343,8 @@ namespace ApeRadar
 
         private async void SplitSession_Click(object sender, RoutedEventArgs e)
         {
-            if (viewModel.SelectedSessionBattle == null)
+            if (viewModel.SelectedSession == null || viewModel.SelectedSessionBattle == null ||
+                !CanSplit(viewModel.SelectedSession, viewModel.SelectedSessionBattle))
             {
                 MessageBox.Show(FindResource("HistorySelectSplitBattle") as string, FindResource("HistorySplitBeforeBattle") as string,
                     MessageBoxButton.OK, MessageBoxImage.Information);

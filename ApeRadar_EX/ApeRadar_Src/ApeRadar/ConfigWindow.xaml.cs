@@ -6,12 +6,13 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Forms;
+using WpfTextBox = System.Windows.Controls.TextBox;
 using ApeRadar.Models;
 using ApeRadar.Services;
 using ApeRadar.Utils;
 using ApeRadar.ViewModels;
 using Microsoft.Win32;
-using Newtonsoft.Json.Linq;
+using System.Linq;
 
 namespace ApeRadar
 {
@@ -135,15 +136,67 @@ namespace ApeRadar
             TxtSoftwareUpdateStatus.ToolTip = string.IsNullOrWhiteSpace(result.ReleaseNotes) ? null : result.ReleaseNotes;
         }
 
+        private WpfTextBox? invalidField;
+
+        private bool TryRate(WpfTextBox field, out double value, double limit = 100)
+        {
+            if (double.TryParse(field.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) &&
+                value >= 0 && value <= limit) return true;
+            ShowNumericError(field, limit == 100 ? "InvalidPercent" : "InvalidWeight");
+            return false;
+        }
+
+        private bool TryGames(WpfTextBox field, out int value)
+        {
+            if (int.TryParse(field.Text, out value) && value >= 0) return true;
+            ShowNumericError(field, "InvalidBattles");
+            return false;
+        }
+
+        private void ShowNumericError(WpfTextBox field, string messageKey)
+        {
+            invalidField = field;
+            var message = field.Name.StartsWith("TxtWeighted", StringComparison.Ordinal) ? WeightError : ThresholdError;
+            message.Text = (string)FindResource(messageKey);
+            message.Visibility = Visibility.Visible;
+            field.BorderBrush = message.Foreground;
+            field.ToolTip = message.Text;
+            navigationTarget = field;
+            navigationPage = WinrateSettingsTab;
+            ConfigTabs.SelectedItem = navigationPage;
+            FocusNavigationTarget();
+            field.SelectAll();
+            message.BringIntoView();
+        }
+
+        private void ClearNumericError()
+        {
+            if (invalidField == null) return;
+            invalidField.ClearValue(WpfTextBox.BorderBrushProperty);
+            invalidField.ToolTip = null;
+            invalidField = null;
+            WeightError.Visibility = ThresholdError.Visibility = Visibility.Collapsed;
+        }
+
         private int SaveSettings()
         {
             try
             {
-                if (double.TryParse(TxtApeWinrateThreshold.Text, out double ApeWinrateThreshold) & double.TryParse(TxtUnicumWinrateThreshold.Text, out double UnicumWinrateThreshold) & int.TryParse(TxtApeBattleCountThreshold.Text, out int ApeBattleCountThreshold) & int.TryParse(TxtUnicumBattleCountThreshold.Text, out int UnicumBattleCountThreshold) & double.TryParse(TxtWeightedWinrateAccountSoloWeightMultiplier.Text, out double WeightedWinrateAccountSoloWeightMultiplier) & double.TryParse(TxtWeightedWinrateAccountDiv2WeightMultiplier.Text, out double WeightedWinrateAccountDiv2WeightMultiplier) & double.TryParse(TxtWeightedWinrateAccountDiv3WeightMultiplier.Text, out double WeightedWinrateAccountDiv3WeightMultiplier) & double.TryParse(TxtWeightedWinrateShipMaxWeight.Text, out double WeightedWinrateShipMaxWeight) & int.TryParse(TxtWeightedWinrateShipBattlesAtMaxWeight.Text, out int WeightedWinrateShipBattlesAtMaxWeight))
+                ClearNumericError();
+                if (TryRate(TxtApeWinrateThreshold, out double ApeWinrateThreshold) &&
+                    TryRate(TxtUnicumWinrateThreshold, out double UnicumWinrateThreshold) &&
+                    TryGames(TxtApeBattleCountThreshold, out int ApeBattleCountThreshold) &&
+                    TryGames(TxtUnicumBattleCountThreshold, out int UnicumBattleCountThreshold) &&
+                    TryRate(TxtWeightedWinrateAccountSoloWeightMultiplier, out double WeightedWinrateAccountSoloWeightMultiplier, 10000) &&
+                    TryRate(TxtWeightedWinrateAccountDiv2WeightMultiplier, out double WeightedWinrateAccountDiv2WeightMultiplier, 10000) &&
+                    TryRate(TxtWeightedWinrateAccountDiv3WeightMultiplier, out double WeightedWinrateAccountDiv3WeightMultiplier, 10000) &&
+                    TryRate(TxtWeightedWinrateShipMaxWeight, out double WeightedWinrateShipMaxWeight) &&
+                    TryGames(TxtWeightedWinrateShipBattlesAtMaxWeight, out int WeightedWinrateShipBattlesAtMaxWeight))
                 {
-                    if (ApeWinrateThreshold < 0 || ApeWinrateThreshold > 100 || UnicumWinrateThreshold < 0 || UnicumWinrateThreshold > 100 || ApeBattleCountThreshold < 0 || UnicumBattleCountThreshold < 0 || WeightedWinrateAccountSoloWeightMultiplier < 0 || WeightedWinrateAccountSoloWeightMultiplier > 10000 || WeightedWinrateAccountDiv2WeightMultiplier < 0 || WeightedWinrateAccountDiv2WeightMultiplier > 10000 || WeightedWinrateAccountDiv3WeightMultiplier < 0 || WeightedWinrateAccountDiv3WeightMultiplier > 10000 || WeightedWinrateAccountSoloWeightMultiplier + WeightedWinrateAccountDiv2WeightMultiplier + WeightedWinrateAccountDiv3WeightMultiplier == 0 || WeightedWinrateShipMaxWeight < 0 || WeightedWinrateShipMaxWeight > 100 || WeightedWinrateShipBattlesAtMaxWeight < 0)
+                    if (WeightedWinrateAccountSoloWeightMultiplier + WeightedWinrateAccountDiv2WeightMultiplier + WeightedWinrateAccountDiv3WeightMultiplier == 0)
                     {
-                        return -1;
+                        ShowNumericError(TxtWeightedWinrateAccountSoloWeightMultiplier, "InvalidTotal");
+                        return -2;
                     }
 
                     if (!Directory.Exists(ComboBoxGamePath.Text) || !File.Exists($@"{ComboBoxGamePath.Text}\WorldOfWarships.exe"))
@@ -214,7 +267,21 @@ namespace ApeRadar
                     settingsDraft.Set(nameof(Properties.Settings.ShowLegacyPerformanceTag), ChkBoxShowLegacyPerformanceTag.IsChecked ?? false);
                     settingsDraft.Set(nameof(Properties.Settings.RosterPerformanceMetric), RosterPerformanceMetricExtensions.Parse(ComboBoxRosterPerformanceMetric.SelectedValue?.ToString()).ToSettingValue());
                     settingsDraft.Set(nameof(Properties.Settings.OutputTextUnlock), ChkBoxTextOutputUnlocked.IsChecked ?? false);
-                    settingsDraft.Commit(Properties.Settings.Default.Save);
+                    settingsDraft.Set(nameof(Properties.Settings.NoteQuickOptions),
+                        pendingQuickOptions ?? Properties.Settings.Default.NoteQuickOptions);
+                    try
+                    {
+                        settingsDraft.Commit(() => watchDraft.Save(WatchListPath, Properties.Settings.Default.Save));
+                    }
+                    catch (Exception ex) when (watchDraft.Changes.Any())
+                    {
+                        LogUtils.WriteError("Watch list save failed", ex);
+                        ConfigTabs.SelectedItem = WatchListTab;
+                        System.Windows.MessageBox.Show(this, (string)FindResource("WatchSaveFailed"), (string)FindResource("MsgBoxError"),
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return -2;
+                    }
+                    UpdateCurrentWatchPlayers();
                     ShipTypePresentation.RefreshOpenWindows();
                     if (Properties.Settings.Default.DebugMode)
                     {
@@ -228,7 +295,7 @@ namespace ApeRadar
                 }
                 else
                 {
-                    return -1;
+                    return -2;
                 }
             }
             catch (Exception ex)
@@ -238,49 +305,74 @@ namespace ApeRadar
             }
         }
 
+        private const string WatchListPath = @".\WatchList.json";
+        private WatchListDraft watchDraft = new(Array.Empty<Player>());
+        private string? pendingQuickOptions;
+
+        internal void SetWatchListPlayers(IEnumerable<Player> players)
+        {
+            watchDraft = new WatchListDraft(players);
+            RefreshWatchList();
+        }
+
         private void RefreshWatchList()
         {
-            JObject JObjectWatchList = WatchListUtils.ReadWatchList(@".\WatchList.json");
-
-            List<Player> WatchListPositive = new();
-            List<Player> WatchListNegtive = new();
-            List<Player> WatchListCheater = new();
-            List<Player> WatchListNote = new();
-            foreach (JProperty JPropertyServer in JObjectWatchList.Children())
+            if (WatchListGrid == null || WatchUndoButton == null) return;
+            Player[] matches = watchDraft.Search(WatchSearchBox.Text).ToArray();
+            Player[] filtered = matches;
+            void Filter(System.Windows.Controls.RadioButton button, string label, Func<Player, bool> include)
             {
-                if (JPropertyServer.Value.HasValues)
+                Player[] group = matches.Where(include).ToArray();
+                button.Content = $"{FindResource(label)}  {group.Length}";
+                if (button.IsChecked == true) filtered = group;
+            }
+            Filter(WatchFilterAll, "DashboardFilterAll", _ => true);
+            Filter(WatchFilterPositive, "LabelPositive", p => p.WatchStatus == WatchStatus.POSITIVE);
+            Filter(WatchFilterNegative, "LabelNegtive", p => p.WatchStatus == WatchStatus.NEGTIVE);
+            Filter(WatchFilterCheater, "LabelCheater", p => p.WatchStatus == WatchStatus.CHEATER);
+            Filter(WatchFilterNotes, "WatchFilterNotes", p => p.WatchStatus == WatchStatus.NONE && !p.IsCustomMarked && p.Note.Length > 0);
+            Filter(WatchFilterMarked, "WatchFilterMarked", p => p.IsCustomMarked);
+
+            WatchListGrid.ItemsSource = filtered;
+            int total = watchDraft.Search("").Count();
+            WatchResultCount.Text = string.Format((string)FindResource("WatchResultFormat"), filtered.Length, total);
+            WatchSearchHint.Visibility = WatchSearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            WatchClearSearch.Visibility = WatchSearchBox.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            WatchEmptyMessage.Visibility = filtered.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            WatchEmptyMessage.Text = (string)FindResource(total == 0 ? "WatchEmpty" : "WatchNotFound");
+            bool pending = watchDraft.Changes.Any() || pendingQuickOptions != null;
+            WatchSaveMessage.Text = (string)FindResource(pending ? "WatchPending" : "WatchSaveHint");
+            WatchUndoButton.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void WatchSearch_Changed(object sender, TextChangedEventArgs e) => RefreshWatchList();
+        private void WatchFilter_Checked(object sender, RoutedEventArgs e) => RefreshWatchList();
+
+        private void WatchClearSearch_Click(object sender, RoutedEventArgs e)
+        {
+            WatchSearchBox.Clear();
+            WatchSearchBox.Focus();
+        }
+
+        private void WatchUndo_Click(object sender, RoutedEventArgs e)
+        {
+            watchDraft.Revert();
+            pendingQuickOptions = null;
+            RefreshWatchList();
+        }
+
+        private void UpdateCurrentWatchPlayers()
+        {
+            if (Owner?.DataContext is not Battlefield battle) return;
+            foreach (Player edited in watchDraft.Changes)
+            {
+                foreach (Player active in battle.Allies.Concat(battle.Enemies).Where(p => p.Server == edited.Server && p.ID == edited.ID))
                 {
-                    foreach (JProperty JPropertyPlayer in JPropertyServer.Value.Children())
-                    {
-                        WatchStatus status = WatchStatusExt.GetStatusByName(JPropertyPlayer.Value["status"]!.Value<string>()!);
-                        string note = JPropertyPlayer.Value["note"]?.Value<string>() ?? "";
-                        Player player = new(JPropertyPlayer.Value["name"]!.Value<string>()!, JPropertyPlayer.Name, ServerExt.GetServerByName(JPropertyServer.Name), status)
-                        {
-                            Note = note
-                        };
-                        if (status == WatchStatus.POSITIVE)
-                        {
-                            WatchListPositive.Add(player);
-                        }
-                        else if (status == WatchStatus.NEGTIVE)
-                        {
-                            WatchListNegtive.Add(player);
-                        }
-                        else if (status == WatchStatus.CHEATER)
-                        {
-                            WatchListCheater.Add(player);
-                        }
-                        else if (!string.IsNullOrEmpty(note))
-                        {
-                            WatchListNote.Add(player);
-                        }
-                    }
+                    active.WatchStatus = edited.WatchStatus;
+                    active.Note = edited.Note;
+                    active.IsCustomMarked = edited.IsCustomMarked;
                 }
             }
-            DataGridWatchListPositive.ItemsSource = WatchListPositive;
-            DataGridWatchListNegtive.ItemsSource = WatchListNegtive;
-            DataGridWatchListCheater.ItemsSource = WatchListCheater;
-            DataGridWatchListNote.ItemsSource = WatchListNote;
         }
 
         private void AutoDetectGamePath()
@@ -333,11 +425,16 @@ namespace ApeRadar
             initialMainInterfaceStyle = NormalizeMainInterfaceStyle(Properties.Settings.Default.MainInterfaceStyle);
             settingsDraft = new SettingsDraft(Properties.Settings.Default);
             InitializeComponent();
+            InitializePreviews();
             Loaded += (_, _) => QueueNavigationFocus();
-            if (!initializeRuntime) return;
+            if (!initializeRuntime)
+            {
+                RefreshWatchList();
+                return;
+            }
             LoadSettings();
             AutoDetectGamePath();
-            RefreshWatchList();
+            SetWatchListPlayers(WatchListDraft.ReadPlayers(WatchListUtils.ReadWatchList(WatchListPath)));
         }
 
         private System.Windows.Controls.Control? navigationTarget;
@@ -350,7 +447,7 @@ namespace ApeRadar
                 SettingsDestination.GamePath => (GeneralSettingsTab, ComboBoxGamePath),
                 SettingsDestination.DataSource => (AdvancedSettingsTab, ComboBoxAPIType),
                 SettingsDestination.RosterAppearance => (AppearanceSettingsTab, ChkBoxShowAccountRosterColumn),
-                SettingsDestination.Updates => (AdvancedSettingsTab, ComboBoxSoftwareUpdateChannel),
+                SettingsDestination.Updates => (GeneralSettingsTab, ComboBoxSoftwareUpdateChannel),
                 _ => (GeneralSettingsTab, ComboBoxServer)
             };
             navigationTarget = navigation.Target;
@@ -422,6 +519,8 @@ namespace ApeRadar
             switch (ConfigTabs.SelectedIndex)
             {
                 case 0:
+                    ChkBoxCheckForUpdatesOnStartup.IsChecked = Default<bool>(nameof(Properties.Settings.CheckForUpdatesOnStartup));
+                    ComboBoxSoftwareUpdateChannel.SelectedValue = SoftwareReleaseSelector.NormalizeChannelSetting(Default<string>(nameof(Properties.Settings.SoftwareUpdateChannel)));
                     ComboBoxGamePath.Text = Default<string>(nameof(Properties.Settings.GamePath));
                     ChkBoxSecondaryServerEnabled.IsChecked = Default<bool>(nameof(Properties.Settings.SecondaryServerEnabled));
                     ComboBoxSecondaryServer.SelectedValue = Default<string>(nameof(Properties.Settings.SecondaryServer));
@@ -430,6 +529,7 @@ namespace ApeRadar
                     ComboBoxShipNameLanguage.SelectedValue = Default<string>(nameof(Properties.Settings.ShipNameLanguage));
                     break;
                 case 1:
+                    ComboBoxMainInterfaceStyle.SelectedValue = NormalizeMainInterfaceStyle(Default<string>(nameof(Properties.Settings.MainInterfaceStyle)));
                     ComboBoxColorStyle.SelectedIndex = Default<int>(nameof(Properties.Settings.ColorStyle));
                     TxtApeIcon.Text = Default<string>(nameof(Properties.Settings.ApeIcon));
                     TxtUnicumIcon.Text = Default<string>(nameof(Properties.Settings.UnicumIcon));
@@ -485,13 +585,10 @@ namespace ApeRadar
                     TxtOutputTextTemplateParticularPlayerStatistics.Text = Default<string>(nameof(Properties.Settings.OutputTextTemplateParticularPlayerStatistics));
                     break;
                 case 6:
-                    ComboBoxSoftwareUpdateChannel.SelectedValue = SoftwareReleaseSelector.NormalizeChannelSetting(Default<string>(nameof(Properties.Settings.SoftwareUpdateChannel)));
-                    ComboBoxMainInterfaceStyle.SelectedValue = NormalizeMainInterfaceStyle(Default<string>(nameof(Properties.Settings.MainInterfaceStyle)));
                     ComboBoxAPIType.SelectedValue = Default<string>(nameof(Properties.Settings.APITypeSelection));
                     TxtWgApplicationId.Text = Default<string>(nameof(Properties.Settings.WgApplicationId));
                     ChkBoxEnableYuyukoAPIPush.IsChecked = Default<bool>(nameof(Properties.Settings.YuyukoAPIPushEnabled));
                     ChkBoxEnableDebugMode.IsChecked = Default<bool>(nameof(Properties.Settings.DebugMode));
-                    ChkBoxCheckForUpdatesOnStartup.IsChecked = Default<bool>(nameof(Properties.Settings.CheckForUpdatesOnStartup));
                     ChkBoxShowExperimentalReplayMetrics.IsChecked = Default<bool>(nameof(Properties.Settings.ShowExperimentalReplayMetrics));
                     break;
             }
@@ -528,80 +625,135 @@ namespace ApeRadar
             ChkBoxAutoCopy.IsChecked = false;
         }
 
-        private void BtnInsertGeneralStatistics_Click(object sender, RoutedEventArgs e)
+        private void BtnInsertGeneralStatistics_Click(object sender, RoutedEventArgs e) =>
+            InsertTag(TxtOutputTextTemplateGeneralStatistics, ComboBoxTagInsertGeneralStatistics.SelectedValue);
+
+        private void BtnInsertParticularPlayerStatistics_Click(object sender, RoutedEventArgs e) =>
+            InsertTag(TxtOutputTextTemplateParticularPlayerStatistics, ComboBoxTagInsertParticularPlayerStatistics.SelectedValue);
+
+        internal static void InsertTag(WpfTextBox editor, object? value)
         {
-            int tempIndex = TxtOutputTextTemplateGeneralStatistics.CaretIndex;
-            TxtOutputTextTemplateGeneralStatistics.Text = TxtOutputTextTemplateGeneralStatistics.Text.Insert(tempIndex, $"{{{ComboBoxTagInsertGeneralStatistics.SelectedValue}}}");
-            TxtOutputTextTemplateGeneralStatistics.CaretIndex = tempIndex;
+            if (value is not string tag || tag.Length == 0) return;
+            int start = editor.SelectionStart;
+            string token = $"{{{tag}}}";
+            editor.SelectedText = token;
+            editor.Focus();
+            editor.Select(start + token.Length, 0);
         }
 
-        private void BtnInsertParticularPlayerStatistics_Click(object sender, RoutedEventArgs e)
+        private void InitializePreviews()
         {
-            int tempIndex = TxtOutputTextTemplateParticularPlayerStatistics.CaretIndex;
-            TxtOutputTextTemplateParticularPlayerStatistics.Text = TxtOutputTextTemplateParticularPlayerStatistics.Text.Insert(tempIndex, $"{{{ComboBoxTagInsertParticularPlayerStatistics.SelectedValue}}}");
-            TxtOutputTextTemplateParticularPlayerStatistics.CaretIndex = tempIndex;
+            ComboBoxMainInterfaceStyle.SelectionChanged += (_, _) => UpdateSkillPreview();
+            ComboBoxRosterPerformanceMetric.SelectionChanged += (_, _) => UpdateSkillPreview();
+            ComboBoxWinrateTypeSelect.SelectionChanged += (_, _) => UpdateSkillPreview();
+            ChkBoxShowPerformanceRosterColumn.Checked += (_, _) => UpdateSkillPreview();
+            ChkBoxShowPerformanceRosterColumn.Unchecked += (_, _) => UpdateSkillPreview();
+            ComboBoxSoftwareUpdateChannel.SelectionChanged += (_, _) => UpdateSoftwareUpdateStatus();
+            WinrateSettingsTab.AddHandler(WpfTextBox.TextChangedEvent, new TextChangedEventHandler((_, _) =>
+            {
+                ClearNumericError();
+                UpdateTextPreviews();
+            }));
+            foreach (var editor in new[] { TxtOutputTextTemplateGeneralStatistics, TxtOutputTextTemplateParticularPlayerStatistics, TxtDelimiter })
+                editor.TextChanged += (_, _) => UpdateTextPreviews();
+            foreach (var option in new[] { ChkBoxShortMode, ChkBoxExcludeYourself })
+            {
+                option.Checked += (_, _) => UpdateTextPreviews();
+                option.Unchecked += (_, _) => UpdateTextPreviews();
+            }
+            UpdateSkillPreview();
+            UpdateTextPreviews();
         }
 
-
-        private void ContextMenuAddToWatchListPositive_Click(object sender, RoutedEventArgs e)
+        private void UpdateSkillPreview()
         {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.POSITIVE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            string selected = NormalizeMainInterfaceStyle(ComboBoxMainInterfaceStyle.SelectedValue?.ToString());
+            ActiveInterfaceHint.Text = string.Format((string)FindResource("InterfaceInUse"), FindResource("CurrentStyle" + initialMainInterfaceStyle));
+            if (selected != initialMainInterfaceStyle)
+                ActiveInterfaceHint.Text += " · " + FindResource("MainInterfaceRestartHint");
+            bool visible = ChkBoxShowPerformanceRosterColumn.IsChecked == true;
+            ComboBoxRosterPerformanceMetric.IsEnabled = ChkBoxShowLegacyPerformanceTag.IsEnabled = visible;
+            bool usePr = !Equals(ComboBoxRosterPerformanceMetric.SelectedValue, "Winrate");
+            bool weighted = ComboBoxWinrateTypeSelect.SelectedIndex == 1;
+            string number = usePr ? "PR 1700" : weighted ? "WWR 55.0%" : "WR 52.0%";
+            string band = usePr || weighted ? "RosterSkillVeryGood" : "RosterSkillGood";
+            SkillPreviewValue.Text = visible ? $"{number}   ·   {FindResource(band)}" : (string)FindResource("HiddenSkillPreview");
+        }
+
+        // Previews use fictional data only. Substitutions never write the draft to application settings.
+        private void UpdateTextPreviews()
+        {
+            string summary = TxtOutputTextTemplateGeneralStatistics.Text;
+            string delimiter = TxtDelimiter.Text.Length == 0 ? " " : TxtDelimiter.Text;
+            string Entry(string ship, string name) => ChkBoxShortMode.IsChecked == true ? ship : $"{ship}({name})";
+            string Rate(WpfTextBox field) => double.TryParse(field.Text, out double percent) && percent >= 0 && percent <= 100
+                ? (percent / 100).ToString("P1") : "—";
+            summary = summary.Replace("{ApeWinrateThreshold}", Rate(TxtApeWinrateThreshold))
+                .Replace("{UnicumWinrateThreshold}", Rate(TxtUnicumWinrateThreshold));
+            foreach (string team in new[] { "Ally", "Enemy" })
+            {
+                bool ally = team == "Ally";
+                summary = summary.Replace("{" + team + "AvgAccountWinrate}", (ally ? .524 : .508).ToString("P2"))
+                    .Replace("{" + team + "AvgWeightedWinrate}", (ally ? .537 : .513).ToString("P2"))
+                    .Replace("{" + team + "AvgBattles}", (ally ? 6184.3 : 6264.8).ToString("F1"))
+                    .Replace("{" + team + "AvgPR}", ally ? "1470" : "1290");
+                foreach (string tag in new[] { "Ape", "Unicum", "Hidden", "PositiveWatch", "NegtiveWatch", "CheaterWatch" })
+                {
+                    string[] players = tag switch
+                    {
+                        "Ape" => new[] { ally ? Entry("Kongo", "Echo") : Entry("Fuso", "Sky") },
+                        "Unicum" when ally && ChkBoxExcludeYourself.IsChecked != true => new[] { Entry("Yamato", "Sora"), Entry("Mogami", "Wave") },
+                        "Unicum" => new[] { ally ? Entry("Mogami", "Wave") : Entry("Zao", "Cloud") },
+                        "Hidden" when !ally => new[] { Entry("Hipper", "Reef") },
+                        "PositiveWatch" when ally => new[] { Entry("Mogami", "Wave") },
+                        _ => Array.Empty<string>()
+                    };
+                    string prefix = "{" + team + tag;
+                    summary = summary.Replace(prefix + "List}", players.Length == 0 ? (string)FindResource("StringNone") : string.Join(delimiter, players))
+                        .Replace(prefix + "Count}", players.Length.ToString());
+                }
+            }
+            for (int i = summary.Length / 140; i > 0; i--) summary = summary.Insert(i * 140, "\n\n");
+            GeneralStatisticsPreview.Text = summary;
+            ParticularPlayerStatisticsPreview.Text = TxtOutputTextTemplateParticularPlayerStatistics.Text
+                .Replace("{PlayerName}", "Sora").Replace("{ClanTag}", "[SEA]").Replace("{ShipName}", "Yamato")
+                .Replace("{AccountBattles}", "5200").Replace("{ShipBattles}", "165")
+                .Replace("{AccountWinrate}", .602.ToString("P2")).Replace("{WeightedWinrate}", .581.ToString("P2"))
+                .Replace("{ShipWinrate}", .576.ToString("P2")).Replace("{ShipAvgDmg}", "86400")
+                .Replace("{PR}", "1920").Replace("{Note}", (string)FindResource("SamplePlayerNote"));
+        }
+
+        private void ChangeWatchStatus(object sender, WatchStatus status)
+        {
+            if (sender is not FrameworkElement { DataContext: Player player }) return;
+            player.WatchStatus = status;
             RefreshWatchList();
         }
 
-        private void ContextMenuAddToWatchListNegtive_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.NEGTIVE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
-            RefreshWatchList();
-        }
-
-        private void ContextMenuAddToWatchListCheater_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.CHEATER;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
-            RefreshWatchList();
-        }
-
-        private void ContextMenuRemoveFromWatchList_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.NONE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
-            RefreshWatchList();
-        }
+        private void ContextMenuAddToWatchListPositive_Click(object sender, RoutedEventArgs e) => ChangeWatchStatus(sender, WatchStatus.POSITIVE);
+        private void ContextMenuAddToWatchListNegtive_Click(object sender, RoutedEventArgs e) => ChangeWatchStatus(sender, WatchStatus.NEGTIVE);
+        private void ContextMenuAddToWatchListCheater_Click(object sender, RoutedEventArgs e) => ChangeWatchStatus(sender, WatchStatus.CHEATER);
+        private void ContextMenuRemoveFromWatchList_Click(object sender, RoutedEventArgs e) => ChangeWatchStatus(sender, WatchStatus.NONE);
 
         private void ContextMenuEditNote_Click(object sender, RoutedEventArgs e)
         {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            NoteEditWindow noteEditWindow = new(p!.Name)
-            {
-                Owner = this,
-                NoteText = p.Note
-            };
-            if (noteEditWindow.ShowDialog() == true)
-            {
-                p.Note = noteEditWindow.NoteText;
-                WatchListUtils.SaveWatchListNote(p, @".\WatchList.json");
-                RefreshWatchList();
-            }
+            if (sender is not FrameworkElement { DataContext: Player player }) return;
+            NoteEditWindow editor = new(player.Name) { Owner = this, NoteText = player.Note };
+            editor.BeginWatchEdit(player, pendingQuickOptions ?? Properties.Settings.Default.NoteQuickOptions);
+            if (editor.ShowDialog() != true) return;
+            player.Note = editor.NoteText;
+            player.WatchStatus = editor.SelectedWatchStatus;
+            player.IsCustomMarked = editor.IsMarked;
+            pendingQuickOptions = editor.QuickOptionsValue == Properties.Settings.Default.NoteQuickOptions
+                ? null : editor.QuickOptionsValue;
+            RefreshWatchList();
         }
 
         private void ContextMenuClearNote_Click(object sender, RoutedEventArgs e)
         {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            p!.Note = "";
-            WatchListUtils.SaveWatchListNote(p, @".\WatchList.json");
+            if (sender is not FrameworkElement { DataContext: Player player } ||
+                !NoteEditWindow.ConfirmClear(this, player.Name)) return;
+            player.Note = "";
             RefreshWatchList();
         }
 
@@ -621,12 +773,14 @@ namespace ApeRadar
 
         private async void BtnCheckForUpdates_Click(object sender, RoutedEventArgs e)
         {
-            BtnCheckForUpdates.IsEnabled = false;
+            BtnCheckForUpdates.IsEnabled = ComboBoxSoftwareUpdateChannel.IsEnabled = false;
             string checkingFormat = TryFindResource("SoftwareUpdateStatusChecking") as string ?? "Checking from {0}…";
             TxtSoftwareUpdateStatus.Text = string.Format(checkingFormat, Properties.Settings.Default.SoftwareVersion);
             try
             {
-                SoftwareUpdateCheckResult result = await SoftwareUpdateUtils.CheckForSoftwareUpdates();
+                SoftwareUpdateCheckResult result = await SoftwareUpdateUtils.CheckForSoftwareUpdates(
+                    installWhenFound: false, channelOverride: ComboBoxSoftwareUpdateChannel.SelectedValue?.ToString());
+                if (!IsVisible) return;
                 UpdateSoftwareUpdateStatus(result);
                 if (result.Status == SoftwareUpdateCheckStatus.UpToDate)
                 {
@@ -635,7 +789,7 @@ namespace ApeRadar
             }
             finally
             {
-                BtnCheckForUpdates.IsEnabled = true;
+                BtnCheckForUpdates.IsEnabled = ComboBoxSoftwareUpdateChannel.IsEnabled = true;
             }
         }
 

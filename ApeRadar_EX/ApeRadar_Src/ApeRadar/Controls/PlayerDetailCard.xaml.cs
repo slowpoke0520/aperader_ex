@@ -1,3 +1,5 @@
+using ApeRadar.Models;
+using ApeRadar.ViewModels;
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,6 +11,14 @@ namespace ApeRadar.Controls
         public PlayerDetailCard()
         {
             InitializeComponent();
+        }
+
+        internal event Action<Player>? EncounterRequested;
+
+        private void EncounterButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is PlayerDetailCardViewModel detail)
+                EncounterRequested?.Invoke(detail.Player);
         }
 
         protected override Size MeasureOverride(Size constraint)

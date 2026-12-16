@@ -28,6 +28,7 @@ namespace ApeRadar.Controls
         WatchPositive,
         WatchNegative,
         WatchCheater,
+        Encounter,
         WatchRemove
     }
 
@@ -63,6 +64,7 @@ namespace ApeRadar.Controls
         internal event EventHandler? RefreshRequested;
         internal event EventHandler? OpenReplayRequested;
         internal event EventHandler? HistoryRequested;
+        internal event EventHandler? EncountersRequested;
         internal event Action<SettingsDestination>? SettingsRequested;
         internal event EventHandler? UpdateRequested;
         internal event EventHandler? ScreenshotRequested;
@@ -76,6 +78,8 @@ namespace ApeRadar.Controls
             detailPopup = new PlayerDetailPopupController<DashboardPlayerRowViewModel>(
                 PlayerDetailPopup, PlayerDetailBorder, PlayerDetailCardContent, this, AlliesGrid,
                 row => new PlayerDetailCardViewModel(row.Player, row.StatusBadges), openIfTargetHovered: true);
+            PlayerDetailCardContent.EncounterRequested += player =>
+                PlayerActionRequested?.Invoke(this, new DashboardPlayerActionEventArgs(DashboardPlayerAction.Encounter, player));
             DataContextChanged += DashboardMainView_DataContextChanged;
             Loaded += (_, _) =>
             {
@@ -114,6 +118,7 @@ namespace ApeRadar.Controls
             Style skillHeader = new(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader), (Style)FindResource("DashboardMetricHeader"));
             skillHeader.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, fullBasis));
             AllyPerformanceColumn.HeaderStyle = EnemyPerformanceColumn.HeaderStyle = skillHeader;
+            if (IsLoaded) UpdateResponsiveLayout();
         }
 
         internal void UpdateSessionSummary(string text, string tooltip)
@@ -124,6 +129,12 @@ namespace ApeRadar.Controls
             CompactSessionButton.ToolTip = tooltip;
         }
 
+        internal void SetCheckingUpdate(bool checking)
+        {
+            UpdateNavButton.IsEnabled = !checking;
+            if (IsLoaded) UpdateResponsiveLayout();
+        }
+
         internal void SetRosterInputEnabled(bool enabled)
         {
             RefreshButton.IsEnabled = enabled;
@@ -132,6 +143,7 @@ namespace ApeRadar.Controls
 
         internal void UpdateBattlefield(Battlefield battlefield)
         {
+            RefreshChartHeading();
             DashboardWinrateChart.Series = ChartUtils.GetWinrateChartSeries(battlefield, Properties.Settings.Default.WinrateChartType);
             DashboardWinrateChart.Sections = ChartUtils.GetWinrateChartSections(battlefield, Properties.Settings.Default.WinrateChartType);
             DashboardKdeChart.Series = ChartUtils.GetKDEChartSeries(battlefield);
@@ -140,6 +152,7 @@ namespace ApeRadar.Controls
 
         internal void RefreshLocalizedSelectors()
         {
+            RefreshChartHeading();
             GamePathStatusText.GetBindingExpression(TextBlock.TextProperty)?.UpdateTarget();
             suppressSelectors = true;
             UpdateCompactMetricWidths();
@@ -179,14 +192,31 @@ namespace ApeRadar.Controls
         private void AddSort(int value, string resource, string fallback) =>
             SortCombo.Items.Add(new ListItem { Content = Find(resource, fallback), Value = value.ToString() });
 
+        private void RefreshChartHeading()
+        {
+            string sortKey = Properties.Settings.Default.WinrateChartType switch
+            {
+                1 => "ShipTierAndShipTypeAndWinrateDescending",
+                2 => "ShipTypeAndWinrateDescending",
+                3 => "ShipTierAndWinrateDescending",
+                4 => "WinrateDescending",
+                5 => "WinrateAscending",
+                _ => "ShipTypeAndShipTierAndWinrateDescending"
+            };
+            string metric = Properties.Settings.Default.WinrateTypeUsed == 0
+                ? Find("RosterPerformanceAccountWinrate", "Account win rate")
+                : Find("RosterPerformanceWeightedWinrate", "Weighted win rate");
+            ChartHeading.Text = metric + " · " + Find("ComboBoxItemChartType" + sortKey, "");
+        }
+
         private void InitializeCharts()
         {
             DashboardWinrateChart.Tooltip = new ShipAwareChartTooltip();
             string chartFontFamily = ChartFontUtils.Resolve(DashboardWinrateChart.FontFamily);
             DashboardWinrateChart.TooltipTextPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily };
             DashboardWinrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
-            DashboardWinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => d.ToString("p1"), LabelsPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
-            DashboardKdeChart.XAxes = new Axis[] { new Axis { Labeler = d => d.ToString("p1"), LabelsPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily }, SeparatorsPaint = new SolidColorPaint(SKColors.LightGray), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
+            DashboardWinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => d.ToString("p1"), LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
+            DashboardKdeChart.XAxes = new Axis[] { new Axis { Labeler = d => d.ToString("p1"), LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, SeparatorsPaint = new SolidColorPaint(ChartUtils.GridLineColor), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
             DashboardKdeChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
         }
 
@@ -281,13 +311,20 @@ namespace ApeRadar.Controls
         private void UpdateResponsiveLayout()
         {
             UpdateCompactMetricWidths();
-            DashboardLayout layout = DashboardLayoutCalculator.Calculate(ActualWidth, ActualHeight);
+            double metrics = AlliesGrid.Columns.Skip(1).Where(c => c.Visibility == Visibility.Visible).Sum(c => c.MinWidth);
+            DashboardLayout layout = DashboardLayoutCalculator.Calculate(ActualWidth, ActualHeight, metrics);
+            // Cap the star column when the nav rail changes width in the same layout pass.
+            double teamWidth = (ActualWidth - layout.SidebarWidth - layout.PageMargin.Left - layout.PageMargin.Right - 12) / 2;
+            double budget = teamWidth - metrics - (layout.FitsFullRoster ? 0 : SystemParameters.VerticalScrollBarWidth);
+            AlliesGrid.Columns[0].MaxWidth = EnemiesGrid.Columns[0].MaxWidth =
+                Math.Max(AlliesGrid.Columns[0].MinWidth, Math.Floor(budget));
             bool compactSidebar = layout.CompactSidebar;
             SidebarColumn.Width = new GridLength(layout.SidebarWidth);
             NavBattleGroupText.Visibility = NavToolsGroupText.Visibility = compactSidebar || layout.CompactHeight ? Visibility.Collapsed : Visibility.Visible;
             BrandText.Visibility = compactSidebar ? Visibility.Collapsed : Visibility.Visible;
             NavBattleText.Visibility = compactSidebar ? Visibility.Collapsed : Visibility.Visible;
             NavHistoryText.Visibility = compactSidebar ? Visibility.Collapsed : Visibility.Visible;
+            NavEncounterText.Visibility = NavHistoryText.Visibility;
             NavAnalysisText.Visibility = compactSidebar ? Visibility.Collapsed : Visibility.Visible;
             NavReplayText.Visibility = compactSidebar ? Visibility.Collapsed : Visibility.Visible;
             NavSettingsText.Visibility = compactSidebar ? Visibility.Collapsed : Visibility.Visible;
@@ -300,33 +337,33 @@ namespace ApeRadar.Controls
             Grid.SetRow(HelpNavButton, compactSidebar ? 1 : 0);
             if (compactSidebar)
             {
-                UpdateNavButton.Content = "↑";
+                UpdateNavButton.Content = UpdateNavButton.IsEnabled ? "↑" : "…";
                 HelpNavButton.Content = "?";
             }
             else
             {
-                UpdateNavButton.SetResourceReference(ContentControl.ContentProperty, "BtnSoftwareUpdate");
+                UpdateNavButton.SetResourceReference(ContentControl.ContentProperty, UpdateNavButton.IsEnabled ? "BtnSoftwareUpdate" : "CheckInProgress");
                 HelpNavButton.SetResourceReference(ContentControl.ContentProperty, "DashboardHelp");
             }
             MainContentGrid.Margin = layout.PageMargin;
             BrandRow.Height = new GridLength(layout.CompactHeight ? 52 : 72);
             BrandHeaderGrid.Margin = new Thickness(14, layout.CompactHeight ? 8 : 12, 14, layout.CompactHeight ? 8 : 12);
+            // At 200% scale the sidebar can be under 360 DIPs tall. Keep its footer reachable.
+            bool shortSidebar = compactSidebar && ActualHeight < 400;
+            double navMargin = shortSidebar ? 0 : layout.CompactHeight ? 1 : 2;
             foreach (Button button in NavigationButtons.Children.OfType<Button>())
             {
-                button.Height = layout.CompactHeight ? 32 : 44;
-                button.Margin = new Thickness(8, layout.CompactHeight ? 1 : 2, 8, layout.CompactHeight ? 1 : 2);
+                button.MinHeight = shortSidebar ? 24 : 32;
+                button.Height = shortSidebar ? 24 : layout.CompactHeight ? 32 : 44;
+                button.Margin = new Thickness(8, navMargin, 8, navMargin);
+                button.Padding = new Thickness(compactSidebar ? 0 : 12, 0, 0, 0);
+                button.HorizontalContentAlignment = compactSidebar ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             }
             BattleHeading.Margin = new Thickness(0, 0, 0, layout.CompactHeight ? 0 : 4);
             ((Grid)MainContentGrid.Parent).RowDefinitions[0].Height = new GridLength(layout.CompactHeight ? 36 : DashboardLayout.TopBarHeight);
             MainContentGrid.RowDefinitions[0].Height = new GridLength(layout.CompactHeight ? 32 : DashboardLayout.HeadingHeight);
             MainContentGrid.RowDefinitions[1].Height = new GridLength(DashboardLayout.SummaryHeight);
             MainContentGrid.RowDefinitions[2].Height = new GridLength(DashboardLayout.ToolbarHeight);
-            ComparisonCard.Height = DashboardLayout.SummaryHeight;
-            bool compactSummary = ActualWidth < 1000;
-            SummaryContextCaptionColumn.Width = SummaryShipCaptionColumn.Width = new GridLength(compactSummary ? 64 : 100);
-            SummaryContextTitle.FontSize = SummaryShipTitle.FontSize = compactSummary ? 13 : 16;
-            SummaryContextCaption.Padding = SummaryShipCaption.Padding = new Thickness(compactSummary ? 4 : 8, 0, compactSummary ? 4 : 8, 0);
-            SummaryContextHint.Visibility = SummaryShipHint.Visibility = compactSummary ? Visibility.Collapsed : Visibility.Visible;
             BattleMetadataText.Visibility = ActualWidth < 1240 ? Visibility.Collapsed : Visibility.Visible;
             LastUpdatedPanel.Visibility = ActualWidth < 1120 ? Visibility.Collapsed : Visibility.Visible;
             StatusLabel.Visibility = ActualWidth < 900 ? Visibility.Collapsed : Visibility.Visible;
@@ -418,10 +455,16 @@ namespace ApeRadar.Controls
             SettingsRequested?.Invoke(destination);
         }
 
-        private void Status_Click(object sender, RoutedEventArgs e) => NotificationPopup.IsOpen = !NotificationPopup.IsOpen;
+        private void Status_Click(object sender, RoutedEventArgs e)
+        {
+            NotificationPopup.IsOpen = !NotificationPopup.IsOpen;
+            if (NotificationPopup.IsOpen && NotificationList.Items.Count > 0)
+                NotificationList.ScrollIntoView(NotificationList.Items[NotificationList.Items.Count - 1]);
+        }
         private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         private void OpenReplay_Click(object sender, RoutedEventArgs e) => OpenReplayRequested?.Invoke(this, EventArgs.Empty);
         private void History_Click(object sender, RoutedEventArgs e) => HistoryRequested?.Invoke(this, EventArgs.Empty);
+        private void Encounters_Click(object sender, RoutedEventArgs e) => EncountersRequested?.Invoke(this, EventArgs.Empty);
         private void Settings_Click(object sender, RoutedEventArgs e) => RequestSettings(SettingsDestination.General);
         private void Update_Click(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke(this, EventArgs.Empty);
         private void Screenshot_Click(object sender, RoutedEventArgs e) => ScreenshotRequested?.Invoke(this, EventArgs.Empty);
@@ -439,6 +482,38 @@ namespace ApeRadar.Controls
         private ContextMenu CreatePlayerContextMenu()
         {
             ContextMenu menu = new();
+            menu.Opened += (_, _) =>
+            {
+                if (menu.PlacementTarget is not DataGridRow { DataContext: DashboardPlayerRowViewModel row }) return;
+                var player = row.Player;
+                foreach (var item in menu.Items.OfType<MenuItem>())
+                {
+                    if (!Enum.TryParse(item.Tag as string, out DashboardPlayerAction action)) continue;
+                    item.IsEnabled = action switch
+                    {
+                        DashboardPlayerAction.FixedTeammate => player.CanBeFixedTeammate,
+                        DashboardPlayerAction.WatchRemove => player.CanManageWatchList && player.WatchStatus != WatchStatus.NONE,
+                        DashboardPlayerAction.ClearNote => player.CanManageWatchList && !string.IsNullOrWhiteSpace(player.Note),
+                        DashboardPlayerAction.CustomMarker or DashboardPlayerAction.EditNote => player.CanManageWatchList,
+                        DashboardPlayerAction.WatchPositive => player.CanManageWatchList && player.WatchStatus != WatchStatus.POSITIVE,
+                        DashboardPlayerAction.WatchNegative => player.CanManageWatchList && player.WatchStatus != WatchStatus.NEGTIVE,
+                        DashboardPlayerAction.WatchCheater => player.CanManageWatchList && player.WatchStatus != WatchStatus.CHEATER,
+                        DashboardPlayerAction.Refresh or DashboardPlayerAction.Official or DashboardPlayerAction.Numbers
+                            or DashboardPlayerAction.Encounter => player.CanRefreshData,
+                        _ => true
+                    };
+                    item.IsChecked = action switch
+                    {
+                        DashboardPlayerAction.FixedTeammate => player.IsFixedTeammate,
+                        DashboardPlayerAction.CustomMarker => player.IsCustomMarked,
+                        DashboardPlayerAction.WatchPositive => player.WatchStatus == WatchStatus.POSITIVE,
+                        DashboardPlayerAction.WatchNegative => player.WatchStatus == WatchStatus.NEGTIVE,
+                        DashboardPlayerAction.WatchCheater => player.WatchStatus == WatchStatus.CHEATER,
+                        _ => false
+                    };
+                }
+            };
+            AddPlayerMenuItem(menu, "EncounterOpen", DashboardPlayerAction.Encounter);
             AddPlayerMenuItem(menu, "ContextMenuRefreshPlayer", DashboardPlayerAction.Refresh);
             AddPlayerMenuItem(menu, "ContextMenuCopyPlayerStatistics", DashboardPlayerAction.Copy);
             menu.Items.Add(new Separator());
@@ -459,8 +534,14 @@ namespace ApeRadar.Controls
 
         private void AddPlayerMenuItem(ContextMenu menu, string resourceKey, DashboardPlayerAction action)
         {
-            MenuItem item = new() { Tag = action.ToString() };
+            MenuItem item = new() { Tag = action.ToString(), Icon = FindResource($"MenuGlyph{action}") };
             item.SetResourceReference(HeaderedItemsControl.HeaderProperty, resourceKey);
+            if (action == DashboardPlayerAction.Encounter)
+                item.SetBinding(VisibilityProperty, new System.Windows.Data.Binding("PlacementTarget.DataContext.Player.IsOtherPlayer")
+                {
+                    Source = menu,
+                    Converter = (BooleanToVisibilityConverter)FindResource("BoolToVisibility")
+                });
             item.Click += PlayerMenu_Click;
             menu.Items.Add(item);
         }

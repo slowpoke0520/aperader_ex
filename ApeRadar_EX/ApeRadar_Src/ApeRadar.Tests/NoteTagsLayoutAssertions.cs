@@ -116,6 +116,13 @@ internal static class NoteTagsLayoutAssertions
             Layout(window);
             Assert.Equal("可靠队友\n输出稳定 Quick addition Quick addition", window.NoteText);
             Assert.Equal(Visibility.Collapsed, window.QuickOptionsEditor.Visibility);
+            string savedOptions = ApeRadar.Properties.Settings.Default.NoteQuickOptions;
+            window.ManageQuickOptionsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.ResetQuickOptionsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(savedOptions, ApeRadar.Properties.Settings.Default.NoteQuickOptions);
+            window.ApplyQuickOptionsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(4, window.QuickOptionsPanel.Children.Count);
+            Assert.Equal(savedOptions, ApeRadar.Properties.Settings.Default.NoteQuickOptions);
         }
         finally { window.Close(); }
     }
@@ -344,37 +351,36 @@ internal static class NoteTagsLayoutAssertions
     private static void VerifyWatchLists(string language)
     {
         ConfigWindow window = new(initializeRuntime: false) { Width = 1100, Height = 700, ShowInTaskbar = false };
-        DataGrid[] grids = { window.DataGridWatchListPositive, window.DataGridWatchListNegtive, window.DataGridWatchListCheater, window.DataGridWatchListNote };
-        IEnumerable?[] previous = grids.Select(grid => grid.ItemsSource).ToArray();
+        DataGrid grid = window.WatchListGrid;
         try
         {
             DataTemplate template = Assert.IsType<DataTemplate>(window.FindResource("NoteTemplate"));
-            window.ConfigTabs.SelectedIndex = 5;
+            window.ConfigTabs.SelectedItem = window.WatchListTab;
             Player player = CreatePlayer("TemporaryWatchPlayer", "1", ShortNote);
-            foreach (DataGrid grid in grids)
-            {
-                Assert.Same(template, Assert.Single(grid.Columns.OfType<DataGridTemplateColumn>(), column => ReferenceEquals(column.CellTemplate, template)).CellTemplate);
-                grid.ItemsSource = new[] { player };
-            }
+            Player other = CreatePlayer("OtherPlayer", "2", "sample");
+            other.WatchStatus = WatchStatus.NEGTIVE;
+            window.SetWatchListPlayers(new[] { player, other });
             window.Show();
             Layout(window);
-            foreach (DataGrid grid in grids)
-            {
-                DataGridColumn noteColumn = Assert.Single(grid.Columns.OfType<DataGridTemplateColumn>(), column => ReferenceEquals(column.CellTemplate, template));
-                grid.ScrollIntoView(player, noteColumn);
-                Layout(window);
-                DataGridRow row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromItem(player));
-                NoteTagsControl tags = Assert.Single(Descendants(row).OfType<NoteTagsControl>());
-                AssertTags(tags, new[] { "甲", "乙", "丙" }, $"{language} {grid.Name} shared NoteTemplate");
-                foreach (Border badge in TagBorders(tags)) AssertInside(badge, Ancestor<DataGridCell>(tags), grid.Name);
-            }
+            Assert.Equal(2, grid.Items.Count);
+            window.WatchSearchBox.Text = "乙";
+            Assert.Same(player, Assert.Single(grid.Items.Cast<Player>()));
+            window.WatchFilterNegative.IsChecked = true;
+            Assert.Empty(grid.Items.Cast<Player>());
+            Assert.True(window.WatchEmptyMessage.IsVisible);
+            window.WatchFilterPositive.IsChecked = true;
+            window.WatchSearchBox.Clear();
+            Assert.Same(player, Assert.Single(grid.Items.Cast<Player>()));
+            DataGridColumn noteColumn = Assert.Single(grid.Columns.OfType<DataGridTemplateColumn>(), column => ReferenceEquals(column.CellTemplate, template));
+            grid.ScrollIntoView(player, noteColumn);
+            Layout(window);
+            DataGridRow row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromItem(player));
+            NoteTagsControl tags = Assert.Single(Descendants(row).OfType<NoteTagsControl>());
+            AssertTags(tags, new[] { "甲", "乙", "丙" }, $"{language} {grid.Name} shared NoteTemplate");
+            foreach (Border badge in TagBorders(tags)) AssertInside(badge, Ancestor<DataGridCell>(tags), grid.Name);
             Assert.Equal(ShortNote, player.Note);
         }
-        finally
-        {
-            for (int i = 0; i < grids.Length; i++) grids[i].ItemsSource = previous[i];
-            window.Close();
-        }
+        finally { window.Close(); }
     }
 
     private static Player CreatePlayer(string name, string relation, string note) => new(name, Server.ASIA, relation, "3760142160")

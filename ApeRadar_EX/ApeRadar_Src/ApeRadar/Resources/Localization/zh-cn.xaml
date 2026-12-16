@@ -50,7 +50,7 @@
     <system:String x:Key="BtnDefault">默认</system:String>
     <system:String x:Key="BtnInsert">插入</system:String>
     <system:String x:Key="BtnBrowse">浏览</system:String>
-    <TextBlock x:Key="BtnCheckForUpdates" TextAlignment="Center">检查并更新</TextBlock>
+    <TextBlock x:Key="BtnCheckForUpdates" TextAlignment="Center">检查更新</TextBlock>
     <TextBlock x:Key="BtnUpdateShipList" TextAlignment="Center">更新船名列表</TextBlock>
     <system:String x:Key="BtnRefresh">刷新</system:String>
     <system:String x:Key="BtnAnalysis">图表与分析</system:String>
@@ -166,7 +166,7 @@
     <system:String x:Key="HistorySplitBeforeBattle">从所选对局前分割</system:String>
     <system:String x:Key="HistorySelectTwoSessions">请至少选择两个相同服务器、相同账号的时段。</system:String>
     <system:String x:Key="HistoryMergeConfirmation">确定合并所选时段吗？对局数据不会被删除。</system:String>
-    <system:String x:Key="HistorySelectSplitBattle">请在右侧选择新时段的第一场对局。</system:String>
+    <system:String x:Key="HistorySelectSplitBattle">请选中新时段的第一场，不能选原时段的首场。</system:String>
     <system:String x:Key="HistorySplitConfirmation">确定从所选对局之前分割时段吗？</system:String>
     <system:String x:Key="HistoryReviewSaved">复盘记录已保存。</system:String>
     <system:String x:Key="HistorySessionsMerged">所选时段已合并。</system:String>
@@ -311,13 +311,13 @@
     <system:String x:Key="LabelHiddenIcon">隐藏战绩/无法查询</system:String>
     <system:String x:Key="LabelWatchIcon">特别关注</system:String>
     <system:String x:Key="LabelColumnVisibility">选择显示的列</system:String>
-    <system:String x:Key="LabelColumnVisibilityAccount">账号</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccount">账号胜率与场次</system:String>
     <system:String x:Key="LabelColumnVisibilityWeighted">加权</system:String>
-    <system:String x:Key="LabelColumnVisibilityShip">单船</system:String>
+    <system:String x:Key="LabelColumnVisibilityShip">单船胜率与场次</system:String>
     <system:String x:Key="LabelColumnVisibilityAccountAvgExp">账号场均经验</system:String>
     <system:String x:Key="LabelColumnVisibilityShipAvgExp">单船场均经验</system:String>
     <system:String x:Key="LabelColumnVisibilityShipAvgDmg">单船场均伤害</system:String>
-    <system:String x:Key="LabelColumnVisibilityTag">成分</system:String>
+    <system:String x:Key="LabelColumnVisibilityTag">胜率标志</system:String>
     <system:String x:Key="LabelColumnVisibilityPR">PR</system:String>
     <system:String x:Key="LabelFontSize">字体大小</system:String>
     <system:String x:Key="LabelFontSizePlayerColumn">玩家列</system:String>
@@ -367,6 +367,29 @@
     <system:String x:Key="LabelCheater">外挂 / 脚本</system:String>
     <system:String x:Key="LabelAPIType">API类型</system:String>
 
+    <system:String x:Key="SettingsCommonDisplay">新旧界面通用</system:String>
+    <system:String x:Key="SkillPreview">水平列预览</system:String>
+    <system:String x:Key="RosterDisplayScope">新版名单自动调整行高，字号固定。同阶数据可在玩家详情中查看，旧版还会增加同阶列。</system:String>
+    <system:String x:Key="LegacySettingsOnly">仅旧版界面 · 行距、字号与数据项</system:String>
+    <system:String x:Key="LegacySettingScope">名单会按可用空间缩小字号。输出文本字号用于旧版图表下方的文本框。</system:String>
+    <system:String x:Key="SettingRetries">错误时最多重试次数</system:String>
+    <system:String x:Key="RateAtMost">胜率不高于</system:String>
+    <system:String x:Key="RateAbove">胜率高于</system:String>
+    <system:String x:Key="GamesAtLeast">且场次至少</system:String>
+    <system:String x:Key="AccountWeightsDescription">先按单排、双排和三排的权重计算账号胜率。</system:String>
+    <system:String x:Key="ShipPercentWeight">单船胜率的最大权重（%）</system:String>
+    <system:String x:Key="ShipWeightDescription">单船场次达到设定值后，单船胜率按最大权重计入。</system:String>
+    <system:String x:Key="OutputSampleTitle">输出预览 · 模拟数据</system:String>
+    <system:String x:Key="SamplePlayerNote">配合默契</system:String>
+    <system:String x:Key="InterfaceInUse">正在使用{0}</system:String>
+    <system:String x:Key="HiddenSkillPreview">水平列已隐藏</system:String>
+    <system:String x:Key="InvalidPercent">请填写 0 到 100 之间的数值。</system:String>
+    <system:String x:Key="InvalidBattles">场次应为非负整数。</system:String>
+    <system:String x:Key="InvalidWeight">权重应在 0 到 10000 之间。</system:String>
+    <system:String x:Key="InvalidTotal">单排、双排和三排的权重不能同时为 0。</system:String>
+    <system:String x:Key="GameModeWeights">账号胜率权重</system:String>
+    <system:String x:Key="CurrentStyleLegacy">旧版</system:String>
+    <system:String x:Key="CurrentStyleDashboard">新版</system:String>
     <system:String x:Key="TabHeaderGeneral">通用</system:String>
     <system:String x:Key="TabHeaderAppearance">外观</system:String>
     <system:String x:Key="TabHeaderWinrateAndTag">胜率与成分</system:String>
@@ -374,6 +397,25 @@
     <system:String x:Key="TabHeaderTextOutputGeneralStatistics">（全场战绩）</system:String>
     <system:String x:Key="TabHeaderTextOutputParticularPlayerStatistics">（特定玩家战绩）</system:String>
     <system:String x:Key="TabHeaderWatchList">特别关注名单</system:String>
+    <system:String x:Key="WatchSearch">搜索昵称、ID、备注或服务器</system:String>
+    <system:String x:Key="WatchSearchClear">清除搜索</system:String>
+    <system:String x:Key="WatchCategory">分类</system:String>
+    <system:String x:Key="WatchNoCategory">未分类</system:String>
+    <system:String x:Key="WatchFilterNotes">仅备注</system:String>
+    <system:String x:Key="WatchFilterMarked">星标</system:String>
+    <system:String x:Key="WatchResultFormat">{0} / {1} 人</system:String>
+    <system:String x:Key="WatchEdit">编辑</system:String>
+    <system:String x:Key="WatchEmpty">还没有关注记录。在对局名单中右键点击玩家即可添加标记或备注。</system:String>
+    <system:String x:Key="WatchNotFound">没有匹配的玩家，试试其他分类或关键词。</system:String>
+    <system:String x:Key="WatchSaveHint">编辑玩家后点击下方「保存」才会生效。</system:String>
+    <system:String x:Key="WatchPending">有待保存的修改，取消将放弃这些修改。</system:String>
+    <system:String x:Key="WatchUndo">撤销名单修改</system:String>
+    <system:String x:Key="WatchNoteLimit">备注最多 {0} 个字符，剩余空间不足。</system:String>
+    <system:String x:Key="WatchQuickSaveFailed">快捷选项保存失败，请重试。</system:String>
+    <system:String x:Key="WatchSaveFailed">无法保存关注名单。请检查文件是否已被其他程序修改，或重新打开设置。</system:String>
+    <system:String x:Key="WatchQuickApply">应用到本次编辑</system:String>
+    <system:String x:Key="WatchQuickHint">确定后生效，取消将放弃本次编辑。</system:String>
+    <system:String x:Key="WatchDraftHint">确定后返回名单，再点击设置页的「保存」生效。</system:String>
     <system:String x:Key="TabHeaderAdvanced">高级</system:String>
 
     <ToolTip x:Key="ToolTipGamePath">
@@ -504,15 +546,7 @@
         </TextBlock>
     </ToolTip>
 
-    <ToolTip x:Key="ToolTipEnableYuyukoAPIPush">
-        <TextBlock>
-            将战斗数据通过Yuyuko API推送至其他设备以便于查看。（客户端正在开发中）
-            <LineBreak/>
-            若选择此项，每场战斗的必要数据（玩家名称、UID、公会以及所用船只ID的列表）将被发送至Yuyuko服务器。
-            <LineBreak/>
-            不会收集任何个人信息。
-        </TextBlock>
-    </ToolTip>
+    <system:String x:Key="PushDataExplanation">开启后，每场对局的双方玩家名、账号 ID、公会、舰船、服务器及对局时间等会发送给 Yuyuko 服务，用于跨设备查看。</system:String>
 
     <ToolTip x:Key="ToolTipDebugMode">
         <TextBlock>
@@ -575,7 +609,7 @@
     <system:String x:Key="SoftwareUpdateStatusInitial">当前版本 {0} · 尚未检查</system:String>
     <system:String x:Key="SoftwareUpdateStatusChecking">正在检查 {0} 的更新…</system:String>
     <system:String x:Key="SoftwareUpdateStatusUpToDate">当前 {0} · 已是最新 · {2}</system:String>
-    <system:String x:Key="SoftwareUpdateStatusAvailable">当前 {0} · 可用 {1} · 发布 {3} · 检查 {2}</system:String>
+    <system:String x:Key="SoftwareUpdateStatusAvailable">发现新版本 {1} · 保存设置后，在主界面点击“软件更新”安装。</system:String>
     <system:String x:Key="SoftwareUpdateStatusStarted">正在从 {0} 更新到 {1}</system:String>
     <system:String x:Key="SoftwareUpdateStatusAlreadyRunning">更新检查正在进行 · {2}</system:String>
     <system:String x:Key="SoftwareUpdateStatusNetworkError">网络连接失败 · 上次检查 {2}</system:String>
@@ -585,10 +619,10 @@
     <system:String x:Key="SoftwareUpdateStatusHashInvalid">安装包缺少有效 SHA-256 · {2}</system:String>
     <system:String x:Key="SoftwareUpdateStatusCancelled">更新检查已取消 · {2}</system:String>
     <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">软件启动时自动检查更新</system:String>
-    <system:String x:Key="ToolTipCheckForUpdatesOnStartup">开启后，软件启动时会按所选更新渠道在后台检查新版本；只提醒，不会自动安装。关闭后仍可点击“检查并更新”。</system:String>
+    <system:String x:Key="ToolTipCheckForUpdatesOnStartup">启动时只提醒有新版本。要安装更新，请保存设置后在主界面点击“软件更新”。</system:String>
     <system:String x:Key="ChkBoxShowExperimentalReplayMetrics">显示实验性 Replay 指标</system:String>
     <system:String x:Key="ToolTipShowExperimentalReplayMetrics">开启后显示尚未覆盖所有游戏版本验证的承受伤害和伤害分类。实验值会明确标记，缺失值不会按 0 计算。</system:String>
-    <system:String x:Key="ChkBoxShowTierPerformanceStats">同阶数据列（默认关闭）</system:String>
+    <system:String x:Key="ChkBoxShowTierPerformanceStats">显示同阶数据</system:String>
     <system:String x:Key="ToolTipShowTierPerformanceStats">显示玩家在当前舰船等级的总场次、胜率和 PR。同阶不足 50 场时会警告，并在悬浮详情中提供邻近等级参考；不会增加 API 请求。</system:String>
     <system:String x:Key="ChkBoxShowShipTypeIcon">在舰船名称后显示舰种图标</system:String>
     <system:String x:Key="ToolTipShowShipTypeIcon">使用战舰世界官方 Wiki 的舰种图标标识航母、战列舰、巡洋舰、驱逐舰和潜艇。默认关闭。</system:String>
@@ -680,6 +714,38 @@
     <system:String x:Key="EncounterAlly">己方</system:String>
     <system:String x:Key="EncounterEnemy">敌方</system:String>
     <system:String x:Key="EncounterUnknown">阵营未知</system:String>
+    <system:String x:Key="EncounterTitle">常遇玩家档案</system:String>
+    <system:String x:Key="EncounterNav">常遇玩家</system:String>
+    <system:String x:Key="EncounterOpen">查看相遇记录</system:String>
+    <system:String x:Key="EncounterNoId">缺少账号编号，无法确认身份。</system:String>
+    <system:String x:Key="EncounterOwner">我的账号</system:String>
+    <system:String x:Key="EncounterScope">{0:yyyy-MM-dd} 至 {1:yyyy-MM-dd}  ·  {2:N0} 场有可识别阵容  ·  {3:N0} 人相遇至少两次</system:String>
+    <system:String x:Key="EncounterSearch">搜昵称、曾用名或账号编号</system:String>
+    <system:String x:Key="EncounterHideFixed">隐藏固定队友</system:String>
+    <system:String x:Key="EncounterIncludeSingles">含只遇到一次的玩家</system:String>
+    <system:String x:Key="EncounterTotal">相遇</system:String>
+    <system:String x:Key="EncounterCount">{0:N0} 人</system:String>
+    <system:String x:Key="EncounterTogether">同队</system:String>
+    <system:String x:Key="EncounterAgainst">对手</system:String>
+    <system:String x:Key="EncounterWinRate">我方胜率  {0:P1}  ·  {1}/{2} 胜</system:String>
+    <system:String x:Key="EncounterNoResult">胜率  —</system:String>
+    <system:String x:Key="EncounterFirstLast">首次 {0:yyyy-MM-dd}    最近 {1:yyyy-MM-dd}</system:String>
+    <system:String x:Key="EncounterFormer">曾用名  {0}</system:String>
+    <system:String x:Key="EncounterMyShip">我的舰船</system:String>
+    <system:String x:Key="EncounterTheirShip">对方舰船</system:String>
+    <system:String x:Key="EncounterMyResult">我方结果</system:String>
+    <system:String x:Key="EncounterShared">共同对局</system:String>
+    <system:String x:Key="EncounterDetail">详情</system:String>
+    <system:String x:Key="EncounterRule">只统计已保存阵容中能确认账号的单场对局。未出结果的场次计入相遇，不计入胜率。</system:String>
+    <system:String x:Key="EncounterLoading">正在读取阵容…</system:String>
+    <system:String x:Key="EncounterNone">这个账号还没有能确认玩家身份的阵容。开启雷达记录随机战后，再来查看。</system:String>
+    <system:String x:Key="EncounterNoMatch">没有符合条件的玩家。清除搜索或调整左侧筛选再试。</system:String>
+    <system:String x:Key="EncounterNoAccount">没有找到对应的本人账号。请先用雷达记录一次随机战，或切换账号。</system:String>
+    <system:String x:Key="EncounterNoPlayer">该账号下还没有这位玩家的相遇记录。</system:String>
+    <system:String x:Key="EncounterHidden">当前已隐藏玩家名。显示玩家名后可查看档案。</system:String>
+    <system:String x:Key="EncounterMissing">该场对局已不存在，请刷新档案。</system:String>
+    <system:String x:Key="EncounterSearchAll">搜索包含只遇到一次的玩家</system:String>
+    <system:String x:Key="EncounterClear">清除搜索</system:String>
     <system:String x:Key="EncounterLegacyDetails">旧记录（无阵营和舰船详情）</system:String>
     <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">在战舰世界官方网站上查看详细信息</system:String>
     <system:String x:Key="ContextMenuCheckOnWoWSNumbers">在WoWS Numbers上查看详细信息</system:String>
@@ -712,16 +778,16 @@
     <system:String x:Key="NotificationMessageCacheCleared">缓存已清空。</system:String>
     <system:String x:Key="BtnClearCache">清空缓存</system:String>
 
-    <system:String x:Key="LabelRosterDisplay">阵容显示</system:String>
+    <system:String x:Key="LabelRosterDisplay">名单密度</system:String>
     <system:String x:Key="RosterDensityStandard">标准</system:String>
     <system:String x:Key="RosterDensityCompact">紧凑</system:String>
     <system:String x:Key="RosterDensityComfortable">舒适</system:String>
-    <system:String x:Key="ExpanderLegacyDisplay">兼容显示（旧版实力图标）</system:String>
-    <system:String x:Key="ChkBoxShowLegacyPerformanceTag">显示旧版实力徽章</system:String>
+    <system:String x:Key="ExpanderLegacyDisplay">自定义标志</system:String>
+    <system:String x:Key="ChkBoxShowLegacyPerformanceTag">显示胜率标志</system:String>
     <system:String x:Key="ToolTipShowLegacyPerformanceTag">在状态区末尾以小徽章显示原有猴子或奖牌；默认关闭。</system:String>
     <system:String x:Key="ChkBoxShowAccountRosterColumn">账号数据列</system:String>
     <system:String x:Key="ChkBoxShowShipRosterColumn">单船数据列</system:String>
-    <system:String x:Key="ChkBoxShowPerformanceRosterColumn">账号 PR 实力色块</system:String>
+    <system:String x:Key="ChkBoxShowPerformanceRosterColumn">显示水平列</system:String>
     <system:String x:Key="ChkBoxShowRecentEncounterBadges">近期遭遇标签</system:String>
     <system:String x:Key="ChkBoxShowFixedTeammateBadges">固定队友标签</system:String>
     <system:String x:Key="ChkBoxShowCachedDataBadges">缓存状态标签</system:String>
@@ -769,7 +835,7 @@
     <system:String x:Key="RosterSkillSuperUnicum">超级顶尖</system:String>
     <system:String x:Key="RosterSkillTip">账号 PR {0:0}：{1}</system:String>
     <system:String x:Key="RosterSkillUnavailableTip">账号 PR 不可用</system:String>
-    <system:String x:Key="LabelRosterPerformanceMetric">实力色块依据：</system:String>
+    <system:String x:Key="LabelRosterPerformanceMetric">评价依据</system:String>
     <system:String x:Key="RosterPerformancePR">账号 PR</system:String>
     <system:String x:Key="RosterPerformanceWinrate">胜率</system:String>
     <system:String x:Key="RosterPerformanceAccountWinrate">账号胜率</system:String>
@@ -857,12 +923,13 @@
     <system:String x:Key="DashboardBadgePartialTip">已展示可用数据，缺失指标显示为 —</system:String>
     <system:String x:Key="RosterPrShipShort">单船</system:String>
     <system:String x:Key="DashboardMetricCoverageTip">每项分别计数：友方有效/总数 · 敌方有效/总数</system:String>
-    <system:String x:Key="DashboardSummaryAccount">账号综合</system:String>
-    <system:String x:Key="DashboardSummaryTier">同阶综合</system:String>
-    <system:String x:Key="DashboardSummaryShip">当前舰船</system:String>
-    <system:String x:Key="DashboardSummaryMetrics">胜率 / PR</system:String>
-    <system:String x:Key="DashboardSummaryWinrate">平均胜率</system:String>
-    <system:String x:Key="DashboardSummaryPr">平均 PR</system:String>
+    <system:String x:Key="DashboardHistoricalAverages">双方历史均值</system:String>
+    <system:String x:Key="DashboardDifferenceLegend">差值＝友−敌</system:String>
+    <system:String x:Key="DashboardComparisonValidPlayers">有效人数</system:String>
+    <system:String x:Key="DashboardMetricAllyShort">友</system:String>
+    <system:String x:Key="DashboardMetricEnemyShort">敌</system:String>
+    <system:String x:Key="DashboardWinrateDifferenceTip">胜率差值以百分点计</system:String>
+    <system:String x:Key="DashboardPrDifferenceTip">差值以 PR 分计</system:String>
     <system:String x:Key="DashboardHiddenStatsCount">{0}人隐藏</system:String>
     <system:String x:Key="DashboardHiddenStatsWarningTip">该队超过3名玩家隐藏战绩，汇总仅包含可用数据。</system:String>
     <system:String x:Key="DashboardBattlesCompact">场</system:String>
@@ -870,8 +937,29 @@
     <system:String x:Key="HistoryRangemonth">近三十天</system:String>
     <system:String x:Key="HistoryRangeall">全部时间</system:String>
     <system:String x:Key="HistoryRangecustom">自定义日期</system:String>
+    <system:String x:Key="HistoryWins">胜场</system:String>
+    <system:String x:Key="HistoryRollingCount">近 {0} 场</system:String>
+    <system:String x:Key="HistoryTrendPerBattle">每个点代表一场对局。</system:String>
+    <system:String x:Key="HistoryTrendRolling">每个点取当场及之前最多 {0} 场的有效数据。</system:String>
+    <system:String x:Key="HistoryTrendAll">每个点汇总截至当场的全部有效数据。</system:String>
+    <system:String x:Key="HistoryNoFavorites">当前范围内没有收藏的对局。</system:String>
+    <system:String x:Key="HistoryNoShipMatches">没有符合这些舰船条件的对局。</system:String>
+    <system:String x:Key="HistoryNoBattles">当前账号范围内还没有对局记录。</system:String>
+    <system:String x:Key="HistoryShowAllBattles">查看全部对局</system:String>
+    <system:String x:Key="HistoryShowAllShips">清除舰船筛选</system:String>
+    <system:String x:Key="HistoryShowAllDates">查看全部时间</system:String>
+    <system:String x:Key="HistoryNoIntervals">当前筛选范围内没有 API 多场合计记录。</system:String>
+    <system:String x:Key="HistoryNoSessions">没有可管理的时段。</system:String>
+    <system:String x:Key="HistoryMergeHint">按住 Ctrl 选择同服、同账号的两个或以上时段。</system:String>
+    <system:String x:Key="HistorySplitHint">选一个时段，在其中选第二场或之后的对局。</system:String>
+    <system:String x:Key="EncounterOutcomeCount">{0} 胜 {1} 负</system:String>
+    <system:String x:Key="EncounterDrawCount">{0} 平</system:String>
+    <system:String x:Key="EncounterNonWinCount">{0} 场未胜</system:String>
+    <system:String x:Key="EncounterUnknownCount">{0} 场未知</system:String>
+    <system:String x:Key="EncounterRateOnly">我方胜率 {0:P1}</system:String>
+    <system:String x:Key="EncounterNoBattles">暂无对局</system:String>
     <system:String x:Key="HistoryPerBattle">逐场数值</system:String>
-    <system:String x:Key="HistoryMetricSample">{0} 场有效数据</system:String>
+    <system:String x:Key="HistoryMetricSample">有效 {0} 场</system:String>
     <system:String x:Key="HistoryMissingMetricsNotice">{0} 场有缺失指标，各项统计分别排除缺失值。</system:String>
     <system:String x:Key="HistoryIntervalNotice">另有 {0} 组 API 多场合计，已单独保存。查看 →</system:String>
     <system:String x:Key="HistoryNoReplayNotice">没有已解析的录像，无法展示录像详情。</system:String>
@@ -881,7 +969,6 @@
     <system:String x:Key="HistoryAggregatePr">综合 PR</system:String>
     <system:String x:Key="HistoryNoRecordsInRange">这个时间范围还没有对局记录。</system:String>
     <system:String x:Key="HistoryOpenBattleHint">点击一场对局，查看完整详情</system:String>
-    <system:String x:Key="HistoryTrendCalculationHint">胜率、存活率默认看近五场；其他指标看逐场</system:String>
     <system:String x:Key="HistoryRecordManagement">记录管理</system:String>
     <system:String x:Key="HistoryApiIntervals">API 多场合计</system:String>
     <system:String x:Key="HistoryApiIntervalsHint">API 更新跨过多场时，只能得到合计。它们可能与已记录对局重叠，不累加到单场统计，也不拆分或推算单场成绩。</system:String>
@@ -901,6 +988,23 @@
     <system:String x:Key="DashboardOpenGamePathSettings">打开设置并定位到游戏路径</system:String>
     <system:String x:Key="DashboardOpenRosterSettings">阵容显示设置</system:String>
     <system:String x:Key="DashboardOpenUpdateSettings">版本与更新渠道设置</system:String>
+    <system:String x:Key="UpdatePromptTitle">发现新版本</system:String>
+    <system:String x:Key="UpdatePromptBody">当前版本 {0}，可更新到 {1}。安装会关闭并重启雷达，建议等本局结束并保存设置后再继续。</system:String>
+    <system:String x:Key="InstallNow">现在安装并重启</system:String>
+    <system:String x:Key="UpdateLater">稍后</system:String>
+    <system:String x:Key="CheckInProgress">检查中…</system:String>
+    <system:String x:Key="RemoveNoteTitle">清空玩家备注</system:String>
+    <system:String x:Key="RemoveNoteBody">确认清空 {0} 的备注？清空后无法恢复。</system:String>
+    <system:String x:Key="RemoveNoteAccept">清空备注</system:String>
+    <system:String x:Key="ConfirmDismiss">取消</system:String>
+    <system:String x:Key="ChartDensityGuide">胜率分布 · 曲线越高，该区间的玩家越集中</system:String>
+    <system:String x:Key="DashboardPoints">百分点</system:String>
+    <system:String x:Key="DashboardWait">等待对局开始</system:String>
+    <system:String x:Key="DashboardWaitHint">开局后自动显示双方名单，也可以打开录像。</system:String>
+    <system:String x:Key="DashboardSetupHint">设置游戏路径后，雷达会自动读取新对局。</system:String>
+    <system:String x:Key="DashboardSetup">设置游戏路径</system:String>
+    <system:String x:Key="DashboardAgain">重新获取</system:String>
+    <system:String x:Key="DashboardLogs">查看通知</system:String>
     <system:String x:Key="DashboardOpenNotifications">查看通知历史</system:String>
     <system:String x:Key="DashboardCloseAnalysis">关闭图表与分析（Esc）</system:String>
     <system:String x:Key="DashboardInterfaceLanguage">界面语言</system:String>

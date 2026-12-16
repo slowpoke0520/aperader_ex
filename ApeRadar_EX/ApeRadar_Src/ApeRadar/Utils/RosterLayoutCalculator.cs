@@ -63,7 +63,7 @@ namespace ApeRadar.Utils
     {
         internal const double PlayerWidth = 250;
         internal const double AccountWidth = 92;
-        internal const double WeightedWidth = 72;
+        internal const double WeightedWidth = 80;
         internal const double ShipWidth = 112;
         internal const double PersonalRatingWidth = 86;
         internal const double TierWidth = 96;
@@ -73,7 +73,7 @@ namespace ApeRadar.Utils
 
         private const double MinimumPlayerWidth = 190;
         private const double MinimumAccountWidth = 78;
-        private const double MinimumWeightedWidth = 60;
+        private const double MinimumWeightedWidth = 74;
         private const double MinimumShipWidth = 94;
         private const double MinimumPersonalRatingWidth = 72;
         private const double MinimumTierWidth = 82;

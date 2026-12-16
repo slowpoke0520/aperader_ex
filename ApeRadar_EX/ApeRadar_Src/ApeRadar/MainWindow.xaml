@@ -400,7 +400,7 @@
             <controls:PlayerMetricGroup DataContext="{Binding AccountMetrics}"/>
         </DataTemplate>
         <DataTemplate x:Key="RosterWeightedTemplate">
-            <controls:PlayerMetricGroup DataContext="{Binding WeightedMetrics}"/>
+            <controls:PlayerMetricGroup Tag="Weighted" DataContext="{Binding WeightedMetrics}"/>
         </DataTemplate>
         <DataTemplate x:Key="RosterShipTemplate">
             <controls:PlayerMetricGroup DataContext="{Binding ShipMetrics}"/>
@@ -449,10 +449,11 @@
         <DataGridTemplateColumn x:Key="RosterPerformanceColumn" x:Shared="False" SortMemberPath="Performance" HeaderTemplate="{StaticResource RosterPerformanceHeaderTemplate}" HeaderStyle="{StaticResource RosterPerformanceHeaderStyle}" CellTemplate="{StaticResource RosterPerformanceTemplate}" CellStyle="{StaticResource RosterPerformanceCellStyle}" Width="48" CanUserResize="False"/>
 
         <ContextMenu x:Key="RowMenu" DataContext="{Binding PlacementTarget.DataContext.Player, RelativeSource={RelativeSource Self}}">
+            <MenuItem x:Name="ContextMenuOpenEncounter" Header="{DynamicResource EncounterOpen}" Click="ContextMenuOpenEncounter_Click" Visibility="{Binding IsOtherPlayer, Converter={StaticResource BoolToVisibility}}"/>
             <MenuItem x:Name="ContextMenuCopyPlayerStatistics" Header="{DynamicResource ContextMenuCopyPlayerStatistics}" Click="ContextMenuCopyPlayerStatistics_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemCopyPlayerStatisticsIsEnabled}}"/>
             <MenuItem x:Name="ContextMenuRefreshPlayer" Header="{DynamicResource ContextMenuRefreshPlayer}" Click="ContextMenuRefreshPlayer_Click" IsEnabled="{Binding CanRefreshData}"/>
             <MenuItem x:Name="ContextMenuFixedTeammate" Header="{DynamicResource ContextMenuFixedTeammate}" Click="ContextMenuFixedTeammate_Click" IsCheckable="True" IsChecked="{Binding IsFixedTeammate, Mode=OneWay}" IsEnabled="{Binding CanBeFixedTeammate}"/>
-            <MenuItem x:Name="ContextMenuCustomMarker" Header="{DynamicResource ContextMenuCustomMarker}" Click="ContextMenuCustomMarker_Click" IsCheckable="True" IsChecked="{Binding IsCustomMarked, Mode=OneWay}" IsEnabled="{Binding CanRefreshData}"/>
+            <MenuItem x:Name="ContextMenuCustomMarker" Header="{DynamicResource ContextMenuCustomMarker}" Click="ContextMenuCustomMarker_Click" IsCheckable="True" IsChecked="{Binding IsCustomMarked, Mode=OneWay}" IsEnabled="{Binding CanManageWatchList}"/>
             <Separator/>
             <MenuItem x:Name="ContextMenuAddToWatchListPositive" Header="{DynamicResource ContextMenuAddToWatchListPositive}" Click="ContextMenuAddToWatchListPositive_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemAddToWatchListPositiveIsEnabled}}"/>
             <MenuItem x:Name="ContextMenuAddToWatchListNegtive" Header="{DynamicResource ContextMenuAddToWatchListNegtive}" Click="ContextMenuAddToWatchListNegtive_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemAddToWatchListNegtiveIsEnabled}}"/>
@@ -684,16 +685,17 @@
         </Grid>
 
             <Border x:Name="AnalysisPanel" Grid.Column="0" Grid.ColumnSpan="2" Width="420" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}}"
-                HorizontalAlignment="Right" Style="{StaticResource SurfaceCardStyle}" Padding="10" Panel.ZIndex="30" Visibility="Collapsed">
+                HorizontalAlignment="Right" Style="{StaticResource AnalysisDrawerStyle}" Padding="10" Panel.ZIndex="30" Visibility="Collapsed">
             <Border.Effect>
                 <DropShadowEffect Color="#29415F" BlurRadius="18" ShadowDepth="-3" Opacity="0.22"/>
             </Border.Effect>
             <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="3*"/><RowDefinition Height="1*"/><RowDefinition Height="92"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="1.3*" MinHeight="128"/><RowDefinition Height="92"/></Grid.RowDefinitions>
                 <StackPanel Grid.Row="0">
                     <DockPanel Margin="4,0,0,6">
                         <Button DockPanel.Dock="Right" Content="×" Width="30" Height="30" Padding="0" Margin="4,0,0,0" Click="BtnToggleAnalysis_Click" ToolTip="{DynamicResource BtnCloseAnalysis}"/>
-                        <TextBlock Text="{DynamicResource AnalysisPanelTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <ContentPresenter DockPanel.Dock="Right" ContentTemplate="{StaticResource TeamChartLegend}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{DynamicResource AnalysisPanelTitle}" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                     <WrapPanel>
                         <StackPanel Margin="4"><TextBlock Text="{DynamicResource LabelDisplayStyle}"/><ComboBox x:Name="ComboBoxMirrored" DisplayMemberPath="Content" SelectedValuePath="Value" Width="100" SelectionChanged="ComboBoxMirrored_SelectionChanged"/></StackPanel>
@@ -703,7 +705,10 @@
                     </WrapPanel>
                 </StackPanel>
                 <lvc:CartesianChart Grid.Row="1" x:Name="WinrateChart" TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest" Margin="0,-8,0,-8"/>
-                <lvc:CartesianChart Grid.Row="2" x:Name="KDEChart" Margin="0,2,0,0"/>
+                <DockPanel Grid.Row="2">
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource ChartDensityGuide}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="4,2"/>
+                    <lvc:CartesianChart x:Name="KDEChart" Margin="0,2,0,0"/>
+                </DockPanel>
                 <TextBox Grid.Row="3" x:Name="TxtOutputText" Margin="0,6,0,0" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextUnlock}" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextFontSize}"/>
                 </Grid>
             </Border>
@@ -729,7 +734,7 @@
                     </Button>
                 </WrapPanel>
                 <Border DockPanel.Dock="Left" x:Name="CurrentSessionSummaryCard" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,8,0" Padding="9,4" MaxWidth="650"
-                        BorderBrush="#CCD6E2" BorderThickness="1" CornerRadius="5" Background="#F8FAFD" Cursor="Hand"
+                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Background="{StaticResource SurfaceMutedBrush}" Cursor="Hand"
                         MouseLeftButtonDown="CurrentSessionSummaryCard_MouseLeftButtonDown" ToolTip="{DynamicResource MainSessionOpenHint}">
                 <WrapPanel>
                     <TextBlock Text="{DynamicResource MainSessionTitle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -753,7 +758,7 @@
         </Border>
 
         <Popup x:Name="NotificationPopup" PlacementTarget="{Binding ElementName=BtnToggleNotifications}" Placement="Top" StaysOpen="False" AllowsTransparency="True" Closed="NotificationPopup_Closed">
-            <Border Width="560" Height="150" Style="{StaticResource SurfaceCardStyle}" Padding="6" Margin="0,0,0,5" PreviewKeyDown="MainWindowGrid_PreviewKeyDown">
+            <Grid Style="{StaticResource PageContent}"><Border Width="560" Height="150" Style="{StaticResource SurfaceCardStyle}" Padding="6" Margin="0,0,0,5" PreviewKeyDown="MainWindowGrid_PreviewKeyDown">
                 <Border.Effect><DropShadowEffect Color="#29415F" BlurRadius="14" ShadowDepth="2" Opacity="0.20"/></Border.Effect>
                 <DataGrid x:Name="DataGridNotificationHistory" HeadersVisibility="Column" RowHeight="27" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" ItemsSource="{Binding Source={x:Static utils:NotificationMessageUtils.NotificationMessageCollection}}">
                     <DataGrid.Columns>
@@ -761,7 +766,7 @@
                         <DataGridTextColumn Header="{DynamicResource DataGridHeaderMessage}" Binding="{Binding Message}" Width="*" MinWidth="360"/>
                     </DataGrid.Columns>
                 </DataGrid>
-            </Border>
+            </Border></Grid>
         </Popup>
 
         <Popup x:Name="PlayerDetailPopup" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade"

@@ -89,12 +89,6 @@ namespace ApeRadar.ViewModels
                 MetricOptions.Add(new HistoryFilterOption { Value = "DamageTaken", Display = Resource("HistoryMetricDamageTakenExperimental", "Damage taken (experimental)") });
                 MetricOptions.Add(new HistoryFilterOption { Value = "TradeRatio", Display = Resource("HistoryMetricTradeRatioExperimental", "Trade ratio (experimental)") });
             }
-            RollingWindowOptions.Add(new HistoryFilterOption { Value = "10", Display = "10" });
-            RollingWindowOptions.Add(new HistoryFilterOption { Value = "20", Display = "20" });
-            RollingWindowOptions.Add(new HistoryFilterOption { Value = "50", Display = "50" });
-            RollingWindowOptions.Add(new HistoryFilterOption { Value = "0", Display = Resource("HistoryRollingAll", "All") });
-            SelectedMetric = MetricOptions[0];
-            SelectedRollingWindow = RollingWindowOptions[1];
             coordinator.ReplayMonitor.ImportProgressChanged += ReplayMonitor_ImportProgressChanged;
             foreach (string tag in new[] { "GoodPerformance", "EarlyDeath", "LowOpportunity", "Positioning", "Clutch", "ReviewReplay" })
                 ReviewTags.Add(new ReviewTagOption(tag, Resource($"HistoryReviewTag{tag}", tag)));
@@ -118,8 +112,34 @@ namespace ApeRadar.ViewModels
         public HistoryFilterOption? SelectedServer { get => selectedServer; set => Set(ref selectedServer, value); }
         public HistoryFilterOption? SelectedAccount { get => selectedAccount; set => Set(ref selectedAccount, value); }
         public HistoryFilterOption? SelectedShip { get => selectedShip; set => Set(ref selectedShip, value); }
-        public HistoryFilterOption? SelectedMetric { get => selectedMetric; set => Set(ref selectedMetric, value); }
-        public HistoryFilterOption? SelectedRollingWindow { get => selectedRollingWindow; set => Set(ref selectedRollingWindow, value); }
+        public HistoryFilterOption? SelectedMetric
+        {
+            get => selectedMetric;
+            set
+            {
+                bool wasRate = IsRateMetric;
+                if (!Set(ref selectedMetric, value) || wasRate == IsRateMetric) return;
+                if (IsRateMetric)
+                {
+                    SelectedRollingWindow = RollingWindowOptions.First(x => x.Value == "5");
+                    RollingWindowOptions.Remove(perBattle);
+                }
+                else
+                {
+                    RollingWindowOptions.Insert(0, perBattle);
+                    SelectedRollingWindow = perBattle;
+                }
+            }
+        }
+        public HistoryFilterOption? SelectedRollingWindow
+        {
+            get => selectedRollingWindow;
+            set
+            {
+                if (IsRateMetric && value?.Value == "1") value = RollingWindowOptions.First(x => x.Value == "5");
+                if (Set(ref selectedRollingWindow, value)) OnPropertyChanged(nameof(TrendCalculationHint));
+            }
+        }
         public DateTime? FromDate { get => fromDate; set => Set(ref fromDate, value); }
         public DateTime? ToDate { get => toDate; set => Set(ref toDate, value); }
         public string StatusText { get => statusText; private set => Set(ref statusText, value); }
@@ -158,12 +178,12 @@ namespace ApeRadar.ViewModels
         public bool IsFavorite { get => isFavorite; set => Set(ref isFavorite, value); }
 
         public string RecordedBattlesText { get; private set; } = "0";
-        public string WinrateText { get; private set; } = "-";
-        public string AverageDamageText { get; private set; } = "-";
+        public string WinrateText { get; private set; } = "—";
+        public string AverageDamageText { get; private set; } = "—";
         public double? AverageDamageRatingValue { get; private set; }
         public string AverageFragsText { get; private set; } = "-";
         public double? AverageFragsRatingValue { get; private set; }
-        public string AveragePrText { get; private set; } = "-";
+        public string AveragePrText { get; private set; } = "—";
         public double? AveragePrValue { get; private set; }
         public string CompletenessText { get; private set; } = "0%";
         public string CurrentSessionTitle { get; private set; } = "-";
@@ -182,6 +202,7 @@ namespace ApeRadar.ViewModels
         public string BattleDetailShipType { get => battleDetailShipType; private set => Set(ref battleDetailShipType, value); }
         public string BattleDetailMetrics { get; private set; } = "-";
         public string BattleDetailAdvancedSummary { get; private set; } = "";
+        public string BattleDamageSummary { get; private set; } = "";
         public string BattleDamageEmptyText { get; private set; } = "";
         public string ChartGuidanceText { get; private set; } = "";
         public string PrDataVersionText => PRUtils.GetExpectedValuesDateString();
@@ -245,8 +266,7 @@ namespace ApeRadar.ViewModels
                 };
                 string metricName = SelectedMetric?.Value ?? "Winrate";
                 string metricDisplay = SelectedMetric?.Display ?? metricName;
-                int window = int.TryParse(SelectedRollingWindow?.Value, out int parsed) ? parsed : 20;
-                if (window == 1 && metricName is "Winrate" or "Survival") window = 5;
+                int window = TrendWindow;
                 bool experimental = ShowExperimentalMetrics;
                 AnalysisKey key = new(query.Server, query.AccountId, query.ShipId, query.From, query.To,
                     metricName, window, experimental, query.MatchingShipIds, query.FavoritesOnly);
@@ -314,7 +334,15 @@ namespace ApeRadar.ViewModels
             {
                 if (version == reloadVersion) StatusText = string.Format(Resource("HistoryLoadFailed", "Unable to load history: {0}"), ex.Message);
             }
-            finally { if (version == reloadVersion) IsBusy = false; }
+            finally
+            {
+                if (version == reloadVersion)
+                {
+                    OnPropertyChanged(nameof(EmptyRecordsText));
+                    OnPropertyChanged(nameof(EmptyRecordsAction));
+                    IsBusy = false;
+                }
+            }
         }
 
         public void ResetPage() => CurrentPage = 0;
@@ -517,7 +545,7 @@ namespace ApeRadar.ViewModels
                 if (version != battleDetailLoadVersion || !ReferenceEquals(row, SelectedBattle)) return;
 
                 ClearBattleDetails();
-                BattleDetailTitle = $"{row.StartedAt} · {row.MapName}";
+                BattleDetailTitle = string.IsNullOrWhiteSpace(row.MapName) ? row.StartedAt : $"{row.StartedAt} · {row.MapName}";
                 BattleDetailShipName = row.ShipName;
                 BattleDetailShipType = row.ShipType;
                 BattleDetailMetrics = FormatBattleMetrics(row, metric);
@@ -526,23 +554,25 @@ namespace ApeRadar.ViewModels
                     ShowExperimentalMetrics && metric.SurvivalAvailability == MetricAvailability.Experimental);
                 if (showSurvival && metric?.Survived.HasValue == true)
                     advancedParts.Add(metric.Survived.Value ? Resource("HistorySurvived", "Survived") : Resource("HistorySunk", "Sunk"));
+                if (metric?.SpottingDamage.HasValue == true && (metric.SpottingDamageAvailability == MetricAvailability.Stable ||
+                    ShowExperimentalMetrics && metric.SpottingDamageAvailability == MetricAvailability.Experimental))
+                    advancedParts.Add($"{Resource("HistoryMetricSpottingDamage", "Spotting damage")}: {metric.SpottingDamage:N0}");
+                int headlineCount = advancedParts.Count;
                 double? survivalTime = metric == null ? null : SessionAnalysisService.MetricValue(row.Battle, metric, "SurvivalTime", ShowExperimentalMetrics);
                 if (survivalTime.HasValue)
                     advancedParts.Add($"{Resource("HistorySurvivalTime", "Survival time")}: {FormatDuration(survivalTime)}");
                 if (metric?.PotentialDamage.HasValue == true && (metric.PotentialDamageAvailability == MetricAvailability.Stable ||
                     ShowExperimentalMetrics && metric.PotentialDamageAvailability == MetricAvailability.Experimental))
-                    advancedParts.Add($"{Resource("HistoryMetricPotentialDamage", "Potential damage")}: {metric.PotentialDamage:0}");
-                if (metric?.SpottingDamage.HasValue == true && (metric.SpottingDamageAvailability == MetricAvailability.Stable ||
-                    ShowExperimentalMetrics && metric.SpottingDamageAvailability == MetricAvailability.Experimental))
-                    advancedParts.Add($"{Resource("HistoryMetricSpottingDamage", "Spotting damage")}: {metric.SpottingDamage:0}");
+                    advancedParts.Add($"{Resource("HistoryMetricPotentialDamage", "Potential damage")}: {metric.PotentialDamage:N0}");
                 if (ShowExperimentalMetrics && metric?.DamageTaken.HasValue == true &&
                     metric.DamageTakenAvailability is MetricAvailability.Stable or MetricAvailability.Experimental)
                 {
-                    advancedParts.Add($"{Resource("HistoryMetricDamageTakenExperimental", "Damage taken (experimental)")}: {metric.DamageTaken:0}");
+                    advancedParts.Add($"{Resource("HistoryMetricDamageTakenExperimental", "Damage taken (experimental)")}: {metric.DamageTaken:N0}");
                     double? ratio = SessionAnalysisService.MetricValue(row.Battle, metric, "TradeRatio", true);
                     advancedParts.Add($"{Resource("HistoryMetricTradeRatioExperimental", "Trade ratio (experimental)")}: {ratio?.ToString("0.00") ?? "-"}");
                 }
                 BattleDetailAdvancedSummary = string.Join(" · ", advancedParts);
+                BattleDamageSummary = string.Join(" · ", advancedParts.Skip(headlineCount));
                 BattleDamageEmptyText = !ShowExperimentalMetrics && breakdowns.Any(x => x.Availability == MetricAvailability.Experimental)
                     ? Resource("HistoryDamageDetailsHidden", "This battle's damage breakdown is experimental and currently hidden. Enable experimental replay metrics in Settings → Advanced to view it.")
                     : Resource("HistoryNoDamageDetails", "No damage breakdown was saved for this battle. Some replays cannot provide this data.");
@@ -568,7 +598,7 @@ namespace ApeRadar.ViewModels
                 ApplyDetailMetrics(row, metric);
                 OnPropertyChanged(nameof(BattleDetailTitle));
                 OnPropertyChanged(nameof(BattleDetailMetrics));
-                OnPropertyChanged(nameof(BattleDetailAdvancedSummary));
+                OnPropertyChanged(nameof(BattleDetailAdvancedSummary)); OnPropertyChanged(nameof(BattleDamageSummary));
                 OnPropertyChanged(nameof(BattleDamageEmptyText));
             }
             catch (Exception ex)
@@ -604,11 +634,12 @@ namespace ApeRadar.ViewModels
             BattleDetailShipType = "";
             BattleDetailMetrics = "-";
             BattleDetailAdvancedSummary = "";
+            BattleDamageSummary = "";
             DetailSpottingDamage = "—";
             BattleDamageEmptyText = "";
             OnPropertyChanged(nameof(BattleDetailTitle));
             OnPropertyChanged(nameof(BattleDetailMetrics));
-            OnPropertyChanged(nameof(BattleDetailAdvancedSummary));
+            OnPropertyChanged(nameof(BattleDetailAdvancedSummary)); OnPropertyChanged(nameof(BattleDamageSummary));
             OnPropertyChanged(nameof(DetailSpottingDamage));
             OnPropertyChanged(nameof(BattleDamageEmptyText));
         }
@@ -729,7 +760,7 @@ namespace ApeRadar.ViewModels
             AverageDamageRatingValue = summary.AverageDamageRating;
             AverageFragsText = summary.AverageFrags?.ToString("0.00") ?? "-";
             AverageFragsRatingValue = summary.AverageFragsRating;
-            AveragePrText = summary.AveragePr?.ToString("0") ?? "-";
+            AveragePrText = summary.AveragePr?.ToString("0") ?? "—";
             AveragePrValue = summary.AveragePr;
             CompletenessText = summary.CompletenessRate.ToString("P1");
             OnPropertyChanged(nameof(RecordedBattlesText)); OnPropertyChanged(nameof(WinrateText));
@@ -762,6 +793,9 @@ namespace ApeRadar.ViewModels
                         },
                         TooltipLabelFormatter = point => FormatChartValue(metric, point.PrimaryValue),
                         GeometrySize = 6,
+                        Stroke = new SolidColorPaint(SKColor.Parse("#225FC3")) { StrokeThickness = 2 },
+                        GeometryStroke = new SolidColorPaint(SKColor.Parse("#225FC3")) { StrokeThickness = 2 },
+                        GeometryFill = new SolidColorPaint(SKColors.White),
                         LineSmoothness = points.Count < 6 ? 0 : 0.25,
                         Fill = null,
                         Name = metricDisplay
@@ -791,7 +825,7 @@ namespace ApeRadar.ViewModels
 
         private SolidColorPaint CreateChartTextPaint() => new()
         {
-            Color = new SKColor(70, 70, 70),
+            Color = ChartUtils.AxisTextColor,
             FontFamily = chartFontFamily
         };
 
@@ -846,7 +880,7 @@ namespace ApeRadar.ViewModels
             StartedAt = battle.StartedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
             MapName = HistoryMapNameLocalizer.GetDisplayName(battle.MapName); ShipName = battle.ShipName; ShipType = battle.ShipType;
             Result = LocalizeResult(battle.Result); Damage = battle.Damage?.ToString("N0") ?? "—";
-            Frags = battle.Frags?.ToString("0") ?? "-"; Pr = pr?.ToString("0") ?? "-";
+            Frags = battle.Frags?.ToString("0") ?? "—"; Pr = pr?.ToString("0") ?? "—";
             ResultValue = battle.Result; DamageRatingValue = damageRating; FragsRatingValue = fragsRating; PrValue = pr;
             Source = LocalizeSource(battle.Source); Completeness = LocalizeCompleteness(battle.Completeness);
             SourceSummary = battle.Source switch
@@ -963,8 +997,12 @@ namespace ApeRadar.ViewModels
 
     internal sealed class BattlePlayerRowViewModel
     {
+        public string PlayerKey { get; }
+        public bool CanOpenEncounter { get; }
         public BattlePlayerRowViewModel(BattlePlayerRecord value)
         {
+            PlayerKey = value.PlayerKey;
+            CanOpenEncounter = value.Relation is "1" or "2" && PlayerEncounter.ValidPlayer(value.PlayerKey, value.AccountId);
             Relation = value.Relation == "0" ? Resource("HistorySelf", "Self") : value.Relation == "1" ? Resource("EncounterAlly", "Ally") : Resource("EncounterEnemy", "Enemy");
             PrValue = value.AccountPr;
             Player = value.AccountName; Ship = value.ShipName; ShipType = value.ShipType;

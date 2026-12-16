@@ -10,6 +10,7 @@
         xmlns:p="clr-namespace:ApeRadar.Properties"
         xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
         mc:Ignorable="d"
+        Style="{StaticResource {x:Type Window}}"
         Title="{DynamicResource WindowTitleConfig}" ResizeMode="CanResize" WindowStartupLocation="CenterOwner" Width="1100" Height="700" MinWidth="600" MinHeight="360" Closing="ConfigWindow_Closing">
     <Window.Resources>
         <cvt:ComboBoxSecondaryServerVisibilityConverter x:Key="CvtSecondaryServer"/>
@@ -33,13 +34,16 @@
             <TextBlock Text="{DynamicResource DataGridHeaderName}" FontSize="12"/>
         </DataTemplate>
         <DataTemplate x:Key="ServerTemplate">
-            <TextBlock Text="{Binding Server,Converter={StaticResource CvtServerName}}" FontSize="12" Foreground="{Binding WatchStatus,Converter={StaticResource CvtWatchStatusColor}}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+            <TextBlock Text="{Binding Server,Converter={StaticResource CvtServerName}}" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,0"/>
         </DataTemplate>
         <DataTemplate x:Key="IDTemplate">
-            <TextBlock Text="{Binding ID}" FontSize="12" Foreground="{Binding WatchStatus,Converter={StaticResource CvtWatchStatusColor}}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+            <TextBlock Text="{Binding ID}" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,0"/>
         </DataTemplate>
         <DataTemplate x:Key="NameTemplate">
-            <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{Binding WatchStatus,Converter={StaticResource CvtWatchStatusColor}}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+            <DockPanel Margin="6,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding CustomMarkerIcon, Mode=OneWay}" DockPanel.Dock="Right" Foreground="#996600"/>
+                <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+            </DockPanel>
         </DataTemplate>
         <DataTemplate x:Key="NoteHeaderTemplate">
             <TextBlock Text="{DynamicResource DataGridHeaderNote}" FontSize="12"/>
@@ -67,567 +71,435 @@
             </MenuItem>
         </ContextMenu>
 
-        <Style x:Key="DataGridPlayerListRowStyle" TargetType="{x:Type DataGridRow}">
-            <Setter Property="Height" Value="25"/>
+        <Style TargetType="Label">
+            <Setter Property="Foreground" Value="{StaticResource HeadingBrush}"/>
+            <Setter Property="Padding" Value="4,3"/>
+            <Style.Triggers>
+                <Trigger Property="Content" Value="(?)">
+                    <Setter Property="Foreground" Value="{StaticResource SelectionTextBrush}"/>
+                    <Setter Property="Cursor" Value="Help"/>
+                    <Setter Property="Padding" Value="2,3"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SettingLabel" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="5,4"/>
+            <Setter Property="Foreground" Value="{StaticResource HeadingBrush}"/>
+        </Style>
+        <Style x:Key="SettingsHeading" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="4,0,4,8"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="SettingsDivider" TargetType="Border">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{StaticResource DividerBrush}"/>
+        </Style>
+        <Style x:Key="SettingsTabItem" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="{StaticResource HeadingBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <ControlTemplate x:Key="SettingsTabsTemplate" TargetType="TabControl">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="188"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource SurfaceCardStyle}" Padding="5,12,5,6">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource WindowTitleConfig}"
+                                   Style="{StaticResource PageTitleStyle}" Margin="12,0,8,10"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Focusable="False" CanContentScroll="False">
+                            <TabPanel x:Name="HeaderPanel" IsItemsHost="True" VerticalAlignment="Top"
+                                      KeyboardNavigation.TabIndex="1" KeyboardNavigation.TabNavigation="Once"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Margin="10,0,0,0" Padding="12">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  Focusable="False" CanContentScroll="False">
+                        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                          KeyboardNavigation.TabIndex="2" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </ControlTemplate>
+        <Style x:Key="DataGridPlayerListRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Setter Property="Height" Value="42"/>
             <Setter Property="ContextMenu" Value="{StaticResource RowMenu}"/>
         </Style>
     </Window.Resources>
-    <Grid Margin="12">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/>
+    <Grid Margin="{StaticResource PageMargin}">
+        <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="{DynamicResource WindowTitleConfig}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="4,0,4,12"/>
-
-        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" CanContentScroll="False">
-            <Grid MinWidth="900" MinHeight="500">
-                <TabControl x:Name="ConfigTabs" TabStripPlacement="Left" SelectionChanged="ConfigTabs_SelectionChanged">
-                    <TabItem x:Name="GeneralSettingsTab" Header="{DynamicResource TabHeaderGeneral}" MinHeight="46" Width="168">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="30"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="70"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="50"/>
-                                <ColumnDefinition Width="200"/>
-                                <ColumnDefinition Width="350"/>
-                                <ColumnDefinition/>
-                            </Grid.ColumnDefinitions>
-                            <Grid Grid.Row="1" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelServer}" Margin="5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="2">
-                                <ComboBox x:Name="ComboBoxServer" DisplayMemberPath="Content" SelectedValuePath="Value" Width="100" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerAuto}" Value="AUTO"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerRU}" Value="RU"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerEU}" Value="EU"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerNA}" Value="NA"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerASIA}" Value="ASIA"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerCN}" Value="CN"/>
-                                </ComboBox>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2">
-                                <StackPanel Orientation="Horizontal">
-                                    <CheckBox x:Name="ChkBoxSecondaryServerEnabled" Content="{DynamicResource ChkBoxSecondaryServerEnabled}" VerticalAlignment="Center" Margin="5"/>
-                                    <ComboBox x:Name="ComboBoxSecondaryServer" DisplayMemberPath="Content" SelectedValuePath="Value" VerticalAlignment="Center" Width="100" Visibility="{Binding IsChecked, Converter={StaticResource CvtSecondaryServer}, ElementName=ChkBoxSecondaryServerEnabled}" Margin="10,0,0,0">
+        <TabControl x:Name="ConfigTabs" TabStripPlacement="Left" SelectionChanged="ConfigTabs_SelectionChanged"
+                    ItemContainerStyle="{StaticResource SettingsTabItem}" Template="{StaticResource SettingsTabsTemplate}">
+                    <TabItem x:Name="GeneralSettingsTab" Header="{DynamicResource TabHeaderGeneral}">
+                        <Grid Style="{StaticResource PageContent}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource TabHeaderGeneral}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <StackPanel Width="190" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelServer}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox x:Name="ComboBoxServer" DisplayMemberPath="Content" SelectedValuePath="Value" Width="180" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerAuto}" Value="AUTO"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerRU}" Value="RU"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerEU}" Value="EU"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerNA}" Value="NA"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerASIA}" Value="ASIA"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerCN}" Value="CN"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Width="190" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelShipNameLanguage}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox x:Name="ComboBoxShipNameLanguage" DisplayMemberPath="Content" SelectedValuePath="Value" HorizontalAlignment="Left" VerticalAlignment="Center" Width="180" Margin="5">
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemLanguageAuto}" Value="AUTO"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemLanguageEnglish}" Value="EN_US"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemLanguageSimplifiedChinese}" Value="ZH_CN"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Width="265" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource SettingRetries}" Style="{StaticResource SettingLabel}"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Slider ToolTip="{DynamicResource ToolTipMaximumRetryAttemptsOnError}" x:Name="SliderMaximumRetryAttemptsOnError" Minimum="0" Maximum="5" Value="2" Width="100" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                            <TextBox Text="{Binding ElementName=SliderMaximumRetryAttemptsOnError,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <CheckBox x:Name="ChkBoxSecondaryServerEnabled" Content="{DynamicResource ChkBoxSecondaryServerEnabled}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                    <ComboBox x:Name="ComboBoxSecondaryServer" DisplayMemberPath="Content" SelectedValuePath="Value" VerticalAlignment="Center" Width="180" Visibility="{Binding IsChecked, Converter={StaticResource CvtSecondaryServer}, ElementName=ChkBoxSecondaryServerEnabled}" Margin="10,0,0,0">
                                         <model:ListItem Content="{DynamicResource ComboBoxItemServerRU}" Value="RU"/>
                                         <model:ListItem Content="{DynamicResource ComboBoxItemServerEU}" Value="EU"/>
                                         <model:ListItem Content="{DynamicResource ComboBoxItemServerNA}" Value="NA"/>
                                         <model:ListItem Content="{DynamicResource ComboBoxItemServerASIA}" Value="ASIA"/>
                                     </ComboBox>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="4" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelGamePath}" Margin="5,5,0,5"/>
-                                    <Label Content="(?)" ToolTip="{DynamicResource ToolTipGamePath}" Margin="0,5,5,5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="4" Grid.Column="3" Grid.ColumnSpan="2">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <ComboBox x:Name="ComboBoxGamePath" HorizontalAlignment="Left" VerticalAlignment="Center" Width="400" IsEditable="True" Margin="5"/>
-                                    <Button x:Name="BtnBrowse" Content="{DynamicResource BtnBrowse}" HorizontalAlignment="Left" Height="50" VerticalAlignment="Center" Width="100" Click="BtnBrowse_Click" Margin="10,0,0,0"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="6" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelShipNameLanguage}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5"/>
-                            </Grid>
-                            <Grid Grid.Row="6" Grid.Column="3" Grid.ColumnSpan="2">
-                                <ComboBox x:Name="ComboBoxShipNameLanguage" DisplayMemberPath="Content" SelectedValuePath="Value" HorizontalAlignment="Left" VerticalAlignment="Center" Width="100" Margin="5">
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemLanguageAuto}" Value="AUTO"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemLanguageEnglish}" Value="EN_US"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemLanguageSimplifiedChinese}" Value="ZH_CN"/>
-                                </ComboBox>
-                            </Grid>
-                            <Grid Grid.Row="8" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelMaximumRetryAttemptsOnError}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5,5,0,5"/>
-                                    <Label Content="(?)" ToolTip="{DynamicResource ToolTipMaximumRetryAttemptsOnError}" VerticalAlignment="Center" Margin="0,5,5,5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="8" Grid.Column="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <Slider x:Name="SliderMaximumRetryAttemptsOnError" Minimum="0" Maximum="5" Value="2" Width="100" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
-                                    <TextBox Text="{Binding ElementName=SliderMaximumRetryAttemptsOnError,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="25" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="10" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelSoftwareVersion}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5"/>
-                            </Grid>
-                            <Grid Grid.Row="10" Grid.Column="3">
-                                <TextBlock VerticalAlignment="Center" Margin="5,0" TextWrapping="Wrap">
-                                    <Run Text="{Binding Source={x:Static p:Settings.Default},Mode=OneWay,Path=SoftwareVersion}"/>
-                                    <Run Text="Build"/>
-                                    <Run Text="{Binding Source={x:Static p:Settings.Default},Mode=OneWay,Path=SoftwareDate}"/>
-                                </TextBlock>
-                            </Grid>
-                            <Grid Grid.Row="10" Grid.Column="4">
-                                    <Button x:Name="BtnCheckForUpdates" Content="{DynamicResource BtnCheckForUpdates}" Width="110" Height="30" HorizontalAlignment="Left" Margin="10,5" Click="BtnCheckForUpdates_Click"/>
-                            </Grid>
-                            <Grid Grid.Row="11" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelShipListVersion}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5"/>
-                            </Grid>
-                            <Grid Grid.Row="11" Grid.Column="3">
-                                <Label x:Name="LabelShipListVersionDateStr" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="11" Grid.Column="4">
-                                <Button x:Name="BtnUpdateShipList" Content="{DynamicResource BtnUpdateShipList}" Width="110" Height="30" HorizontalAlignment="Left" Margin="10,5" Click="BtnUpdateShipList_Click"/>
-                            </Grid>
-                            <Grid Grid.Row="12" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelPRDataVersion}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5"/>
-                            </Grid>
-                            <Grid Grid.Row="12" Grid.Column="3">
-                                <Label x:Name="LabelPRDataVersionDateStr" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="12" Grid.Column="4">
-                                <Button x:Name="BtnUpdatePRData" Content="{DynamicResource BtnUpdatePRData}" Width="110" Height="30" HorizontalAlignment="Left" Margin="10,5" Click="BtnUpdatePRData_Click"/>
-                            </Grid>
-                        </Grid>
-                    </TabItem>
-                    <TabItem x:Name="AppearanceSettingsTab" Header="{DynamicResource TabHeaderAppearance}"  MinHeight="46" Width="168">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="30"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="80"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="180"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="80"/>
-                                <RowDefinition/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="10"/>
-                                <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="20"/>
-                                <ColumnDefinition Width="145"/>
-                                <ColumnDefinition Width="145"/>
-                                <ColumnDefinition Width="145"/>
-                                <ColumnDefinition Width="145"/>
-                                <ColumnDefinition Width="145"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid Grid.Row="1" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelColorStyle}" Margin="5,5,0,5"/>
-                                    <Label Content="(?)" Margin="0,5,5,5" ToolTip="{DynamicResource ToolTipColorStyle}"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="1" Grid.Column="3">
-                                <ComboBox x:Name="ComboBoxColorStyle" HorizontalAlignment="Left" VerticalAlignment="Center" Width="100" Margin="5">
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemNoColor}"/>
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItem4Colors}"/>
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItem8Colors}"/>
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemRainbow}"/>
-                                </ComboBox>
-                            </Grid>
-                            <Expander Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="7" Header="{DynamicResource ExpanderLegacyDisplay}" Margin="5,2">
-                                <Grid Margin="145,0,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="145"/><ColumnDefinition Width="145"/><ColumnDefinition Width="145"/><ColumnDefinition Width="145"/><ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <Label Content="{DynamicResource LabelApeIcon}"/>
-                                        <TextBox x:Name="TxtApeIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                </WrapPanel>
+                                <TextBlock Text="{DynamicResource LabelGamePath}" Style="{StaticResource SettingLabel}"/>
+                                <DockPanel Margin="0,0,0,12" MaxWidth="800">
+                                    <Button DockPanel.Dock="Right" x:Name="BtnBrowse" Content="{DynamicResource BtnBrowse}" HorizontalAlignment="Left" Height="32" VerticalAlignment="Center" Width="100" Click="BtnBrowse_Click" Margin="5"/>
+                                    <ComboBox ToolTip="{DynamicResource ToolTipGamePath}" x:Name="ComboBoxGamePath" VerticalAlignment="Center" IsEditable="True" Margin="5"/>
+                                </DockPanel>
+                                <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource BtnSoftwareUpdate}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                                <WrapPanel Margin="0">
+                                    <StackPanel Width="196" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelSoftwareVersion}" Style="{StaticResource SettingLabel}"/>
+                                        <TextBlock VerticalAlignment="Center" Margin="5,0" TextWrapping="Wrap">
+                                            <Run Text="{Binding Source={x:Static p:Settings.Default},Mode=OneWay,Path=SoftwareVersion}"/>
+                                            <Run Text="Build"/>
+                                            <Run Text="{Binding Source={x:Static p:Settings.Default},Mode=OneWay,Path=SoftwareDate}"/>
+                                        </TextBlock>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1">
-                                        <Label Content="{DynamicResource LabelUnicumIcon}"/>
-                                        <TextBox x:Name="TxtUnicumIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <Label Content="{DynamicResource LabelHiddenIcon}"/>
-                                        <TextBox x:Name="TxtHiddenIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="3">
-                                        <Label Content="{DynamicResource LabelWatchIcon}"/>
-                                        <TextBox x:Name="TxtWatchIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Expander>
-                            <Grid Grid.Row="5" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelColumnVisibility}" Margin="5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="5" Grid.Column="3">
-                                <StackPanel Orientation="Vertical" VerticalAlignment="Top">
-                                    <Label Content="{DynamicResource LabelColumnVisibilityAccount}"/>
-                                    <ComboBox x:Name="ComboBoxAccountWinrateVisibility" Width="100" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
-                                    </ComboBox>
-                                    <Label Content="{DynamicResource LabelColumnVisibilityAccountAvgExp}"/>
-                                    <ComboBox x:Name="ComboBoxAccountAvgExpVisibility" Width="100" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
-                                    </ComboBox>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="5" Grid.Column="4">
-                                <StackPanel Orientation="Vertical" VerticalAlignment="Top">
-                                    <Label Content="{DynamicResource LabelColumnVisibilityWeighted}"/>
-                                    <ComboBox x:Name="ComboBoxWeightedWinrateVisibility" Width="100" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
-                                    </ComboBox>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="5" Grid.Column="5">
-                                <StackPanel Orientation="Vertical" VerticalAlignment="Top">
-                                    <Label Content="{DynamicResource LabelColumnVisibilityShip}"/>
-                                    <ComboBox x:Name="ComboBoxShipWinrateVisibility" Width="100" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
-                                    </ComboBox>
-                                    <Label Content="{DynamicResource LabelColumnVisibilityShipAvgExp}"/>
-                                    <ComboBox x:Name="ComboBoxShipAvgExpVisibility" Width="100" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
-                                    </ComboBox>
-                                    <Label Content="{DynamicResource LabelColumnVisibilityShipAvgDmg}"/>
-                                    <ComboBox x:Name="ComboBoxShipAvgDmgVisibility" Width="100" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
-                                    </ComboBox>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="5" Grid.Column="6">
-                                <StackPanel Orientation="Vertical" VerticalAlignment="Top">
-                                    <Label Content="{DynamicResource LabelColumnVisibilityTag}"/>
-                                    <ComboBox x:Name="ComboBoxTagVisibility" Width="100" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
-                                    </ComboBox>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="5" Grid.Column="7">
-                                <StackPanel Orientation="Vertical" VerticalAlignment="Top">
-                                    <Label Content="{DynamicResource LabelColumnVisibilityPR}"/>
-                                    <ComboBox x:Name="ComboBoxPRVisibility" Width="100" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
-                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
-                                    </ComboBox>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="7" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelFontSize}" Margin="5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="7" Grid.Column="3">
-                                <StackPanel Orientation="Vertical" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelFontSizePlayerColumn}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Slider x:Name="SliderPlayerColumnFontSize" Minimum="10" Maximum="22" Value="18" Width="100" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
-                                        <TextBox Text="{Binding ElementName=SliderPlayerColumnFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="25" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="7" Grid.Column="4">
-                                <StackPanel Orientation="Vertical" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelFontSizeStatisticsColumn}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Slider x:Name="SliderStatisticsColumnFontSize" Minimum="10" Maximum="22" Value="18" Width="100" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
-                                        <TextBox Text="{Binding ElementName=SliderStatisticsColumnFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="25" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="7" Grid.Column="5">
-                                <StackPanel Orientation="Vertical" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelFontSizeDetailedStatistics}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Slider x:Name="SliderDetailedStatisticsFontSize" Minimum="10" Maximum="22" Value="18" Width="100" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
-                                        <TextBox Text="{Binding ElementName=SliderDetailedStatisticsFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="25" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="7" Grid.Column="6">
-                                <StackPanel Orientation="Vertical" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelFontSizeOutputText}"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Slider x:Name="SliderOutputTextFontSize" Minimum="10" Maximum="22" Value="14" Width="100" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
-                                        <TextBox Text="{Binding ElementName=SliderOutputTextFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="25" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="8" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelRosterDisplay}" Margin="5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="8" Grid.Column="3" Grid.ColumnSpan="5">
-                                <StackPanel VerticalAlignment="Top" Margin="0,5,0,0">
-                                    <WrapPanel>
-                                        <ComboBox x:Name="ComboBoxRosterDisplayDensity" SelectedValuePath="Tag" Width="125" Margin="5">
-                                            <ComboBoxItem Tag="Standard" Content="{DynamicResource RosterDensityStandard}"/>
-                                            <ComboBoxItem Tag="Compact" Content="{DynamicResource RosterDensityCompact}"/>
-                                            <ComboBoxItem Tag="Comfortable" Content="{DynamicResource RosterDensityComfortable}"/>
+                                    <StackPanel Width="218" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelSoftwareUpdateChannel}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox ToolTip="{DynamicResource ToolTipSoftwareUpdateChannel}" x:Name="ComboBoxSoftwareUpdateChannel" DisplayMemberPath="Content" SelectedValuePath="Value" Width="200" Margin="5,4,5,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemSoftwareUpdateChannelStable}" Value="STABLE"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemSoftwareUpdateChannelDevelopment}" Value="DEVELOPMENT"/>
                                         </ComboBox>
-                                        <CheckBox x:Name="ChkBoxShowShipTypeIcon" Content="{DynamicResource ChkBoxShowShipTypeIcon}" VerticalAlignment="Center" Margin="5"/>
-                                        <CheckBox x:Name="ChkBoxShowLegacyPerformanceTag" Content="{DynamicResource ChkBoxShowLegacyPerformanceTag}" VerticalAlignment="Center" Margin="12,5,5,5"/>
-                                    </WrapPanel>
-                                    <WrapPanel>
-                                        <CheckBox x:Name="ChkBoxShowAccountRosterColumn" Content="{DynamicResource ChkBoxShowAccountRosterColumn}" Margin="5"/>
-                                        <CheckBox x:Name="ChkBoxShowShipRosterColumn" Content="{DynamicResource ChkBoxShowShipRosterColumn}" Margin="12,5,5,5"/>
-                                        <CheckBox x:Name="ChkBoxShowTierPerformanceStats" Content="{DynamicResource ChkBoxShowTierPerformanceStats}" Margin="12,5,5,5"/>
-                                        <CheckBox x:Name="ChkBoxShowPerformanceRosterColumn" Content="{DynamicResource ChkBoxShowPerformanceRosterColumn}" Margin="12,5,5,5"/>
-                                    </WrapPanel>
-                                    <WrapPanel>
-                                        <CheckBox x:Name="ChkBoxShowRecentEncounterBadges" Content="{DynamicResource ChkBoxShowRecentEncounterBadges}" Margin="5"/>
-                                        <CheckBox x:Name="ChkBoxShowFixedTeammateBadges" Content="{DynamicResource ChkBoxShowFixedTeammateBadges}" Margin="12,5,5,5"/>
-                                        <CheckBox x:Name="ChkBoxShowCachedDataBadges" Content="{DynamicResource ChkBoxShowCachedDataBadges}" Margin="12,5,5,5"/>
-                                        <TextBlock Text="{DynamicResource LabelRosterPerformanceMetric}" VerticalAlignment="Center" Margin="14,5,4,5"/>
-                                        <ComboBox x:Name="ComboBoxRosterPerformanceMetric" SelectedValuePath="Tag" Width="118" Margin="4,2,5,2">
-                                            <ComboBoxItem Tag="PR" Content="{DynamicResource RosterPerformancePR}"/>
-                                            <ComboBoxItem Tag="Winrate" Content="{DynamicResource RosterPerformanceWinrate}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                        <Button x:Name="BtnCheckForUpdates" Content="{DynamicResource BtnCheckForUpdates}" Width="146" MinHeight="34" Padding="7,0" HorizontalAlignment="Left" Margin="5" Click="BtnCheckForUpdates_Click"/>
+                                        <Button ToolTip="{DynamicResource TextViewChangelogHint}" x:Name="BtnViewChangelog" Content="{DynamicResource BtnViewChangelog}" Width="144" Height="32" HorizontalAlignment="Left" Margin="5" Click="BtnViewChangelog_Click"/>
+                                    </StackPanel>
+                                </WrapPanel>
+                                <TextBlock x:Name="TxtSoftwareUpdateStatus" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="5,2,4,4"/>
+                                <CheckBox ToolTip="{DynamicResource ToolTipCheckForUpdatesOnStartup}" x:Name="ChkBoxCheckForUpdatesOnStartup" Content="{DynamicResource ChkBoxCheckForUpdatesOnStartup}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                <Border Style="{StaticResource SettingsDivider}" Margin="4,10"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <StackPanel Width="315" Margin="0,0,14,0">
+                                        <TextBlock Text="{DynamicResource LabelShipListVersion}" Style="{StaticResource SettingLabel}"/>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" x:Name="BtnUpdateShipList" Content="{DynamicResource BtnUpdateShipList}" Width="146" MinHeight="34" Padding="7,0" HorizontalAlignment="Left" Margin="5" Click="BtnUpdateShipList_Click"/>
+                                            <Label x:Name="LabelShipListVersionDateStr" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                    <StackPanel Width="315" Margin="0,0,14,0">
+                                        <TextBlock Text="{DynamicResource LabelPRDataVersion}" Style="{StaticResource SettingLabel}"/>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" x:Name="BtnUpdatePRData" Content="{DynamicResource BtnUpdatePRData}" Width="146" MinHeight="34" Padding="7,0" HorizontalAlignment="Left" Margin="5" Click="BtnUpdatePRData_Click"/>
+                                            <Label x:Name="LabelPRDataVersionDateStr" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Grid>
+                    </TabItem>
+                    <TabItem x:Name="AppearanceSettingsTab" Header="{DynamicResource TabHeaderAppearance}">
+                        <Grid Style="{StaticResource PageContent}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource TabHeaderAppearance}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <StackPanel Width="234" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelMainInterfaceStyle}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox x:Name="ComboBoxMainInterfaceStyle" SelectedValuePath="Tag" Width="218" Margin="5" HorizontalAlignment="Left">
+                                            <ComboBoxItem Tag="Dashboard" Content="{DynamicResource MainInterfaceDashboard}"/>
+                                            <ComboBoxItem Tag="Legacy" Content="{DynamicResource MainInterfaceLegacy}"/>
                                         </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Width="150" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelColorStyle}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox ToolTip="{DynamicResource ToolTipColorStyle}" x:Name="ComboBoxColorStyle" HorizontalAlignment="Left" VerticalAlignment="Center" Width="128" Margin="5">
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemNoColor}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItem4Colors}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItem8Colors}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemRainbow}"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <TextBlock x:Name="ActiveInterfaceHint" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="5,10,0,0" TextWrapping="Wrap" MaxWidth="270"/>
+                                </WrapPanel>
+                                <Border Background="{StaticResource SurfaceMutedBrush}" CornerRadius="6" Margin="4,0,4,10" Padding="10,8">
+                                    <WrapPanel>
+                                        <TextBlock Text="{DynamicResource SkillPreview}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,18,0"/>
+                                        <TextBlock x:Name="SkillPreviewValue" Foreground="{StaticResource HeadingBrush}" FontWeight="SemiBold"/>
                                     </WrapPanel>
-                                </StackPanel>
-                            </Grid>
+                                </Border>
+                                <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource SettingsCommonDisplay}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                                <WrapPanel Margin="0">
+                                    <CheckBox x:Name="ChkBoxShowAccountRosterColumn" Content="{DynamicResource ChkBoxShowAccountRosterColumn}" Margin="4,6,18,6"/>
+                                    <CheckBox x:Name="ChkBoxShowShipRosterColumn" Content="{DynamicResource ChkBoxShowShipRosterColumn}" Margin="4,6,18,6"/>
+                                    <CheckBox x:Name="ChkBoxShowPerformanceRosterColumn" Content="{DynamicResource ChkBoxShowPerformanceRosterColumn}" Margin="4,6,18,6"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0">
+                                    <TextBlock Text="{DynamicResource LabelRosterPerformanceMetric}" Style="{StaticResource SettingLabel}"/>
+                                    <ComboBox x:Name="ComboBoxRosterPerformanceMetric" SelectedValuePath="Tag" Width="148" Margin="4,2,5,2">
+                                        <ComboBoxItem Tag="PR" Content="{DynamicResource RosterPerformancePR}"/>
+                                        <ComboBoxItem Tag="Winrate" Content="{DynamicResource RosterPerformanceWinrate}"/>
+                                    </ComboBox>
+                                    <CheckBox x:Name="ChkBoxShowLegacyPerformanceTag" Content="{DynamicResource ChkBoxShowLegacyPerformanceTag}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0">
+                                    <CheckBox x:Name="ChkBoxShowShipTypeIcon" Content="{DynamicResource ChkBoxShowShipTypeIcon}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                    <CheckBox x:Name="ChkBoxShowTierPerformanceStats" Content="{DynamicResource ChkBoxShowTierPerformanceStats}" Margin="4,6,18,6"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0">
+                                    <CheckBox x:Name="ChkBoxShowRecentEncounterBadges" Content="{DynamicResource ChkBoxShowRecentEncounterBadges}" Margin="4,6,18,6"/>
+                                    <CheckBox x:Name="ChkBoxShowFixedTeammateBadges" Content="{DynamicResource ChkBoxShowFixedTeammateBadges}" Margin="4,6,18,6"/>
+                                    <CheckBox x:Name="ChkBoxShowCachedDataBadges" Content="{DynamicResource ChkBoxShowCachedDataBadges}" Margin="4,6,18,6"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <StackPanel Width="146" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelColumnVisibilityPR}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox x:Name="ComboBoxPRVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Width="180" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelColumnVisibilityShipAvgDmg}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox x:Name="ComboBoxShipAvgDmgVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Width="154" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelColumnVisibilityTag}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox x:Name="ComboBoxTagVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </WrapPanel>
+                                <TextBlock Text="{DynamicResource RosterDisplayScope}" FontSize="12" Margin="5,2,5,8" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                <Expander Header="{DynamicResource ExpanderLegacyDisplay}" Margin="4,8,4,4">
+                                    <StackPanel Margin="6,6,0,0">
+                                        <WrapPanel Margin="0,0,0,8">
+                                            <StackPanel Width="165" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelApeIcon}" Style="{StaticResource SettingLabel}"/>
+                                                <TextBox x:Name="TxtApeIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                            <StackPanel Width="165" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelUnicumIcon}" Style="{StaticResource SettingLabel}"/>
+                                                <TextBox x:Name="TxtUnicumIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                            <StackPanel Width="165" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelHiddenIcon}" Style="{StaticResource SettingLabel}"/>
+                                                <TextBox x:Name="TxtHiddenIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                            <StackPanel Width="165" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelWatchIcon}" Style="{StaticResource SettingLabel}"/>
+                                                <TextBox x:Name="TxtWatchIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Expander>
+                                <Expander Header="{DynamicResource LegacySettingsOnly}" Margin="4,8,4,4">
+                                    <StackPanel Margin="6,6,0,0">
+                                        <TextBlock Text="{DynamicResource LegacySettingScope}" FontSize="12" Margin="5,2,5,8" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <WrapPanel Margin="0,0,0,8">
+                                            <StackPanel Width="158" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelRosterDisplay}" Style="{StaticResource SettingLabel}"/>
+                                                <ComboBox x:Name="ComboBoxRosterDisplayDensity" SelectedValuePath="Tag" Width="125" Margin="5">
+                                                    <ComboBoxItem Tag="Standard" Content="{DynamicResource RosterDensityStandard}"/>
+                                                    <ComboBoxItem Tag="Compact" Content="{DynamicResource RosterDensityCompact}"/>
+                                                    <ComboBoxItem Tag="Comfortable" Content="{DynamicResource RosterDensityComfortable}"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Width="156" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelFontSizePlayerColumn}" Style="{StaticResource SettingLabel}"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Slider x:Name="SliderPlayerColumnFontSize" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
+                                                    <TextBox Text="{Binding ElementName=SliderPlayerColumnFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <StackPanel Width="156" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelFontSizeStatisticsColumn}" Style="{StaticResource SettingLabel}"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Slider x:Name="SliderStatisticsColumnFontSize" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
+                                                    <TextBox Text="{Binding ElementName=SliderStatisticsColumnFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <StackPanel Width="156" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelFontSizeDetailedStatistics}" Style="{StaticResource SettingLabel}"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Slider x:Name="SliderDetailedStatisticsFontSize" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
+                                                    <TextBox Text="{Binding ElementName=SliderDetailedStatisticsFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <StackPanel Width="156" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelFontSizeOutputText}" Style="{StaticResource SettingLabel}"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Slider x:Name="SliderOutputTextFontSize" Minimum="10" Maximum="22" Value="14" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
+                                                    <TextBox Text="{Binding ElementName=SliderOutputTextFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </WrapPanel>
+                                        <WrapPanel Margin="0,0,0,8">
+                                            <StackPanel Width="168" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelColumnVisibilityAccount}" Style="{StaticResource SettingLabel}"/>
+                                                <ComboBox x:Name="ComboBoxAccountWinrateVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Width="168" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelColumnVisibilityWeighted}" Style="{StaticResource SettingLabel}"/>
+                                                <ComboBox x:Name="ComboBoxWeightedWinrateVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Width="168" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelColumnVisibilityShip}" Style="{StaticResource SettingLabel}"/>
+                                                <ComboBox x:Name="ComboBoxShipWinrateVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Width="168" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelColumnVisibilityAccountAvgExp}" Style="{StaticResource SettingLabel}"/>
+                                                <ComboBox x:Name="ComboBoxAccountAvgExpVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Width="168" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelColumnVisibilityShipAvgExp}" Style="{StaticResource SettingLabel}"/>
+                                                <ComboBox x:Name="ComboBoxShipAvgExpVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
+                                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
                         </Grid>
                     </TabItem>
-                    <TabItem Header="{DynamicResource TabHeaderWinrateAndTag}" MinHeight="46" Width="168">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="30"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="20"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="100"/>
-                                <RowDefinition Height="10"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="20"/>
-                                <RowDefinition Height="60"/>
-                                <RowDefinition/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="50"/>
-                                <ColumnDefinition Width="70"/>
-                                <ColumnDefinition Width="300"/>
-                                <ColumnDefinition Width="270"/>
-                                <ColumnDefinition/>
-                            </Grid.ColumnDefinitions>
-                            <Grid Grid.Row="1" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Label Content="{DynamicResource LabelWinrateType}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5,5,0,5"/>
-                                    <Label Content="(?)" VerticalAlignment="Center" Margin="0,5,5,5" ToolTip="{DynamicResource ToolTipWinrateTypeUsed}"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="3">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="417*"/>
-                                    <ColumnDefinition Width="223*"/>
-                                </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="ComboBoxWinrateTypeSelect" HorizontalAlignment="Left" VerticalAlignment="Center" Width="100" Margin="5,0,0,0">
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemAccountWinrate}"/>
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemWeightedWinrate}"/>
-                                </ComboBox>
-                            </Grid>
-                            <Grid Grid.Row="3" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Label Content="{DynamicResource LabelTagDefinition}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="3" Grid.Column="3">
-                                <Label Content="{DynamicResource LabelApe}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="3" Grid.Column="4" Grid.ColumnSpan="2">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <TextBlock Margin="5">
-                                        <Run Text="{DynamicResource LabelWinrate}"/> <Run Text="{DynamicResource LabelBelow}"/>
-                                    </TextBlock>
-                                    <TextBox x:Name="TxtApeWinrateThreshold" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5"/>
-                                    <TextBlock Margin="5">
-                                        <Run Text="%"/>
-                                    </TextBlock>
-                                    <TextBlock Margin="20,5,20,5">
-                                        <Run Text="{DynamicResource LabelAnd}"/>
-                                    </TextBlock>
-                                    <TextBlock Margin="5">
-                                        <Run Text="{DynamicResource LabelBattles}"/> <Run Text="{DynamicResource LabelAbove}"/>
-                                    </TextBlock>
-                                    <TextBox x:Name="TxtApeBattleCountThreshold" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="4" Grid.Column="3">
-                                <Label Content="{DynamicResource LabelUnicum}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="4" Grid.Column="4" Grid.ColumnSpan="2">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <TextBlock Margin="5">
-                                        <Run Text="{DynamicResource LabelWinrate}"/> <Run Text="{DynamicResource LabelAbove}"/>
-                                    </TextBlock>
-                                    <TextBox x:Name="TxtUnicumWinrateThreshold" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5"/>
-                                    <TextBlock Margin="5">
-                                        <Run Text="%"/>
-                                    </TextBlock>
-                                    <TextBlock Margin="20,5,20,5">
-                                        <Run Text="{DynamicResource LabelAnd}"/>
-                                    </TextBlock>
-                                    <TextBlock Margin="5">
-                                        <Run Text="{DynamicResource LabelBattles}"/> <Run Text="{DynamicResource LabelAbove}"/>
-                                    </TextBlock>
-                                    <TextBox x:Name="TxtUnicumBattleCountThreshold" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="6" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                    <Label Content="{DynamicResource LabelWeightedWinrate}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5,0,0,5"/>
-                                    <Label Content="(?)" VerticalAlignment="Center" Margin="0,0,5,5" ToolTip="{DynamicResource ToolTipWeightedWinrate}"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="6" Grid.Column="3">
-                                <StackPanel Orientation="Vertical" HorizontalAlignment="Right">
-                                    <Label Content="{DynamicResource LabelWeightedWinrateStep1}" HorizontalAlignment="Center"/>
-                                    <Label Content="(?)" ToolTip="{DynamicResource ToolTipWeightedWinrateStep1}" HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="6" Grid.Column="4">
-                                <StackPanel Orientation="Vertical">
-                                    <Label Content="{DynamicResource LabelWeightedWinrateStep1Line1}" VerticalAlignment="Center"/>
-                                    <Label Content="{DynamicResource LabelWeightedWinrateStep1Line2}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="7" Grid.Column="4">
-                                <StackPanel Orientation="Vertical" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" >
-                                        <Label Content="{DynamicResource LabelWeightedWinrateWeightMultiplier}"/>
-                                        <Label Content="(?)" ToolTip="{DynamicResource ToolTipWeightedWinrateWeightMultiplier}"/>
+                    <TabItem x:Name="WinrateSettingsTab" Header="{DynamicResource TabHeaderWinrateAndTag}">
+                        <Grid Style="{StaticResource PageContent}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource TabHeaderWinrateAndTag}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{DynamicResource LabelWinrateType}" Style="{StaticResource SettingLabel}"/>
+                                    <ComboBox ToolTip="{DynamicResource ToolTipWinrateTypeUsed}" x:Name="ComboBoxWinrateTypeSelect" HorizontalAlignment="Left" VerticalAlignment="Center" Width="180" Margin="5,0,0,0">
+                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemAccountWinrate}"/>
+                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemWeightedWinrate}"/>
+                                    </ComboBox>
+                                </WrapPanel>
+                                <WrapPanel Margin="0">
+                                    <TextBlock Text="{DynamicResource LabelApeIcon}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="5,0,12,0" MinWidth="65"/>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Width="104" Text="{DynamicResource RateAtMost}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtApeWinrateThreshold" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="%" Margin="0,0,14,0" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource GamesAtLeast}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtApeBattleCountThreshold" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/></StackPanel>
+                                </WrapPanel>
+                                <WrapPanel Margin="0">
+                                    <TextBlock Text="{DynamicResource LabelUnicumIcon}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="5,0,12,0" MinWidth="65"/>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Width="104" Text="{DynamicResource RateAbove}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtUnicumWinrateThreshold" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="%" Margin="0,0,14,0" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource GamesAtLeast}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtUnicumBattleCountThreshold" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/></StackPanel>
+                                </WrapPanel>
+                                <TextBlock x:Name="ThresholdError" TextWrapping="Wrap" Foreground="#B42318" Margin="5,5" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
+                                <Border Margin="4,10" Style="{StaticResource SettingsDivider}"/>
+                                <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource LabelWeightedWinrate}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <StackPanel Width="304" Margin="0,0,18,6">
+                                        <TextBlock ToolTip="{DynamicResource ToolTipWeightedWinrateWeightMultiplier}" Text="{DynamicResource GameModeWeights}" Style="{StaticResource SettingLabel}"/>
+                                        <TextBlock Text="{DynamicResource AccountWeightsDescription}" FontSize="12" Margin="5,2,5,8" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <WrapPanel Margin="0,0,0,8">
+                                            <StackPanel Width="91" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelWeightedWinrateAccountSoloWeightMultiplier}" Style="{StaticResource SettingLabel}"/>
+                                                <TextBox x:Name="TxtWeightedWinrateAccountSoloWeightMultiplier" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                            <StackPanel Width="91" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelWeightedWinrateAccountDiv2WeightMultiplier}" Style="{StaticResource SettingLabel}"/>
+                                                <TextBox x:Name="TxtWeightedWinrateAccountDiv2WeightMultiplier" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                            <StackPanel Width="91" Margin="0,0,10,5">
+                                                <TextBlock Text="{DynamicResource LabelWeightedWinrateAccountDiv3WeightMultiplier}" Style="{StaticResource SettingLabel}"/>
+                                                <TextBox x:Name="TxtWeightedWinrateAccountDiv3WeightMultiplier" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                        </WrapPanel>
+                                        <DockPanel><TextBox DockPanel.Dock="Right" x:Name="TxtWeightedWinrateShipMaxWeight" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="{DynamicResource ShipPercentWeight}" Style="{StaticResource SettingLabel}"/></DockPanel>
+                                        <DockPanel><TextBox DockPanel.Dock="Right" x:Name="TxtWeightedWinrateShipBattlesAtMaxWeight" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="{DynamicResource LabelWeightedWinrateShipBattlesAtMaxWeight}" Style="{StaticResource SettingLabel}"/></DockPanel>
+                                        <TextBlock Text="{DynamicResource ShipWeightDescription}" FontSize="12" Margin="5,2,5,8" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="WeightError" TextWrapping="Wrap" Foreground="#B42318" Margin="5,5" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
                                     </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
-                                        <StackPanel Orientation="Vertical" Margin="5">
-                                            <Label Content="" VerticalAlignment="Center"/>
-                                            <Label Content="=" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Vertical" Margin="5">
-                                            <Label Content="{DynamicResource LabelWeightedWinrateAccountSoloWeightMultiplier}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            <TextBox x:Name="TxtWeightedWinrateAccountSoloWeightMultiplier" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5" Margin="0,5,0,0"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Vertical" Margin="5">
-                                            <Label Content=":" VerticalAlignment="Center"/>
-                                            <Label Content=":" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Vertical" Margin="5">
-                                            <Label Content="{DynamicResource LabelWeightedWinrateAccountDiv2WeightMultiplier}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            <TextBox x:Name="TxtWeightedWinrateAccountDiv2WeightMultiplier" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5" Margin="0,5,0,0"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Vertical" Margin="0,5,0,5">
-                                            <Label Content=":" VerticalAlignment="Center"/>
-                                            <Label Content=":" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Vertical" Margin="5">
-                                            <Label Content="{DynamicResource LabelWeightedWinrateAccountDiv3WeightMultiplier}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            <TextBox x:Name="TxtWeightedWinrateAccountDiv3WeightMultiplier" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5" Margin="0,5,0,0"/>
-                                        </StackPanel>
+                                    <StackPanel Width="300">
+                                        <lvc:PieChart x:Name="WeightedWinratePieChart" Height="220" Width="260">
+                                            <lvc:PieChart.Series>
+                                                <MultiBinding Converter="{StaticResource CvtWeightedWinratePieChartWeight}">
+                                                    <Binding ElementName="TxtWeightedWinrateAccountSoloWeightMultiplier" Path="Text"/>
+                                                    <Binding ElementName="TxtWeightedWinrateAccountDiv2WeightMultiplier" Path="Text"/>
+                                                    <Binding ElementName="TxtWeightedWinrateAccountDiv3WeightMultiplier" Path="Text"/>
+                                                    <Binding ElementName="TxtWeightedWinrateShipMaxWeight" Path="Text"/>
+                                                    <Binding RelativeSource="{RelativeSource Self}" Path="FontFamily.Source"/>
+                                                </MultiBinding>
+                                            </lvc:PieChart.Series>
+                                        </lvc:PieChart>
+                                        <TextBlock Text="{DynamicResource LabelWeightedWinratePieChartDescriptionLine1}" FontSize="12" Margin="5,2,5,8" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{DynamicResource LabelWeightedWinratePieChartDescriptionLine2}" FontSize="12" Margin="5,2,5,8" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="6" Grid.RowSpan="5" Grid.Column="5">
-                                <lvc:PieChart x:Name="WeightedWinratePieChart">
-                                    <lvc:PieChart.Series>
-                                        <MultiBinding Converter="{StaticResource CvtWeightedWinratePieChartWeight}">
-                                            <Binding ElementName="TxtWeightedWinrateAccountSoloWeightMultiplier" Path="Text"/>
-                                            <Binding ElementName="TxtWeightedWinrateAccountDiv2WeightMultiplier" Path="Text"/>
-                                            <Binding ElementName="TxtWeightedWinrateAccountDiv3WeightMultiplier" Path="Text"/>
-                                            <Binding ElementName="TxtWeightedWinrateShipMaxWeight" Path="Text"/>
-                                            <Binding RelativeSource="{RelativeSource Self}" Path="FontFamily.Source"/>
-                                        </MultiBinding>
-                                    </lvc:PieChart.Series>
-                                </lvc:PieChart>
-                            </Grid>
-                            <Grid Grid.Row="11" Grid.Column="5">
-                                <StackPanel Orientation="Vertical">
-                                    <Label Content="{DynamicResource LabelWeightedWinratePieChartDescriptionLine1}" FontSize="12" HorizontalAlignment="Center"/>
-                                    <Label Content="{DynamicResource LabelWeightedWinratePieChartDescriptionLine2}" FontSize="12" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="9" Grid.Column="3">
-                                <StackPanel Orientation="Vertical" HorizontalAlignment="Right">
-                                    <Label Content="{DynamicResource LabelWeightedWinrateStep2}" HorizontalAlignment="Center"/>
-                                    <Label Content="(?)" ToolTip="{DynamicResource ToolTipWeightedWinrateStep2}" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="9" Grid.Column="4">
-                                <StackPanel Orientation="Vertical">
-                                    <Label Content="{DynamicResource LabelWeightedWinrateStep2Line1}" VerticalAlignment="Center"/>
-                                    <Label Content="{DynamicResource LabelWeightedWinrateStep2Line2}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="10" Grid.Column="4" Grid.RowSpan="2">
-                                <StackPanel Orientation="Vertical" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" Margin="5">
-                                        <Label Content="{DynamicResource LabelWeightedWinrateShipMaxWeight}" VerticalAlignment="Center"/>
-                                        <TextBox x:Name="TxtWeightedWinrateShipMaxWeight" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5"/>
-                                        <Label Content="%" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="5">
-                                        <Label Content="{DynamicResource LabelWeightedWinrateShipBattlesAtMaxWeight}" VerticalAlignment="Center"/>
-                                        <TextBox x:Name="TxtWeightedWinrateShipBattlesAtMaxWeight" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" MaxLines="1" MaxLength="5"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Grid>
+                                </WrapPanel>
+                            </StackPanel>
                         </Grid>
                     </TabItem>
-                    <TabItem MinHeight="46" Width="168">
+                    <TabItem>
                         <TabItem.Header>
-                            <TextBlock TextAlignment="Center">
-                                <Run Text="{DynamicResource TabHeaderTextOutput}"/>
-                                <LineBreak/>
-                                <Run Text="{DynamicResource TabHeaderTextOutputGeneralStatistics}"/>
-                            </TextBlock>
+                            <TextBlock TextWrapping="Wrap"><Run Text="{DynamicResource TabHeaderTextOutput}"/><LineBreak/><Run FontSize="11" Text="{DynamicResource TabHeaderTextOutputGeneralStatistics}"/></TextBlock>
                         </TabItem.Header>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="30"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="200"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="550"/>
-                                <ColumnDefinition Width="270"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid Grid.Row="1" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal">
-                                    <Label Content="{DynamicResource LabelOutputTextTemplateGeneralStatistics}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,5,0,5"/>
-                                    <Label Content="(?)" VerticalAlignment="Top" Margin="0,5,5,5" ToolTip="{DynamicResource ToolTipGeneralStatistics}"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="1" Grid.Column="2">
-                                <Label Content="{DynamicResource LabelInsertTemplateTag}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,5,5,5"/>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="1">
-                                <TextBox x:Name="TxtOutputTextTemplateGeneralStatistics" HorizontalAlignment="Stretch" TextWrapping="Wrap" VerticalAlignment="Stretch" Margin="5,5,10,5"/>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="2">
-                                <StackPanel Orientation="Vertical">
-                                    <ComboBox x:Name="ComboBoxTagInsertGeneralStatistics" DisplayMemberPath="Content" SelectedValuePath="Value" Width="250" VerticalAlignment="Center" Margin="10,5,10,10" SelectedIndex="0">
+                        <Grid Style="{StaticResource PageContent}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource LabelOutputTextTemplateGeneralStatistics}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                                <TextBox x:Name="TxtOutputTextTemplateGeneralStatistics" Height="148" TextWrapping="Wrap" Margin="4" Padding="10" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" ToolTip="{DynamicResource ToolTipGeneralStatistics}"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{DynamicResource LabelInsertTemplateTag}" Style="{StaticResource SettingLabel}"/>
+                                    <ComboBox x:Name="ComboBoxTagInsertGeneralStatistics" DisplayMemberPath="Content" SelectedValuePath="Value" Width="250" VerticalAlignment="Center" Margin="5" SelectedIndex="0">
                                         <model:ListItem Content="{DynamicResource ListItemAllyAvgAccountWinrate}" Value="AllyAvgAccountWinrate"/>
                                         <model:ListItem Content="{DynamicResource ListItemAllyAvgWeightedWinrate}" Value="AllyAvgWeightedWinrate"/>
                                         <model:ListItem Content="{DynamicResource ListItemAllyAvgBattles}" Value="AllyAvgBattles"/>
@@ -663,71 +535,41 @@
                                         <model:ListItem Content="{DynamicResource ListItemApeWinrateThreshold}" Value="ApeWinrateThreshold"/>
                                         <model:ListItem Content="{DynamicResource ListItemUnicumWinrateThreshold}" Value="UnicumWinrateThreshold"/>
                                     </ComboBox>
-                                    <TextBlock Margin="10">
+                                    <Button x:Name="BtnInsertGeneralStatistics" Content="{DynamicResource BtnInsert}" HorizontalAlignment="Right" Height="32" VerticalAlignment="Center" Width="100" Click="BtnInsertGeneralStatistics_Click" Margin="5"/>
+                                    <TextBlock Margin="10" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="268" VerticalAlignment="Center">
                                         <Run Text="{DynamicResource LabelTemplateTag}"/> <Run Text="{}{"/><Run Text="{Binding SelectedValue, ElementName=ComboBoxTagInsertGeneralStatistics}"/><Run Text="}"/>
                                     </TextBlock>
-                                    <Button x:Name="BtnInsertGeneralStatistics" Content="{DynamicResource BtnInsert}" HorizontalAlignment="Right" Height="50" VerticalAlignment="Center" Width="100" Click="BtnInsertGeneralStatistics_Click" Margin="10"/>
-                                </StackPanel>
-
-
-                            </Grid>
-                            <Grid Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelDelimiter}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0">
+                                    <TextBlock Text="{DynamicResource LabelDelimiter}" Style="{StaticResource SettingLabel}"/>
                                     <TextBox x:Name="TxtDelimiter" HorizontalAlignment="Left" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" Margin="5,0,0,0" MaxLines="1" MaxLength="5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <CheckBox x:Name="ChkBoxShortMode" Content="{DynamicResource ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists}" VerticalAlignment="Center" Margin="5,5,50,5"/>
-                                    <CheckBox x:Name="ChkBoxExcludeYourself" Content="{DynamicResource ChkBoxExcludeYourself}" VerticalAlignment="Center" Margin="5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2">
-                                <StackPanel Orientation="Horizontal">
-                                    <CheckBox x:Name="ChkBoxTextOutputUnlocked" Content="{DynamicResource ChkBoxUnlockOutputTextbox}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="5,5,50,5" Checked="ChkBoxTextOutputUnlocked_Checked" Unchecked="ChkBoxTextOutputUnlocked_Unchecked"/>
-                                    <CheckBox x:Name="ChkBoxAutoCopy" Content="{DynamicResource ChkBoxAutoCopyOutputTextToClipboard}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="5" IsEnabled="{Binding IsChecked, ElementName=ChkBoxTextOutputUnlocked}"/>
-                                </StackPanel>
-                            </Grid>
+                                    <CheckBox x:Name="ChkBoxShortMode" Content="{DynamicResource ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                    <CheckBox x:Name="ChkBoxExcludeYourself" Content="{DynamicResource ChkBoxExcludeYourself}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <CheckBox x:Name="ChkBoxTextOutputUnlocked" Content="{DynamicResource ChkBoxUnlockOutputTextbox}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,6,18,6" Checked="ChkBoxTextOutputUnlocked_Checked" Unchecked="ChkBoxTextOutputUnlocked_Unchecked"/>
+                                    <CheckBox x:Name="ChkBoxAutoCopy" Content="{DynamicResource ChkBoxAutoCopyOutputTextToClipboard}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,6,18,6" IsEnabled="{Binding IsChecked, ElementName=ChkBoxTextOutputUnlocked}"/>
+                                </WrapPanel>
+                                <Border Background="{StaticResource SurfaceMutedBrush}" CornerRadius="6" Margin="4,6" Padding="12">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource OutputSampleTitle}" Style="{StaticResource SettingLabel}"/>
+                                        <TextBlock x:Name="GeneralStatisticsPreview" Margin="5" TextWrapping="Wrap" Foreground="{StaticResource HeadingBrush}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
                         </Grid>
                     </TabItem>
-                    <TabItem MinHeight="46" Width="168">
+                    <TabItem>
                         <TabItem.Header>
-                            <TextBlock TextAlignment="Center">
-                                <Run Text="{DynamicResource TabHeaderTextOutput}"/>
-                                <LineBreak/>
-                                <Run Text="{DynamicResource TabHeaderTextOutputParticularPlayerStatistics}"/>
-                            </TextBlock>
+                            <TextBlock TextWrapping="Wrap"><Run Text="{DynamicResource TabHeaderTextOutput}"/><LineBreak/><Run FontSize="11" Text="{DynamicResource TabHeaderTextOutputParticularPlayerStatistics}"/></TextBlock>
                         </TabItem.Header>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="30"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="200"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="550"/>
-                                <ColumnDefinition Width="270"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid Grid.Row="1" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal">
-                                    <Label Content="{DynamicResource LabelOutputTextTemplateParticularPlayerStatistics}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,5,0,5"/>
-                                    <Label Content="(?)" VerticalAlignment="Top" Margin="0,5,5,5" ToolTip="{DynamicResource ToolTipParticularPlayerStatistics}"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="1" Grid.Column="2">
-                                <Label Content="{DynamicResource LabelInsertTemplateTag}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,5,5,5"/>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="1">
-                                <TextBox x:Name="TxtOutputTextTemplateParticularPlayerStatistics" HorizontalAlignment="Stretch" TextWrapping="Wrap" VerticalAlignment="Stretch" Margin="5,5,10,5"/>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="2">
-                                <StackPanel Orientation="Vertical">
-                                    <ComboBox x:Name="ComboBoxTagInsertParticularPlayerStatistics" DisplayMemberPath="Content" SelectedValuePath="Value" Width="250" VerticalAlignment="Center" Margin="10,5,10,10" SelectedIndex="0">
+                        <Grid Style="{StaticResource PageContent}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource LabelOutputTextTemplateParticularPlayerStatistics}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                                <TextBox x:Name="TxtOutputTextTemplateParticularPlayerStatistics" Height="148" TextWrapping="Wrap" Margin="4" Padding="10" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" ToolTip="{DynamicResource ToolTipParticularPlayerStatistics}"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{DynamicResource LabelInsertTemplateTag}" Style="{StaticResource SettingLabel}"/>
+                                    <ComboBox x:Name="ComboBoxTagInsertParticularPlayerStatistics" DisplayMemberPath="Content" SelectedValuePath="Value" Width="250" VerticalAlignment="Center" Margin="5" SelectedIndex="0">
                                         <model:ListItem Content="{DynamicResource ListItemPlayerName}" Value="PlayerName"/>
                                         <model:ListItem Content="{DynamicResource ListItemClanTag}" Value="ClanTag"/>
                                         <model:ListItem Content="{DynamicResource ListItemShipName}" Value="ShipName"/>
@@ -740,210 +582,188 @@
                                         <model:ListItem Content="{DynamicResource ListItemPlayerPR}" Value="PR"/>
                                         <model:ListItem Content="{DynamicResource ListItemNote}" Value="Note"/>
                                     </ComboBox>
-                                    <TextBlock Margin="10">
+                                    <Button x:Name="BtnInsertParticularPlayerStatistics" Content="{DynamicResource BtnInsert}" HorizontalAlignment="Right" Height="32" VerticalAlignment="Center" Width="100" Click="BtnInsertParticularPlayerStatistics_Click" Margin="5"/>
+                                    <TextBlock Margin="10" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="268" VerticalAlignment="Center">
                                         <Run Text="{DynamicResource LabelTemplateTag}"/> <Run Text="{}{"/><Run Text="{Binding SelectedValue, ElementName=ComboBoxTagInsertParticularPlayerStatistics}"/><Run Text="}"/>
                                     </TextBlock>
-                                    <Button x:Name="BtnInsertParticularPlayerStatistics" Content="{DynamicResource BtnInsert}" HorizontalAlignment="Right" Height="50" VerticalAlignment="Center" Width="100" Click="BtnInsertParticularPlayerStatistics_Click" Margin="10"/>
-                                </StackPanel>
-                            </Grid>
+                                </WrapPanel>
+
+                                <Border Background="{StaticResource SurfaceMutedBrush}" CornerRadius="6" Margin="4,6" Padding="12">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource OutputSampleTitle}" Style="{StaticResource SettingLabel}"/>
+                                        <TextBlock x:Name="ParticularPlayerStatisticsPreview" Margin="5" TextWrapping="Wrap" Foreground="{StaticResource HeadingBrush}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
                         </Grid>
                     </TabItem>
-                    <TabItem Header="{DynamicResource TabHeaderWatchList}" MinHeight="46" Width="168">
-                        <Grid>
+                    <TabItem x:Name="WatchListTab" Header="{DynamicResource TabHeaderWatchList}">
+                        <Grid MinHeight="292" Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="30"/>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="30"/>
-                                <RowDefinition Height="350"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                              <Grid.ColumnDefinitions>
-                                  <ColumnDefinition/>
-                                  <ColumnDefinition Width="240"/>
-                                  <ColumnDefinition Width="240"/>
-                                  <ColumnDefinition Width="240"/>
-                                  <ColumnDefinition Width="240"/>
-                                  <ColumnDefinition/>
-                              </Grid.ColumnDefinitions>
-                            <Grid Grid.Row="1" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal">
-                                    <Label Content="{DynamicResource LabelWatchList}" HorizontalAlignment="Left" Margin="15,5,0,5"/>
-                                    <Label Content="(?)" VerticalAlignment="Top" Margin="0,5,5,5" ToolTip="{DynamicResource ToolTipWatchList}"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelPositive}" HorizontalAlignment="Left" Margin="15,0,0,0"/>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="2">
-                                <Label Content="{DynamicResource LabelNegtive}" HorizontalAlignment="Left" Margin="15,0,0,0"/>
-                            </Grid>
-                              <Grid Grid.Row="2" Grid.Column="3">
-                                  <Label Content="{DynamicResource LabelCheater}" HorizontalAlignment="Left" Margin="15,0,0,0"/>
-                              </Grid>
-                              <Grid Grid.Row="2" Grid.Column="4">
-                                  <Label Content="{DynamicResource LabelNoteOnly}" HorizontalAlignment="Left" Margin="15,0,0,0"/>
-                              </Grid>
-                            <Grid Grid.Row="3" Grid.Column="1">
-                                <DataGrid x:Name="DataGridWatchListPositive" HorizontalAlignment="Center" Margin="5" VerticalAlignment="Stretch" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single" HeadersVisibility="Column" CanUserReorderColumns="False" CanUserSortColumns="False" RowStyle="{StaticResource DataGridPlayerListRowStyle}">
-                                    <DataGrid.Columns>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource ServerHeaderTemplate}" CellTemplate="{StaticResource ServerTemplate}" Width="40"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource IDHeaderTemplate}" CellTemplate="{StaticResource IDTemplate}" Width="65"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource NameHeaderTemplate}" CellTemplate="{StaticResource NameTemplate}" Width="160"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource NoteHeaderTemplate}" CellTemplate="{StaticResource NoteTemplate}" Width="160"/>
-                                      </DataGrid.Columns>
-                                </DataGrid>
-                            </Grid>
-                            <Grid Grid.Row="3" Grid.Column="2">
-                                <DataGrid x:Name="DataGridWatchListNegtive" HorizontalAlignment="Center" Margin="5" VerticalAlignment="Stretch" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single" HeadersVisibility="Column" CanUserReorderColumns="False" CanUserSortColumns="False" RowStyle="{StaticResource DataGridPlayerListRowStyle}">
-                                    <DataGrid.Columns>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource ServerHeaderTemplate}" CellTemplate="{StaticResource ServerTemplate}" Width="40"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource IDHeaderTemplate}" CellTemplate="{StaticResource IDTemplate}" Width="65"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource NameHeaderTemplate}" CellTemplate="{StaticResource NameTemplate}" Width="160"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource NoteHeaderTemplate}" CellTemplate="{StaticResource NoteTemplate}" Width="160"/>
-                                      </DataGrid.Columns>
-                                </DataGrid>
-                            </Grid>
-                              <Grid Grid.Row="3" Grid.Column="3">
-                                  <DataGrid x:Name="DataGridWatchListCheater" HorizontalAlignment="Center" Margin="5" VerticalAlignment="Stretch" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single" HeadersVisibility="Column" CanUserReorderColumns="False" CanUserSortColumns="False" RowStyle="{StaticResource DataGridPlayerListRowStyle}">
-                                      <DataGrid.Columns>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource ServerHeaderTemplate}" CellTemplate="{StaticResource ServerTemplate}" Width="40"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource IDHeaderTemplate}" CellTemplate="{StaticResource IDTemplate}" Width="65"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource NameHeaderTemplate}" CellTemplate="{StaticResource NameTemplate}" Width="160"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource NoteHeaderTemplate}" CellTemplate="{StaticResource NoteTemplate}" Width="160"/>
-                                      </DataGrid.Columns>
-                                  </DataGrid>
-                              </Grid>
-                              <Grid Grid.Row="3" Grid.Column="4">
-                                  <DataGrid x:Name="DataGridWatchListNote" HorizontalAlignment="Center" Margin="5" VerticalAlignment="Stretch" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single" HeadersVisibility="Column" CanUserReorderColumns="False" CanUserSortColumns="False" RowStyle="{StaticResource DataGridPlayerListRowStyle}">
-                                      <DataGrid.Columns>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource ServerHeaderTemplate}" CellTemplate="{StaticResource ServerTemplate}" Width="40"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource IDHeaderTemplate}" CellTemplate="{StaticResource IDTemplate}" Width="65"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource NameHeaderTemplate}" CellTemplate="{StaticResource NameTemplate}" Width="160"/>
-                                          <DataGridTemplateColumn HeaderTemplate="{StaticResource NoteHeaderTemplate}" CellTemplate="{StaticResource NoteTemplate}" Width="160"/>
-                                      </DataGrid.Columns>
-                                  </DataGrid>
-                              </Grid>
-                          </Grid>
+                            <DockPanel Margin="4,0,4,10">
+                                <TextBlock Text="{DynamicResource LabelWatchList}" VerticalAlignment="Center" Style="{StaticResource SectionTitleStyle}"/>
+                                <TextBlock x:Name="WatchResultCount" VerticalAlignment="Center" Margin="10,0,14,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <Grid MaxWidth="340" HorizontalAlignment="Stretch">
+                                    <TextBox x:Name="WatchSearchBox" TextChanged="WatchSearch_Changed" Padding="9,5,34,5" Margin="0"
+                                             AutomationProperties.Name="{DynamicResource WatchSearch}"/>
+                                    <TextBlock x:Name="WatchSearchHint" Text="{DynamicResource WatchSearch}" IsHitTestVisible="False"
+                                               Margin="10,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    <Button x:Name="WatchClearSearch" Content="×" Width="26" MinHeight="24" Height="24" Margin="0,0,4,0" Padding="0"
+                                            HorizontalAlignment="Right" Click="WatchClearSearch_Click" ToolTip="{DynamicResource WatchSearchClear}"
+                                            AutomationProperties.Name="{DynamicResource WatchSearchClear}"/>
+                                </Grid>
+                            </DockPanel>
+                            <WrapPanel Grid.Row="1" Margin="2,0,0,6">
+                                <WrapPanel.Resources>
+                                    <Style TargetType="RadioButton">
+                                        <Setter Property="Margin" Value="0,0,4,4"/>
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="RadioButton">
+                                                    <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5" Padding="9,5">
+                                                        <ContentPresenter VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource SurfaceMutedBrush}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource SelectionBrush}"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource SelectionTextBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource SelectionTextBrush}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </WrapPanel.Resources>
+                                <RadioButton x:Name="WatchFilterAll" IsChecked="True" Checked="WatchFilter_Checked"/>
+                                <RadioButton x:Name="WatchFilterPositive" Checked="WatchFilter_Checked"/>
+                                <RadioButton x:Name="WatchFilterNegative" Checked="WatchFilter_Checked"/>
+                                <RadioButton x:Name="WatchFilterCheater" Checked="WatchFilter_Checked"/>
+                                <RadioButton x:Name="WatchFilterNotes" Checked="WatchFilter_Checked"/>
+                                <RadioButton x:Name="WatchFilterMarked" Checked="WatchFilter_Checked"/>
+                            </WrapPanel>
+                            <DataGrid x:Name="WatchListGrid" Grid.Row="2" VerticalScrollBarVisibility="Visible" AutoGenerateColumns="False" CanUserAddRows="False"
+                                      IsReadOnly="True" CanUserDeleteRows="False" CanUserResizeRows="False" SelectionMode="Single"
+                                      HeadersVisibility="Column" RowStyle="{StaticResource DataGridPlayerListRowStyle}">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn HeaderTemplate="{StaticResource ServerHeaderTemplate}" CellTemplate="{StaticResource ServerTemplate}" SortMemberPath="Server" Width="68"/>
+                                    <DataGridTemplateColumn HeaderTemplate="{StaticResource IDHeaderTemplate}" CellTemplate="{StaticResource IDTemplate}" SortMemberPath="ID" Width="94"/>
+                                    <DataGridTemplateColumn HeaderTemplate="{StaticResource NameHeaderTemplate}" CellTemplate="{StaticResource NameTemplate}" SortMemberPath="Name" Width="2*" MinWidth="110"/>
+                                    <DataGridTemplateColumn Header="{DynamicResource WatchCategory}" SortMemberPath="WatchStatus" Width="110">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Margin="6,0" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="{DynamicResource WatchNoCategory}"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding WatchStatus}" Value="{x:Static model:WatchStatus.POSITIVE}">
+                                                                    <Setter Property="Text" Value="{DynamicResource LabelPositive}"/>
+                                                                    <Setter Property="Foreground" Value="#087054"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding WatchStatus}" Value="{x:Static model:WatchStatus.NEGTIVE}">
+                                                                    <Setter Property="Text" Value="{DynamicResource LabelNegtive}"/>
+                                                                    <Setter Property="Foreground" Value="#9E5706"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding WatchStatus}" Value="{x:Static model:WatchStatus.CHEATER}">
+                                                                    <Setter Property="Text" Value="{DynamicResource LabelCheater}"/>
+                                                                    <Setter Property="Foreground" Value="#B52636"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn HeaderTemplate="{StaticResource NoteHeaderTemplate}" CellTemplate="{StaticResource NoteTemplate}" SortMemberPath="Note" Width="3*" MinWidth="138"/>
+                                    <DataGridTemplateColumn Width="78" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button x:Name="WatchEditButton" Content="{DynamicResource WatchEdit}" Margin="6,4" MinHeight="28" Padding="6,3"
+                                                        Foreground="{StaticResource SelectionTextBrush}" Click="ContextMenuEditNote_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock x:Name="WatchEmptyMessage" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="24,30,24,0" IsHitTestVisible="False"/>
+                            <DockPanel Grid.Row="3" Margin="4,10,4,0" MinHeight="30">
+                                <Button x:Name="WatchUndoButton" DockPanel.Dock="Right" Content="{DynamicResource WatchUndo}" Click="WatchUndo_Click" Margin="8,0,0,0" MinHeight="28" Padding="9,3"/>
+                                <TextBlock x:Name="WatchSaveMessage" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Grid>
                     </TabItem>
-                    <TabItem x:Name="AdvancedSettingsTab" Header="{DynamicResource TabHeaderAdvanced}" MinHeight="46" Width="168">
-                        <Grid x:Name="AdvancedOptionsGrid">
+                    <TabItem x:Name="AdvancedSettingsTab" Header="{DynamicResource TabHeaderAdvanced}">
+                        <Grid Style="{StaticResource PageContent}" x:Name="AdvancedOptionsGrid">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="30"/>
-                                <RowDefinition Height="72"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition Height="50"/>
-                                <RowDefinition/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="50"/>
-                                <ColumnDefinition Width="550"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid Grid.Row="1" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelSoftwareUpdateChannel}" VerticalAlignment="Center"/>
-                                    <Label Content="(?)" Margin="0,3,5,5" ToolTip="{DynamicResource ToolTipSoftwareUpdateChannel}" VerticalAlignment="Center"/>
+                            <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource TabHeaderAdvanced}" Style="{StaticResource SectionTitleStyle}"/></Border>
+                            <Grid Grid.Row="1">
+                                <WrapPanel Margin="0,0,0,8">
+                                    <StackPanel Width="294" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelAPIType}" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox ToolTip="{DynamicResource ToolTipAPIType}" x:Name="ComboBoxAPIType" DisplayMemberPath="Content" SelectedValuePath="Value" Width="280" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeVortex}" Value="VORTEX"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublic}" Value="WG_PUBLIC"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublicWithYuyukoProxy}" Value="WG_PUBLIC_WITH_YUYUKO_PROXY"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <Grid x:Name="WgApplicationIdLabelPanel">
+                                        <StackPanel Width="294" Margin="0,0,10,5">
+                                            <TextBlock Text="{DynamicResource LabelWgApplicationId}" Style="{StaticResource SettingLabel}"/>
+                                            <TextBox ToolTip="{DynamicResource ToolTipWgApplicationId}" x:Name="TxtWgApplicationId" Width="280" Margin="5" MaxLength="64" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </WrapPanel>
+                            </Grid>
+                            <Border Grid.Row="2" Style="{StaticResource SettingsDivider}" Margin="4,10"/>
+                            <Grid Grid.Row="3">
+                                <WrapPanel Margin="0,0,0,8">
+                                    <CheckBox ToolTip="{DynamicResource ToolTipDebugMode}" x:Name="ChkBoxEnableDebugMode" Content="{DynamicResource ChkBoxEnableDebugMode}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                    <CheckBox ToolTip="{DynamicResource ToolTipShowExperimentalReplayMetrics}" x:Name="ChkBoxShowExperimentalReplayMetrics" Content="{DynamicResource ChkBoxShowExperimentalReplayMetrics}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                </WrapPanel>
+                            </Grid>
+                            <Grid Grid.Row="4">
+                                <StackPanel>
+                                    <CheckBox x:Name="ChkBoxEnableYuyukoAPIPush" Content="{DynamicResource ChkBoxEnableYuyukoAPIPush}" Margin="5,4,5,2"/>
+                                    <TextBlock Text="{DynamicResource PushDataExplanation}" Margin="26,0,6,8" MaxWidth="440" HorizontalAlignment="Left" FontSize="12"
+                                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Grid>
-                            <Grid Grid.Row="1" Grid.Column="3">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <ComboBox x:Name="ComboBoxSoftwareUpdateChannel" Grid.Row="0" DisplayMemberPath="Content" SelectedValuePath="Value" Width="200" Margin="5,4,5,2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemSoftwareUpdateChannelStable}" Value="STABLE"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemSoftwareUpdateChannelDevelopment}" Value="DEVELOPMENT"/>
-                                </ComboBox>
-                                <TextBlock x:Name="TxtSoftwareUpdateStatus" Grid.Row="1" Margin="6,1,5,4" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelAPIType}" VerticalAlignment="Center"/>
-                                    <Label Content="(?)" Margin="0,3,5,5" ToolTip="{DynamicResource ToolTipAPIType}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="2" Grid.Column="3">
-                                <ComboBox x:Name="ComboBoxAPIType" DisplayMemberPath="Content" SelectedValuePath="Value" Width="280" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeVortex}" Value="VORTEX"/>
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublic}" Value="WG_PUBLIC"/>
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublicWithYuyukoProxy}" Value="WG_PUBLIC_WITH_YUYUKO_PROXY"/>
-                                    </ComboBox>
-                            </Grid>
-                            <Grid x:Name="WgApplicationIdLabelPanel" Grid.Row="3" Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Label Content="{DynamicResource LabelWgApplicationId}" VerticalAlignment="Center"/>
-                                    <Label Content="(?)" Margin="0,3,5,5" ToolTip="{DynamicResource ToolTipWgApplicationId}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="3" Grid.Column="3">
-                                <TextBox x:Name="TxtWgApplicationId" Width="280" Margin="5" MaxLength="64" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Grid.Row="4" Grid.Column="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <CheckBox x:Name="ChkBoxEnableYuyukoAPIPush" Content="{DynamicResource ChkBoxEnableYuyukoAPIPush}" VerticalAlignment="Center" Margin="5"/>
-                                    <Label Content="(?)" Margin="0,3,5,5" ToolTip="{DynamicResource ToolTipEnableYuyukoAPIPush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="5" Grid.Column="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <CheckBox x:Name="ChkBoxEnableDebugMode" Content="{DynamicResource ChkBoxEnableDebugMode}" VerticalAlignment="Center" Margin="5"/>
-                                    <Label Content="(?)" Margin="0,3,5,5" ToolTip="{DynamicResource ToolTipDebugMode}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="6" Grid.Column="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <CheckBox x:Name="ChkBoxCheckForUpdatesOnStartup" Content="{DynamicResource ChkBoxCheckForUpdatesOnStartup}" VerticalAlignment="Center" Margin="5"/>
-                                    <Label Content="(?)" Margin="0,3,5,5" ToolTip="{DynamicResource ToolTipCheckForUpdatesOnStartup}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="7" Grid.Column="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <CheckBox x:Name="ChkBoxShowExperimentalReplayMetrics" Content="{DynamicResource ChkBoxShowExperimentalReplayMetrics}" VerticalAlignment="Center" Margin="5"/>
-                                    <Label Content="(?)" Margin="0,3,5,5" ToolTip="{DynamicResource ToolTipShowExperimentalReplayMetrics}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="8" Grid.Column="1">
-                                <Label Content="{DynamicResource LabelMainInterfaceStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5"/>
-                            </Grid>
-                            <Grid Grid.Row="8" Grid.Column="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <ComboBox x:Name="ComboBoxMainInterfaceStyle" SelectedValuePath="Tag" Width="200" Margin="5" HorizontalAlignment="Left">
-                                        <ComboBoxItem Tag="Dashboard" Content="{DynamicResource MainInterfaceDashboard}"/>
-                                        <ComboBoxItem Tag="Legacy" Content="{DynamicResource MainInterfaceLegacy}"/>
-                                    </ComboBox>
-                                    <TextBlock Text="{DynamicResource MainInterfaceRestartHint}" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="9" Grid.Column="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="BtnViewChangelog" Content="{DynamicResource BtnViewChangelog}" Width="120" Height="30" HorizontalAlignment="Left" Margin="5" Click="BtnViewChangelog_Click"/>
-                                    <TextBlock Text="{DynamicResource TextViewChangelogHint}" VerticalAlignment="Center" Margin="5"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Grid.Row="10" Grid.Column="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="BtnClearCache" Content="{DynamicResource BtnClearCache}" Width="120" Height="30" HorizontalAlignment="Left" Margin="5" Click="BtnClearCache_Click"/>
-                                </StackPanel>
+                            <Grid Grid.Row="5">
+                                <Button x:Name="BtnClearCache" Content="{DynamicResource BtnClearCache}" Width="144" Height="32" HorizontalAlignment="Left" Margin="5" Click="BtnClearCache_Click"/>
                             </Grid>
                         </Grid>
                     </TabItem>
                 </TabControl>
-            </Grid>
-        </ScrollViewer>
-            <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,1,1,0" Padding="10" Margin="0,8,0,0">
-                <DockPanel LastChildFill="False">
-                    <Button x:Name="BtnDefault" DockPanel.Dock="Right" Content="{DynamicResource BtnDefault}" MinWidth="100" Click="BtnDefault_Click"/>
-                    <Button x:Name="BtnSave" Content="{DynamicResource BtnSave}" MinWidth="100" Click="BtnSave_Click" Style="{StaticResource PrimaryButtonStyle}"/>
-                    <Button x:Name="BtnCancel" Content="{DynamicResource BtnCancel}" MinWidth="100" Click="BtnCancel_Click"/>
-                </DockPanel>
-            </Border>
+        <Border Grid.Row="1" Style="{StaticResource SurfaceCardStyle}" Padding="8,4" Margin="0,8,0,0">
+            <DockPanel LastChildFill="False">
+                <Button x:Name="BtnDefault" DockPanel.Dock="Left" Content="{DynamicResource BtnDefault}" MinWidth="100" Click="BtnDefault_Click"/>
+                <Button x:Name="BtnSave" DockPanel.Dock="Right" Content="{DynamicResource BtnSave}" MinWidth="100" Click="BtnSave_Click" Style="{StaticResource PrimaryButtonStyle}"/>
+                <Button x:Name="BtnCancel" DockPanel.Dock="Right" Content="{DynamicResource BtnCancel}" MinWidth="100" Click="BtnCancel_Click"/>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>

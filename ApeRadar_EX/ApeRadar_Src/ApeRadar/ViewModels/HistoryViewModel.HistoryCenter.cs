@@ -59,11 +59,42 @@ namespace ApeRadar.ViewModels
             foreach (string key in new[] { "week", "month", "all", "custom" })
                 DateRanges.Add(new HistoryFilterOption { Value=key, Display=Resource($"HistoryRange{key}", key) });
             SelectedDateRange=DateRanges[0];
-            RollingWindowOptions.Insert(0, new HistoryFilterOption { Value="1", Display=Resource("HistoryPerBattle", "Each battle") });
-            RollingWindowOptions.Insert(1, new HistoryFilterOption { Value="5", Display="5" });
-            SelectedRollingWindow=RollingWindowOptions[0];
+            RollingWindowOptions.Add(perBattle);
+            foreach (string size in new[] { "5", "10", "20", "50" })
+                RollingWindowOptions.Add(Option(size, string.Format(Resource("HistoryRollingCount", "Last {0} battles"), size)));
+            RollingWindowOptions.Add(Option("0", Resource("HistoryRollingAll", "All")));
+            SelectedRollingWindow = perBattle;
             SelectedMetric=MetricOptions.First(x=>x.Value=="PR");
             foreach (ReviewTagOption tag in ReviewTags) builtInReviewTags.Add(tag.Key);
+        }
+
+        private readonly HistoryFilterOption perBattle = Option("1", Resource("HistoryPerBattle", "Each battle"));
+        private bool IsRateMetric => SelectedMetric?.Value is "Winrate" or "Survival";
+        private int TrendWindow => int.TryParse(SelectedRollingWindow?.Value, out int size) ? size : IsRateMetric ? 5 : 1;
+        public string TrendCalculationHint => TrendWindow switch
+        {
+            0 => Resource("HistoryTrendAll", "Each point includes all valid battles up to that point."),
+            1 => Resource("HistoryTrendPerBattle", "Each point shows one battle."),
+            _ => string.Format(Resource("HistoryTrendRolling", "Each point uses up to {0} battles ending at that point."), TrendWindow)
+        };
+
+        private bool ShipFilterActive => matchingShipIds != null || !string.IsNullOrWhiteSpace(SelectedShip?.Value);
+        private bool DateFilterActive => FromDate.HasValue || ToDate.HasValue;
+        public string EmptyRecordsText => FavoritesOnly ? Resource("HistoryNoFavorites", "No favorite battles match these filters.") :
+            ShipFilterActive ? Resource("HistoryNoShipMatches", "No battles match the selected ships and filters.") :
+            DateFilterActive ? Resource("HistoryNoRecordsInRange", "No battles in this date range.") :
+            Resource("HistoryNoBattles", "No battles recorded for the selected accounts.");
+        public string EmptyRecordsAction => FavoritesOnly ? Resource("HistoryShowAllBattles", "Show all battles") :
+            ShipFilterActive ? Resource("HistoryShowAllShips", "Clear ship filters") :
+            DateFilterActive ? Resource("HistoryShowAllDates", "Show all dates") :
+            Resource("HistoryRefresh", "Refresh");
+
+        public void RelaxEmptyFilter()
+        {
+            if (FavoritesOnly) FavoritesOnly = false;
+            else if (ShipFilterActive) ResetShipFilters();
+            else if (DateFilterActive) ApplyDateRange("all");
+            ResetPage();
         }
 
         public void ApplyDateRange(string key, DateTime? today = null)

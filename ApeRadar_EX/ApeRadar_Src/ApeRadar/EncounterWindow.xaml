@@ -1,0 +1,193 @@
+<Window x:Class="ApeRadar.EncounterWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cvt="clr-namespace:ApeRadar.Utils.Converters"
+        Title="{DynamicResource EncounterTitle}" Width="1110" Height="732" MinWidth="940" MinHeight="540"
+        Style="{StaticResource {x:Type Window}}" WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <cvt:BattleResultColorConverter x:Key="ResultBrush"/>
+        <Style x:Key="Muted" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="Cell" TargetType="TextBlock">
+            <Setter Property="Margin" Value="6,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+        </Style>
+        <Style x:Key="Table" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserReorderColumns" Value="False"/>
+            <Setter Property="EnableColumnVirtualization" Value="False"/>
+            <Setter Property="CanUserSortColumns" Value="False"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ColumnHeaderHeight" Value="34"/>
+            <Setter Property="RowHeight" Value="36"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="AlternationCount" Value="2"/>
+        </Style>
+        <Style x:Key="Number" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource NumericFontFamily}"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+            <Setter Property="Foreground" Value="{StaticResource HeadingBrush}"/>
+            <Setter Property="FontSize" Value="23"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,3,0,2"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="20,16,20,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,14">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource Muted}" Text="{DynamicResource EncounterOwner}" Margin="0,0,8,0"/>
+                <ComboBox x:Name="OwnerPicker" Width="234" DisplayMemberPath="Display" SelectionChanged="AccountChanged"
+                          ToolTip="{Binding SelectedItem.Display,RelativeSource={RelativeSource Self}}"
+                          AutomationProperties.Name="{DynamicResource EncounterOwner}"/>
+                <Button x:Name="RefreshButton" Content="{DynamicResource BtnRefresh}" Margin="8,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="RefreshClick"/>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="{DynamicResource EncounterTitle}" Style="{StaticResource PageTitleStyle}"/>
+                <TextBlock x:Name="Scope" Style="{StaticResource Muted}" Margin="0,4,0,0" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="27*" MinWidth="250"/><ColumnDefinition Width="14"/><ColumnDefinition Width="73*"/>
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="12">
+                        <Grid>
+                            <TextBox x:Name="Search" TextChanged="FiltersChanged" VerticalContentAlignment="Center" MinHeight="34"
+                                     Padding="8,3,30,3" AutomationProperties.Name="{DynamicResource EncounterSearch}" ToolTip="{DynamicResource EncounterSearchAll}"/>
+                            <TextBlock Style="{StaticResource Muted}" Text="{DynamicResource EncounterSearch}" Margin="10,0,4,0" IsHitTestVisible="False" x:Name="Hint"/>
+                            <Button x:Name="ClearSearch" Content="×" FontSize="16" MinHeight="24" Width="24" Margin="0,0,4,0" Padding="0"
+                                    HorizontalAlignment="Right" BorderThickness="0" Visibility="Collapsed" Click="ClearSearchClick"
+                                    ToolTip="{DynamicResource EncounterClear}" AutomationProperties.Name="{DynamicResource EncounterClear}"/>
+                        </Grid>
+                        <CheckBox x:Name="IncludeSingles" Content="{DynamicResource EncounterIncludeSingles}" Margin="0,11,0,0" Click="FiltersChanged"/>
+                        <CheckBox x:Name="HideFixed" Content="{DynamicResource EncounterHideFixed}" Margin="0,7,0,0" Click="FiltersChanged" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <TextBlock x:Name="PlayerCount" DockPanel.Dock="Bottom" Margin="12,8" Style="{StaticResource Muted}"/>
+                    <DataGrid x:Name="Players" Style="{StaticResource Table}" SelectionChanged="PlayerSelected" AutomationProperties.Name="{DynamicResource HistoryPlayer}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{DynamicResource HistoryPlayer}" Binding="{Binding Name}" Width="*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource SelectionTextBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="{DynamicResource EncounterTotal}" Binding="{Binding Total}" Width="58">
+                                <DataGridTextColumn.HeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                    </Style>
+                                </DataGridTextColumn.HeaderStyle>
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="FontFamily" Value="{StaticResource NumericFontFamily}"/>
+                                        <Setter Property="TextAlignment" Value="Center"/>
+                                        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource SurfaceCardStyle}" Padding="14">
+                <Grid>
+                    <TextBlock x:Name="Empty" Text="{DynamicResource EncounterLoading}" Style="{StaticResource Muted}"
+                               HorizontalAlignment="Center" TextWrapping="Wrap" Margin="30,0" FontSize="14"/>
+                    <DockPanel x:Name="Profile" Visibility="Collapsed">
+                        <StackPanel DockPanel.Dock="Top">
+                            <DockPanel>
+                                <TextBlock x:Name="Dates" DockPanel.Dock="Right" Style="{StaticResource Muted}" Margin="8,0,0,0"/>
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitleStyle}" FontSize="18" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                            </DockPanel>
+                            <TextBlock x:Name="Identity" Style="{StaticResource Muted}" Margin="0,3,0,0" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+                            <TextBlock x:Name="Note" Foreground="{StaticResource WarningBrush}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Visibility="Collapsed"/>
+                            <Border Style="{StaticResource SurfaceCardStyle}" Margin="0,12" Padding="12,9">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="0.54*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource EncounterTotal}" Style="{StaticResource Muted}"/>
+                                        <TextBlock Text="{Binding Total}" Style="{StaticResource Number}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Width="1" HorizontalAlignment="Left" Background="{StaticResource DividerBrush}"/>
+                                    <StackPanel Grid.Column="1" Margin="12,0,4,0">
+                                        <TextBlock Text="{DynamicResource EncounterTogether}" Style="{StaticResource Muted}"/>
+                                        <TextBlock Text="{Binding Allies}" Style="{StaticResource Number}" Foreground="{StaticResource DashboardBlue}"/>
+                                        <TextBlock x:Name="AllyRecord" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                        <TextBlock x:Name="AllyRate" Style="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Width="1" HorizontalAlignment="Left" Background="{StaticResource DividerBrush}"/>
+                                    <StackPanel Grid.Column="2" Margin="12,0,0,0">
+                                        <TextBlock Text="{DynamicResource EncounterAgainst}" Style="{StaticResource Muted}"/>
+                                        <TextBlock Text="{Binding Opponents}" Style="{StaticResource Number}" Foreground="{StaticResource DashboardRed}"/>
+                                        <TextBlock x:Name="EnemyRecord" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                        <TextBlock x:Name="EnemyRate" Style="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <TextBlock Text="{DynamicResource EncounterShared}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,8"/>
+                        </StackPanel>
+                        <DataGrid x:Name="Battles" Style="{StaticResource Table}" AutomationProperties.Name="{DynamicResource EncounterShared}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource HistoryColumnTime}" Binding="{Binding Time}" Width="136" ElementStyle="{StaticResource Cell}"/>
+                                <DataGridTextColumn Header="{DynamicResource HistoryRelation}" Binding="{Binding Side}" Width="58">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                            <Setter Property="Foreground" Value="{StaticResource DashboardBlue}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Encounter.Relation}" Value="2"><Setter Property="Foreground" Value="{StaticResource DashboardRed}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="{DynamicResource EncounterTheirShip}" Binding="{Binding Encounter.ShipName}" Width="*" MinWidth="75" ElementStyle="{StaticResource Cell}"/>
+                                <DataGridTextColumn Header="{DynamicResource EncounterMyShip}" Binding="{Binding Encounter.MyShipName}" Width="*" MinWidth="75" ElementStyle="{StaticResource Cell}"/>
+                                <DataGridTextColumn Header="{DynamicResource HistoryColumnMap}" Binding="{Binding Map}" Width="*" MinWidth="66" ElementStyle="{StaticResource Cell}"/>
+                                <DataGridTextColumn Header="{DynamicResource EncounterMyResult}" Binding="{Binding Result}" Width="80">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                            <Setter Property="Foreground" Value="{Binding Encounter.Result,Converter={StaticResource ResultBrush}}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTemplateColumn Width="64">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{DynamicResource EncounterDetail}" Tag="{Binding Encounter.BattleId}" Click="OpenBattleClick"
+                                                    Foreground="{StaticResource PrimaryBrush}" Background="Transparent" BorderThickness="0" Padding="3,0" MinHeight="26" Margin="3" VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+        <TextBlock Grid.Row="2" Style="{StaticResource Muted}" Text="{DynamicResource EncounterRule}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+    </Grid>
+</Window>

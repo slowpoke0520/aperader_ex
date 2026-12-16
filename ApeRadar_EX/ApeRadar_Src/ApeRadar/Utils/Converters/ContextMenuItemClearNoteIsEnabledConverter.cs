@@ -15,7 +15,7 @@ namespace ApeRadar.Utils.Converters
                 return DependencyProperty.UnsetValue;
             }
             Player p = (value as Player)!;
-            return p.Name[..1] != ":" && p.ID != "-1" && !string.IsNullOrEmpty(p.Note);
+            return p.CanManageWatchList && !string.IsNullOrEmpty(p.Note);
         }
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         {

@@ -175,6 +175,75 @@ public sealed class NoteTagUtilsTests : IDisposable
         Assert.True(JToken.DeepEquals(originalRecord, savedNonNoteFields), "Saving displayed tags must not add tag metadata or change unrelated WatchList fields.");
     }
 
+    [Theory]
+    [InlineData("-1", "Unknown")]
+    [InlineData("0", "Unknown")]
+    [InlineData("", "Unknown")]
+    [InlineData("abc", "Unknown")]
+    [InlineData("101", ":Bot:")]
+    public void UnidentifiedPlayersAndBotsCannotModifyWatchList(string id, string name)
+    {
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "WatchList.json");
+        const string original = """{"EU":{"-1":{"note":"keep"},"101":{"note":"keep"}}}""";
+        File.WriteAllText(path, original);
+        Player player = new(name, id, Server.EU, WatchStatus.POSITIVE) { Note = "replacement", IsCustomMarked = true };
+        Assert.False(player.CanManageWatchList);
+        WatchListUtils.SaveWatchStatus(player, path);
+        WatchListUtils.SaveCustomMarker(player, path);
+        WatchListUtils.SaveWatchListNote(player, path);
+        Assert.Equal(original, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void WatchActionsMergeOnlyTheSelectedFieldEvenWhenRosterIsStale()
+    {
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "WatchList.json");
+        File.WriteAllText(path, """{"EU":{"101":{"name":"Current","note":"new","status":"Positive","customMarker":true,"extra":42}}}""");
+        Player stale = new("Old", "101", Server.EU, WatchStatus.NONE) { Note = "", IsCustomMarked = false };
+        JObject Row() => (JObject)WatchListUtils.ReadWatchList(path)["EU"]!["101"]!;
+
+        WatchListUtils.SaveWatchStatus(stale, path);
+        Assert.Equal("None", Row().Value<string>("status"));
+        Assert.True(Row().Value<bool>("customMarker"));
+        Assert.Equal("new", Row().Value<string>("note"));
+
+        stale.WatchStatus = WatchStatus.CHEATER;
+        WatchListUtils.SaveCustomMarker(stale, path);
+        Assert.False(Row().Value<bool>("customMarker"));
+        Assert.Equal("None", Row().Value<string>("status"));
+        Assert.Equal("new", Row().Value<string>("note"));
+
+        stale.IsCustomMarked = true;
+        stale.Note = "revised";
+        WatchListUtils.SaveWatchListNote(stale, path);
+        Assert.Equal("revised", Row().Value<string>("note"));
+        Assert.Equal("Current", Row().Value<string>("name"));
+        Assert.Equal("None", Row().Value<string>("status"));
+        Assert.False(Row().Value<bool>("customMarker"));
+        Assert.Equal(42, Row().Value<int>("extra"));
+    }
+
+    [Fact]
+    public void WatchActionsRemoveRowOnlyAfterItsLastFieldIsCleared()
+    {
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "WatchList.json");
+        Player player = new("Test", "101", Server.EU, WatchStatus.POSITIVE) { IsCustomMarked = true, Note = "old" };
+        WatchListUtils.SaveCustomMarker(player, path);
+        var record = WatchListUtils.ReadWatchList(path)["EU"]!["101"]!;
+        Assert.Null(record["note"]);
+        Assert.Equal("None", record.Value<string>("status"));
+        WatchListUtils.SaveWatchListNote(player, path);
+        player.Note = "";
+        WatchListUtils.SaveWatchListNote(player, path);
+        Assert.True(WatchListUtils.GetPlayerCustomMarker(WatchListUtils.ReadWatchList(path), Server.EU, player.ID));
+        player.IsCustomMarked = false;
+        WatchListUtils.SaveCustomMarker(player, path);
+        Assert.Null(WatchListUtils.ReadWatchList(path)["EU"]!["101"]);
+    }
+
     private static double RelativeLuminance(string hexColor)
     {
         static double LinearChannel(byte value)

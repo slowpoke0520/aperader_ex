@@ -1,4 +1,6 @@
 using ApeRadar.Utils;
+using ApeRadar.Models;
+using ApeRadar.Services;
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -10,23 +12,47 @@ namespace ApeRadar
     {
         private IReadOnlyList<string> quickOptions = Array.Empty<string>();
 
+        private readonly string playerName;
+        private string originalNote = "";
+        private bool editingList;
+        internal string QuickOptionsValue { get; private set; } = Properties.Settings.Default.NoteQuickOptions;
+        internal WatchStatus SelectedWatchStatus => (WatchStatus)WatchCategoryBox.SelectedValue;
+        internal bool IsMarked => WatchMarkedBox.IsChecked == true;
+
         public string NoteText
         {
             get { return TxtNote.Text; }
-            set { TxtNote.Text = value; }
+            set { originalNote = TxtNote.Text = value; }
         }
 
         public NoteEditWindow(string playerName)
         {
+            this.playerName = playerName;
             InitializeComponent();
             TxtNotePlayerName.Text = $"{Application.Current.FindResource("NoteEditWindowPlayerName")}{playerName}";
             LoadQuickOptions();
             TxtNote.Focus();
         }
 
+        internal void BeginWatchEdit(Player player, string quickOptionsValue)
+        {
+            editingList = true;
+            WatchFields.Visibility = Visibility.Visible;
+            WatchCategoryBox.SelectedValue = player.WatchStatus;
+            WatchMarkedBox.IsChecked = player.IsCustomMarked;
+            QuickOptionsValue = quickOptionsValue;
+            LoadQuickOptions();
+            EditHint.Text = (string)FindResource("WatchDraftHint");
+            EditHint.Visibility = Visibility.Visible;
+        }
+
+        internal static bool ConfirmClear(Window owner, string name) =>
+            new ConfirmActionWindow("RemoveNoteTitle", string.Format((string)owner.FindResource("RemoveNoteBody"), name),
+                "RemoveNoteAccept", "ConfirmDismiss", true) { Owner = owner }.ShowDialog() == true;
+
         private void LoadQuickOptions()
         {
-            quickOptions = NoteQuickOptionUtils.GetOptions(Properties.Settings.Default.NoteQuickOptions);
+            quickOptions = NoteQuickOptionUtils.GetOptions(QuickOptionsValue);
             QuickOptionsPanel.Children.Clear();
             foreach (string option in quickOptions)
             {
@@ -47,7 +73,16 @@ namespace ApeRadar
         {
             if (sender is not Button { Tag: string option }) return;
             string existing = TxtNote.Text.TrimEnd();
-            TxtNote.Text = existing.Length == 0 ? option : $"{existing} {option}";
+            string updated = existing.Length == 0 ? option : $"{existing} {option}";
+            if (updated.Length > TxtNote.MaxLength)
+            {
+                TxtNote.Focus();
+                TxtNote.CaretIndex = TxtNote.Text.Length;
+                EditHint.Text = string.Format((string)FindResource("WatchNoteLimit"), TxtNote.MaxLength);
+                EditHint.Visibility = Visibility.Visible;
+                return;
+            }
+            TxtNote.Text = updated;
             TxtNote.CaretIndex = TxtNote.Text.Length;
             TxtNote.Focus();
         }
@@ -60,6 +95,11 @@ namespace ApeRadar
             {
                 TxtQuickOptions.Text = string.Join(Environment.NewLine, quickOptions);
                 TxtQuickOptions.Focus();
+                if (!editingList)
+                {
+                    EditHint.Text = (string)FindResource("WatchQuickHint");
+                    EditHint.Visibility = Visibility.Visible;
+                }
             }
         }
 
@@ -67,22 +107,40 @@ namespace ApeRadar
         {
             IReadOnlyList<string> options = NoteQuickOptionUtils.Normalize(
                 TxtQuickOptions.Text.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None));
-            Properties.Settings.Default.NoteQuickOptions = NoteQuickOptionUtils.Serialize(options);
-            Properties.Settings.Default.Save();
+            string serialized = NoteQuickOptionUtils.Serialize(options);
+            QuickOptionsValue = serialized == NoteQuickOptionUtils.Serialize(NoteQuickOptionUtils.GetOptions("")) ? "" : serialized;
             LoadQuickOptions();
             QuickOptionsEditor.Visibility = Visibility.Collapsed;
         }
 
         private void BtnResetQuickOptions_Click(object sender, RoutedEventArgs e)
         {
-            Properties.Settings.Default.NoteQuickOptions = "";
-            Properties.Settings.Default.Save();
-            LoadQuickOptions();
-            TxtQuickOptions.Text = string.Join(Environment.NewLine, quickOptions);
+            TxtQuickOptions.Text = string.Join(Environment.NewLine, NoteQuickOptionUtils.GetOptions(""));
+            TxtQuickOptions.Focus();
         }
 
         private void BtnOK_Click(object sender, RoutedEventArgs e)
         {
+            if (!string.IsNullOrWhiteSpace(originalNote) && string.IsNullOrWhiteSpace(NoteText))
+            {
+                if (!ConfirmClear(this, playerName)) return;
+                TxtNote.Clear();
+            }
+            if (QuickOptionsEditor.Visibility == Visibility.Visible)
+                BtnSaveQuickOptions_Click(sender, e);
+            if (!editingList && QuickOptionsValue != Properties.Settings.Default.NoteQuickOptions)
+            {
+                SettingsDraft draft = new(Properties.Settings.Default);
+                draft.Set(nameof(Properties.Settings.NoteQuickOptions), QuickOptionsValue);
+                try { draft.Commit(Properties.Settings.Default.Save); }
+                catch (Exception ex)
+                {
+                    LogUtils.WriteError("Quick note options save failed", ex);
+                    EditHint.Text = (string)FindResource("WatchQuickSaveFailed");
+                    EditHint.Visibility = Visibility.Visible;
+                    return;
+                }
+            }
             DialogResult = true;
         }
 

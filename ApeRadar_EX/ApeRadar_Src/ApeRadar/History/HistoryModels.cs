@@ -93,6 +93,21 @@ namespace ApeRadar.History
         public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     }
 
+    internal sealed record PlayerEncounter(long BattleId, string PlayerKey, string PlayerName, string Relation,
+        DateTimeOffset StartedAt, string ShipName, string MyShipName, string MapName, BattleResult Result, bool? Won)
+    {
+        internal static bool ValidId(string? value) => long.TryParse(value, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out long id) && id > 0;
+
+        internal static bool ValidPlayer(string key, string id)
+        {
+            int split = key.IndexOf(':');
+            return split > 0 && ValidId(id) && key[(split + 1)..] == id &&
+                Enum.TryParse(key[..split], out Server server) && server != Server.AUTO &&
+                Enum.IsDefined(server) && ServerExt.GetNameByServer(server) == key[..split];
+        }
+    }
+
     internal sealed class BattlePlayerRecord
     {
         public string PlayerKey { get; set; } = "";

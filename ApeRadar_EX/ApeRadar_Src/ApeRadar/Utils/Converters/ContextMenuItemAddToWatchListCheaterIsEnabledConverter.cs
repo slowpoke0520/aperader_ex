@@ -15,7 +15,7 @@ namespace ApeRadar.Utils.Converters
                 return DependencyProperty.UnsetValue;
             }
             Player p = (value as Player)!;
-            if (p.Name[..1] != ":" && p.ID != "-1")
+            if (p.CanManageWatchList)
             {
                 return p.WatchStatus switch
                 {

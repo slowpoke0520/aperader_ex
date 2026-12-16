@@ -362,6 +362,8 @@ namespace ApeRadar
             DashboardView.RefreshRequested += (_, _) => BtnRefresh_Click(DashboardView, new RoutedEventArgs());
             DashboardView.OpenReplayRequested += (_, _) => BtnOpen_Click(DashboardView, new RoutedEventArgs());
             DashboardView.HistoryRequested += (_, _) => BtnHistory_Click(DashboardView, new RoutedEventArgs());
+            DashboardView.EncountersRequested += (_, _) => OpenEncounters();
+            PlayerDetailCardContent.EncounterRequested += OpenEncounters;
             DashboardView.SettingsRequested += OpenSettings;
             DashboardView.UpdateRequested += (_, _) => BtnSoftwareUpdate_Click(DashboardView, new RoutedEventArgs());
             DashboardView.ScreenshotRequested += (_, _) => BtnScreenshot_Click(DashboardView, new RoutedEventArgs());
@@ -476,8 +478,8 @@ namespace ApeRadar
             string chartFontFamily = ChartFontUtils.Resolve(WinrateChart.FontFamily);
             WinrateChart.TooltipTextPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily };
             WinrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
-            WinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
-            KDEChart.XAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily }, SeparatorsPaint = new SolidColorPaint(SKColors.LightGray), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
+            WinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
+            KDEChart.XAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, SeparatorsPaint = new SolidColorPaint(ChartUtils.GridLineColor), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
             KDEChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
 
             SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
@@ -959,6 +961,7 @@ namespace ApeRadar
         private async void BtnSoftwareUpdate_Click(object sender, RoutedEventArgs e)
         {
             BtnSoftwareUpdate.IsEnabled = false;
+            DashboardView.SetCheckingUpdate(true);
             try
             {
                 SoftwareUpdateCheckResult result = await SoftwareUpdateUtils.CheckForSoftwareUpdates();
@@ -966,9 +969,16 @@ namespace ApeRadar
                 {
                     System.Windows.MessageBox.Show(FindResource("MsgBoxSoftwareUpdateNotFound") as string, FindResource("MsgBoxUpdate") as string, MessageBoxButton.OK, MessageBoxImage.Information);
                 }
+                else if (result.Status is not (SoftwareUpdateCheckStatus.UpdateStarted or SoftwareUpdateCheckStatus.UpdateAvailable))
+                {
+                    string format = (string)FindResource($"SoftwareUpdateStatus{result.Status}");
+                    MessageBox.Show(this, string.Format(format, result.CurrentVersion, result.AvailableVersion ?? "—",
+                        result.CheckedAt.ToLocalTime().ToString("g"), "—"), (string)FindResource("MsgBoxUpdate"), MessageBoxButton.OK, MessageBoxImage.Information);
+                }
             }
             finally
             {
+                DashboardView.SetCheckingUpdate(false);
                 BtnSoftwareUpdate.IsEnabled = true;
             }
         }
@@ -979,6 +989,39 @@ namespace ApeRadar
             if (DataContext is Battlefield battlefield && battlefield.Allies.FirstOrDefault(x => x.Relation == "0") is Player self)
                 window.SetAccountContext(ServerExt.GetNameByServer(self.Server), self.ID);
             window.Show();
+        }
+
+        private void OpenEncounters(Player? target = null)
+        {
+            ClosePlayerDetail();
+            DashboardView.CloseTransientUi();
+            Battlefield? battle = DataContext as Battlefield;
+            Player? self = battle?.Allies.FirstOrDefault(player => player.Relation == "0");
+            if (self != null && !PlayerEncounter.ValidPlayer($"{self.Server}:{self.ID}", self.ID))
+                self = null;
+
+            string? playerKey = null;
+            if (target != null)
+            {
+                playerKey = $"{target.Server}:{target.ID}";
+                if (self == null || battle == null || !target.IsOtherPlayer ||
+                    !PlayerEncounter.ValidPlayer(playerKey, target.ID) ||
+                    (target.Server == self.Server && target.ID == self.ID) ||
+                    (!battle.Allies.Contains(target) && !battle.Enemies.Contains(target)))
+                {
+                    MessageBox.Show(this, (string)FindResource("EncounterNoId"), (string)FindResource("EncounterTitle"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+            }
+
+            EncounterWindow window = new(historyServices, self?.Server.ToString(), self?.ID, playerKey) { Owner = this };
+            window.Show();
+        }
+
+        private void ContextMenuOpenEncounter_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem { DataContext: Player player }) OpenEncounters(player);
         }
 
         private void CurrentSessionSummaryCard_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => BtnHistory_Click(sender, e);
@@ -1189,7 +1232,7 @@ namespace ApeRadar
         private void ContextMenuCustomMarker_Click(object sender, RoutedEventArgs e)
         {
             Player? p = (sender as MenuItem)?.DataContext as Player;
-            if (p == null || p.ID == "-1")
+            if (p?.CanManageWatchList != true)
             {
                 return;
             }
@@ -1203,39 +1246,44 @@ namespace ApeRadar
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.POSITIVE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            if (p?.CanManageWatchList != true) return;
+            p.WatchStatus = WatchStatus.POSITIVE;
+            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
         }
 
         private void ContextMenuAddToWatchListNegtive_Click(object sender, RoutedEventArgs e)
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.NEGTIVE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            if (p?.CanManageWatchList != true) return;
+            p.WatchStatus = WatchStatus.NEGTIVE;
+            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
         }
 
         private void ContextMenuAddToWatchListCheater_Click(object sender, RoutedEventArgs e)
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.CHEATER;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            if (p?.CanManageWatchList != true) return;
+            p.WatchStatus = WatchStatus.CHEATER;
+            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
         }
 
         private void ContextMenuRemoveFromWatchList_Click(object sender, RoutedEventArgs e)
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.NONE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            if (p?.CanManageWatchList != true) return;
+            p.WatchStatus = WatchStatus.NONE;
+            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
         }
 
         private void ContextMenuEditNote_Click(object sender, RoutedEventArgs e)
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            NoteEditWindow noteEditWindow = new(p!.Name)
+            if (p?.CanManageWatchList != true) return;
+            NoteEditWindow noteEditWindow = new(p.Name)
             {
                 Owner = this,
                 NoteText = p.Note
@@ -1252,7 +1300,9 @@ namespace ApeRadar
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.Note = "";
+            if (p?.CanManageWatchList != true || string.IsNullOrWhiteSpace(p.Note)) return;
+            if (!NoteEditWindow.ConfirmClear(this, p.Name)) return;
+            p.Note = "";
             WatchListUtils.SaveWatchListNote(p, @".\WatchList.json");
             RefreshPlayerList();
         }
@@ -1270,6 +1320,7 @@ namespace ApeRadar
             MenuItem proxy = new() { DataContext = e.Player };
             switch (e.Action)
             {
+                case DashboardPlayerAction.Encounter: OpenEncounters(e.Player); break;
                 case DashboardPlayerAction.Refresh: ContextMenuRefreshPlayer_Click(proxy, new RoutedEventArgs()); break;
                 case DashboardPlayerAction.Copy: ContextMenuCopyPlayerStatistics_Click(proxy, new RoutedEventArgs()); break;
                 case DashboardPlayerAction.Official: ContextMenuCheckOnWoWSOfficialSite_Click(proxy, new RoutedEventArgs()); break;

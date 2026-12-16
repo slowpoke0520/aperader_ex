@@ -58,6 +58,51 @@ namespace ApeRadar.History
             return result;
         }
 
+        public async Task<IReadOnlyList<PlayerEncounter>> GetEncountersAsync(
+            string server, string accountId, CancellationToken cancellationToken = default)
+        {
+            string self = $"{server}:{accountId}";
+            if (!PlayerEncounter.ValidPlayer(self, accountId)) return Array.Empty<PlayerEncounter>();
+            await EnsureInitialized(cancellationToken);
+            await using SqliteConnection connection = new(ConnectionString);
+            await connection.OpenAsync(cancellationToken);
+            await using SqliteCommand command = connection.CreateCommand();
+            // BattlePlayers is unique by (BattleId, PlayerKey). Joining replay files would
+            // multiply reconnects. The other player's server may differ from the owner's.
+            command.CommandText = $"""
+                SELECT b.Id, p.PlayerKey, p.AccountId, p.AccountName, p.Relation, b.StartedAt,
+                       p.ShipName, b.ShipName, b.MapName, b.Result, b.WinCount, b.Source, b.Completeness
+                FROM Battles b JOIN BattlePlayers p ON p.BattleId=b.Id
+                WHERE b.Server=$server AND {FilterAccountId("b")}=$account
+                  AND b.BattleCount=1 AND b.Source<>$merged
+                  AND p.Relation IN ('1','2') AND p.PlayerKey<>$self
+                ORDER BY b.StartedAt DESC,b.Id DESC
+                """;
+            command.Parameters.AddWithValue("$server", server);
+            command.Parameters.AddWithValue("$account", accountId);
+            command.Parameters.AddWithValue("$self", self);
+            command.Parameters.AddWithValue("$merged", (int)BattleMetricSource.ApiMerged);
+            List<PlayerEncounter> encounters = new();
+            await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                string key = reader.GetString(1);
+                if (!PlayerEncounter.ValidPlayer(key, reader.GetString(2))) continue;
+                var result = (BattleResult)reader.GetInt32(9);
+                var source = (BattleMetricSource)reader.GetInt32(11);
+                var completeness = (BattleCompleteness)reader.GetInt32(12);
+                bool? won = null;
+                if (source != BattleMetricSource.MetadataOnly &&
+                    completeness is BattleCompleteness.Complete or BattleCompleteness.Partial &&
+                    !reader.IsDBNull(10) && reader.GetDouble(10) is 0 or 1 && result != BattleResult.Unknown)
+                    won = reader.GetDouble(10) == 1;
+                encounters.Add(new(reader.GetInt64(0), key, reader.GetString(3), reader.GetString(4),
+                    ParseDate(reader.GetString(5)), reader.GetString(6), reader.GetString(7), reader.GetString(8),
+                    won.HasValue ? result : BattleResult.Unknown, won));
+            }
+            return encounters;
+        }
+
         private static string ShipCategoryPredicate(SqliteCommand command, IReadOnlyList<string>? ids)
         {
             if (ids == null) return "1";
