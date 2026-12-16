@@ -500,7 +500,7 @@ namespace ApeRadar
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
                 }
-                this.Close();
+                DialogResult = true;
             }
             else if (result == -1)
             {

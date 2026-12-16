@@ -1,11 +1,28 @@
 using ApeRadar.Models;
+using ApeRadar.Utils.Sorters;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 
 namespace ApeRadar.ViewModels
 {
+    // A reset makes WPF discard realized rows and their nested metric templates.
+    // Replace only changed items and preserve the surviving slots when a team shrinks.
+    internal sealed class RosterItems<T> : ObservableCollection<T>
+    {
+        internal void ReplaceWith(IReadOnlyList<T> source)
+        {
+            while (Count > source.Count) RemoveAt(Count - 1);
+            for (int i = 0; i < source.Count; i++)
+            {
+                if (i >= Count) Add(source[i]);
+                else if (!EqualityComparer<T>.Default.Equals(this[i], source[i])) this[i] = source[i];
+            }
+        }
+    }
+
     internal enum RosterColumnKind
     {
         Player,
@@ -284,6 +301,24 @@ namespace ApeRadar.ViewModels
     internal sealed class PlayerRosterRowComparer : IComparer
     {
         private readonly IComparer playerComparer;
+
+        internal static List<PlayerRosterRowViewModel> Sorted(IEnumerable<PlayerRosterRowViewModel> rows, int sortMode)
+        {
+            PlayerRosterRowComparer comparer = new(sortMode switch
+            {
+                1 => new CustomSorterByShipTierAndShipTypeAndWinrateDescending(),
+                2 => new CustomSorterByShipTypeAndWinrateDescending(),
+                3 => new CustomSorterByShipTierAndWinrateDescending(),
+                4 => new CustomSorterByWinrateDescending(),
+                5 => new CustomSorterByWinrateAscending(),
+                6 => new CustomSorterByBattlesDescending(),
+                7 => new CustomSorterByBattlesAscending(),
+                _ => new CustomSorterByShipTypeAndShipTierAndWinrateDescending()
+            });
+            List<PlayerRosterRowViewModel> sorted = rows.ToList();
+            sorted.Sort((left, right) => comparer.Compare(left, right));
+            return sorted;
+        }
 
         public PlayerRosterRowComparer(IComparer playerComparer)
         {

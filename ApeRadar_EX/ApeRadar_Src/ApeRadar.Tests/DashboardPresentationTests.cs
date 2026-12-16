@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using ApeRadar.Models;
 using ApeRadar.Services;
 using ApeRadar.ViewModels;
@@ -284,6 +285,36 @@ public sealed class DashboardPresentationTests
         DashboardPlayerRowViewModel filtered = Assert.Single(dashboard.Allies);
         Assert.Same(marked, filtered.Player);
         Assert.Equal(markedOrder, filtered.OriginalOrder);
+    }
+
+    [Fact]
+    public void RebuildingAndFilteringKeepBoundListsAndReplaceStaleRows()
+    {
+        Player first = CreatePlayer("First", "1", 100, .5, 1000, 30, .5, 1000);
+        Player second = CreatePlayer("Second", "1", 300, .6, 1400, 50, .5, 1400);
+        Player enemy = CreatePlayer("Enemy", "2", 500, .7, 1800, 60, .6, 1800);
+        var dashboard = CreateDashboard(first, second, enemy);
+        var allies = dashboard.Allies;
+        var enemies = dashboard.Enemies;
+        var changes = new List<NotifyCollectionChangedAction>();
+        Assert.IsAssignableFrom<INotifyCollectionChanged>(allies)
+            .CollectionChanged += (_, e) => changes.Add(e.Action);
+
+        dashboard.SetSortMode(6);
+        Assert.Same(second, allies[0].Player);
+        dashboard.SetFilter(true, DashboardRosterFilter.Marked);
+        Assert.Empty(allies);
+        first.IsCustomMarked = true;
+        dashboard.RefreshPresentation();
+        Assert.Same(first, Assert.Single(allies).Player);
+        dashboard.SetFilter(true, DashboardRosterFilter.All);
+        dashboard.SetContext(DashboardRosterContext.Tier);
+        Assert.Same(allies, dashboard.Allies);
+        Assert.Same(enemies, dashboard.Enemies);
+        Assert.Same(enemy, Assert.Single(enemies).Player);
+        Assert.Equal(new[] { second, first }, allies.Select(row => row.Player));
+        Assert.Contains(NotifyCollectionChangedAction.Replace, changes);
+        Assert.DoesNotContain(NotifyCollectionChangedAction.Reset, changes);
     }
 
     [Fact]

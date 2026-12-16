@@ -141,13 +141,13 @@ namespace ApeRadar.Controls
             OpenReplayButton.IsEnabled = enabled;
         }
 
-        internal void UpdateBattlefield(Battlefield battlefield)
+        internal void UpdateBattlefield(Battlefield battlefield, string output)
         {
             RefreshChartHeading();
             DashboardWinrateChart.Series = ChartUtils.GetWinrateChartSeries(battlefield, Properties.Settings.Default.WinrateChartType);
             DashboardWinrateChart.Sections = ChartUtils.GetWinrateChartSections(battlefield, Properties.Settings.Default.WinrateChartType);
             DashboardKdeChart.Series = ChartUtils.GetKDEChartSeries(battlefield);
-            DashboardOutputText.Text = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);
+            DashboardOutputText.Text = output;
         }
 
         internal void RefreshLocalizedSelectors()
@@ -234,10 +234,15 @@ namespace ApeRadar.Controls
         {
             if (e.PropertyName is nameof(BattleDashboardViewModel.Context) or nameof(BattleDashboardViewModel.ContextHeader))
                 UpdateContextHeader();
-            if (e.PropertyName is nameof(BattleDashboardViewModel.Allies) or nameof(BattleDashboardViewModel.Enemies) || e.PropertyName?.Contains("Count", StringComparison.Ordinal) == true)
-                UpdateFilterLabels();
+            // Rebuild publishes one new summary after replacing both unfiltered teams.
             if (e.PropertyName == nameof(BattleDashboardViewModel.Summary))
-                UpdateResponsiveLayout();
+            {
+                ClosePlayerDetail();
+                UpdateFilterLabels();
+            }
+            if (e.PropertyName is nameof(BattleDashboardViewModel.AllyFilter) or nameof(BattleDashboardViewModel.EnemyFilter)
+                && sender is BattleDashboardViewModel dashboard)
+                UpdateFilterStyles(dashboard);
         }
 
         private void UpdateCompactMetricWidths()
@@ -310,7 +315,7 @@ namespace ApeRadar.Controls
 
         private void UpdateResponsiveLayout()
         {
-            UpdateCompactMetricWidths();
+            // Label widths are measured in RefreshLocalizedSelectors before using this layout.
             double metrics = AlliesGrid.Columns.Skip(1).Where(c => c.Visibility == Visibility.Visible).Sum(c => c.MinWidth);
             DashboardLayout layout = DashboardLayoutCalculator.Calculate(ActualWidth, ActualHeight, metrics);
             // Cap the star column when the nav rail changes width in the same layout pass.

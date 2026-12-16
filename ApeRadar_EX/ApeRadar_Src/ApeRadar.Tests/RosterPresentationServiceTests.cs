@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Specialized;
 using ApeRadar.Models;
 using ApeRadar.Services;
 using ApeRadar.ViewModels;
@@ -178,6 +179,57 @@ public sealed class RosterPresentationServiceTests
         Assert.False(row.ShipMetrics.IsVisible);
         Assert.False(row.PersonalRatingMetrics.IsVisible);
         Assert.False(row.TierMetrics.IsVisible);
+    }
+
+    [Fact]
+    public void MetricSlotsKeepEqualValuesButRefreshTooltipAndRemoveOldTail()
+    {
+        var original = new MetricItemViewModel("Rate", "51%", 0.51, RosterMetricKind.Winrate);
+        var other = new MetricItemViewModel("Battles", "15", null, RosterMetricKind.Neutral);
+        var items = new RosterItems<MetricItemViewModel> { original, other };
+        var events = new List<NotifyCollectionChangedAction>();
+        items.CollectionChanged += (_, e) => events.Add(e.Action);
+        items.ReplaceWith(new[] { original with { }, other with { } });
+        Assert.Empty(events);
+        Assert.Same(original, items[0]);
+        items.ReplaceWith(new[] { original with { ToolTip = "Low sample" } });
+        Assert.Equal("Low sample", Assert.Single(items).ToolTip);
+        Assert.Equal(new[] { NotifyCollectionChangedAction.Remove, NotifyCollectionChangedAction.Replace }, events);
+        items.ReplaceWith(Array.Empty<MetricItemViewModel>());
+        Assert.Empty(items);
+    }
+
+    [Theory]
+    [InlineData(0, "BADC")]
+    [InlineData(1, "BDAC")]
+    [InlineData(2, "ABDC")]
+    [InlineData(3, "DBAC")]
+    [InlineData(4, "ADCB")]
+    [InlineData(5, "BCDA")]
+    [InlineData(6, "ACDB")]
+    [InlineData(7, "BDCA")]
+    public void SortedSnapshot_UsesSelectedModeAndLeavesSourceIntact(int mode, string expected)
+    {
+        Player Make(string name, string type, int tier, double winrate, int battles)
+        {
+            var player = CreatePlayer(name, battles);
+            player.ShipType = type;
+            player.ShipTier = tier;
+            player.AccountWinrate = player.WeightedWinrate = winrate;
+            return player;
+        }
+
+        var players = new[]
+        {
+            Make("A", "Cruiser", 8, .65, 500),
+            Make("B", "Cruiser", 9, .45, 100),
+            Make("C", "Destroyer", 8, .55, 400),
+            Make("D", "Destroyer", 9, .60, 200)
+        };
+        var rows = new RosterPresentationService().CreateRows(players, new(0, 0, 0, 0, 0, 0, 0, true));
+        var sorted = PlayerRosterRowComparer.Sorted(rows, mode);
+        Assert.Equal(expected, string.Concat(sorted.Select(row => row.Player.Name)));
+        Assert.Equal("ABCD", string.Concat(rows.Select(row => row.Player.Name)));
     }
 
     [Fact]

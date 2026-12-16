@@ -1,8 +1,6 @@
 using ApeRadar.Models;
-using ApeRadar.Utils.Sorters;
 using ApeRadar.ViewModels;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -51,24 +49,9 @@ namespace ApeRadar.Services
             bool loadCompleted,
             int sortMode)
         {
-            List<PlayerRosterRowViewModel> baseRows = rosterPresentationService.CreateRows(players, options).ToList();
-            PlayerRosterRowComparer comparer = new(CreateComparer(sortMode));
-            baseRows.Sort((left, right) => comparer.Compare(left, right));
+            var baseRows = PlayerRosterRowComparer.Sorted(rosterPresentationService.CreateRows(players, options), sortMode);
             return baseRows.Select((row, index) => new DashboardPlayerRowViewModel(index + 1, row, context, loadCompleted)).ToArray();
         }
-
-        private static IComparer CreateComparer(int sortMode) => sortMode switch
-        {
-            0 => new CustomSorterByShipTypeAndShipTierAndWinrateDescending(),
-            1 => new CustomSorterByShipTierAndShipTypeAndWinrateDescending(),
-            2 => new CustomSorterByShipTypeAndWinrateDescending(),
-            3 => new CustomSorterByShipTierAndWinrateDescending(),
-            4 => new CustomSorterByWinrateDescending(),
-            5 => new CustomSorterByWinrateAscending(),
-            6 => new CustomSorterByBattlesDescending(),
-            7 => new CustomSorterByBattlesAscending(),
-            _ => new CustomSorterByShipTypeAndShipTierAndWinrateDescending()
-        };
 
         private static DashboardSummary BuildSummary(
             IReadOnlyList<DashboardPlayerRowViewModel> allies,

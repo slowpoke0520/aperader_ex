@@ -324,14 +324,14 @@ namespace ApeRadar.ViewModels
         private int sortMode;
         private IReadOnlyList<DashboardPlayerRowViewModel> allAllies = Array.Empty<DashboardPlayerRowViewModel>();
         private IReadOnlyList<DashboardPlayerRowViewModel> allEnemies = Array.Empty<DashboardPlayerRowViewModel>();
-        private IReadOnlyList<DashboardPlayerRowViewModel> allies = Array.Empty<DashboardPlayerRowViewModel>();
-        private IReadOnlyList<DashboardPlayerRowViewModel> enemies = Array.Empty<DashboardPlayerRowViewModel>();
+        private readonly RosterItems<DashboardPlayerRowViewModel> allies = new();
+        private readonly RosterItems<DashboardPlayerRowViewModel> enemies = new();
         private DashboardSummary summary = new();
         private DashboardBattleMetadata metadata = DashboardBattleMetadata.Empty;
 
         public event PropertyChangedEventHandler? PropertyChanged;
-        public IReadOnlyList<DashboardPlayerRowViewModel> Allies { get => allies; private set => Set(ref allies, value); }
-        public IReadOnlyList<DashboardPlayerRowViewModel> Enemies { get => enemies; private set => Set(ref enemies, value); }
+        public IReadOnlyList<DashboardPlayerRowViewModel> Allies => allies;
+        public IReadOnlyList<DashboardPlayerRowViewModel> Enemies => enemies;
         public DashboardSummary Summary { get => summary; private set => Set(ref summary, value); }
         public DashboardBattleMetadata Metadata { get => metadata; private set => Set(ref metadata, value); }
         public DashboardRosterContext Context => context;
@@ -411,8 +411,10 @@ namespace ApeRadar.ViewModels
 
         private void ApplyFilters()
         {
-            Allies = Filter(allAllies, allyFilter);
-            Enemies = Filter(allEnemies, enemyFilter);
+            allies.ReplaceWith(Filter(allAllies, allyFilter));
+            enemies.ReplaceWith(Filter(allEnemies, enemyFilter));
+            NotifyPropertyChanged(nameof(Allies));
+            NotifyPropertyChanged(nameof(Enemies));
         }
 
         private IReadOnlyList<DashboardPlayerRowViewModel> Filter(IReadOnlyList<DashboardPlayerRowViewModel> rows, DashboardRosterFilter filter)

@@ -1,65 +1,84 @@
-﻿using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace ApeRadar.Utils
 {
+    // One owner per window. Only the filesystem walk runs off the UI thread.
+    internal sealed class ArenaFileSearch
+    {
+        private readonly Func<string> gamePath;
+        private readonly Func<string, Task<(string File, DateTimeOffset Time)>> scan;
+        private DateTimeOffset lastWriteTime = DateTimeOffset.MinValue;
+        private string lastGamePath = "";
+        private bool scanning;
+        private long version;
+
+        internal ArenaFileSearch() : this(() => Properties.Settings.Default.GamePath,
+            path => Task.Run(() => FileUtils.FindLatestArenaFile(path))) { }
+
+        internal ArenaFileSearch(Func<string> gamePath, Func<string, Task<(string File, DateTimeOffset Time)>> scan)
+        {
+            this.gamePath = gamePath;
+            this.scan = scan;
+        }
+
+        internal void Invalidate()
+        {
+            version++;
+            scanning = false;
+        }
+
+        internal async Task<string> GetLatestAsync(bool onlyNewer)
+        {
+            string path = gamePath();
+            if (string.IsNullOrEmpty(path) || (onlyNewer && scanning)) return "";
+
+            // A manual refresh takes priority over an older automatic scan.
+            long request = ++version;
+            scanning = true;
+            try
+            {
+                var latest = await scan(path);
+                if (request != version || !string.Equals(path, gamePath(), StringComparison.OrdinalIgnoreCase)) return "";
+                bool newer = latest.Time > lastWriteTime || !string.Equals(path, lastGamePath, StringComparison.OrdinalIgnoreCase);
+                lastWriteTime = latest.Time;
+                lastGamePath = path;
+                return !onlyNewer || newer ? latest.File : "";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogUtils.WriteError("Could not scan replay directory.", ex);
+                return "";
+            }
+            finally
+            {
+                if (request == version) scanning = false;
+            }
+        }
+    }
+
     static internal class FileUtils
     {
-        private static DateTimeOffset latestFileWriteTime = DateTimeOffset.MinValue;
-
-        public static string GetLatestTempArenaInfoFile(bool requireFileToBeNewer)
+        internal static (string File, DateTimeOffset Time) FindLatestArenaFile(string gamePath)
         {
-            if (Properties.Settings.Default.GamePath == "")
+            DirectoryInfo replays = new(Path.Combine(gamePath, "replays"));
+            string latest = "";
+            DateTimeOffset time = DateTimeOffset.MinValue;
+            if (replays.Exists)
             {
-                return "";
-            }
-
-            string[] tempArenaInfoPath = Array.Empty<string>();
-            if (Directory.Exists($@"{Properties.Settings.Default.GamePath}\replays\"))
-            {
-                tempArenaInfoPath = Directory.GetFiles($@"{Properties.Settings.Default.GamePath}\replays\", "tempArenaInfo.json", SearchOption.AllDirectories);
-            }
-
-            if (tempArenaInfoPath.Length == 0)
-            {
-                LogUtils.WriteDebug("tempArenaInfo file not found. ");
-                latestFileWriteTime = DateTimeOffset.MinValue;
-                return "";
-            }
-            else
-            {
-                foreach (string path in tempArenaInfoPath)
+                foreach (FileInfo file in replays.EnumerateFiles("tempArenaInfo.json", SearchOption.AllDirectories))
                 {
-                    LogUtils.WriteDebug($"tempArenaInfo file path={path}");
+                    LogUtils.WriteDebug($"tempArenaInfo file path={file.FullName}");
+                    if (file.LastWriteTimeUtc <= time) continue;
+                    time = file.LastWriteTimeUtc;
+                    latest = file.FullName;
                 }
             }
-
-            DateTimeOffset dt = DateTimeOffset.MinValue;
-            string latestFileName = "";
-            foreach (string filename in tempArenaInfoPath)
-            {
-                FileInfo fi = new(filename);
-
-                if (fi.LastWriteTime > dt)
-                {
-                    dt = fi.LastWriteTime;
-                    latestFileName = filename;
-                }
-            }
-
-            bool result = (dt > latestFileWriteTime);
-            latestFileWriteTime = dt;
-
-            if (result || !requireFileToBeNewer)
-            {
-                return latestFileName;
-            }
-            else
-            {
-                return "";
-            }
+            if (latest.Length == 0) LogUtils.WriteDebug("tempArenaInfo file not found. ");
+            return (latest, time);
         }
 
         public static JObject ReadTempArenaInfoFile(string filename)
