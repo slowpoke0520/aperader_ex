@@ -10,7 +10,9 @@ ApeRadar EX 是《战舰世界》玩家战绩查看工具 ApeRadar 的社区增�
 
 前往 [GitHub Releases](https://github.com/slowpoke0520/aperader_ex/releases/latest) 下载 `ApeRadar-win-x64.zip`，解压后运行 `ApeRadar.exe`。
 
-开发版最新为 [2.1.1-ex.12-dev.25](https://github.com/slowpoke0520/aperader_ex/releases/tag/v2.1.1-ex.12-dev.25)，包含主界面快捷设置入口和 Replay 结算、时间校准。已有客户端可在“设置 → 高级 → 更新渠道”选择“开发版”，保存后点击“软件更新”。稳定版渠道只接收正式版本。
+开发版 [2.1.1-ex.12-dev.29](https://github.com/slowpoke0520/aperader_ex/releases/tag/v2.1.1-ex.12-dev.29) 增加常遇玩家、名单编辑和阵容刷新优化。已有客户端可在“设置 → 高级 → 更新渠道”选择“开发版”，保存后点击“软件更新”。稳定版渠道只接收正式版本。
+
+[Windows 性能诊断与实测](./tools/perf/README.md) 包含离线对照脚本、主窗口监测脚本和复核标准。
 
 运行环境：Windows x64。Release 提供 .NET 8 自包含程序，不需要另外安装 .NET Desktop Runtime。
 
@@ -111,7 +113,7 @@ Vortex 返回的单个 `404 Not Found` 只代表对应玩家或某项细分战�
 
 进入一场随机战后，ApeRadar EX 会保存当时的本机舰船和双方阵容快照，并监听游戏目录下的 `replays` 文件夹。首次启用时会从旧到新扫描已有的 `.wowsreplay` 文件；导入可在“对局历史”窗口暂停，下次启动会继续。
 
-### 常遇玩家档案（本地开发版）
+### 常遇玩家档案（dev.29 起）
 
 从新版主界面侧栏或“对局历史”顶部打开 **常遇玩家**。也可以右键一名玩家、在玩家详情卡点“查看相遇记录”，或在历史对局的阵容中点击玩家名。隐藏玩家名时，档案也会关闭。
 

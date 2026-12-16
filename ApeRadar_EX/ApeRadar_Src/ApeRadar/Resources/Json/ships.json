@@ -1,10 +1,10 @@
 {
-  "version": "15.10",
-  "date": "20261103",
+  "version": "15.11",
+  "date": "20261201",
   "source": {
     "repository": "wowsinfo/data",
-    "tag": "15.10.0.0.13533378",
-    "commit": "a61256d1ff48b7c91a5abe363bd599bec5c1fa08"
+    "tag": "15.11.0.0.13699633",
+    "commit": "0c32daa820c16464adc1b982d3019e4cc670413e"
   },
   "ships": {
     "3246831056": {
@@ -182,6 +182,13 @@
       "tier": 10,
       "type": "Cruiser"
     },
+    "3298768880": {
+      "name_en-us": "New Jersey BF",
+      "name_zh-cn": "新泽西·战铸",
+      "nation": "usa",
+      "tier": 10,
+      "type": "Battleship"
+    },
     "3309254640": {
       "name_en-us": "Wisconsin G",
       "name_zh-cn": "金色威斯康星",
@@ -221,6 +228,13 @@
       "name_en-us": "Eiserner Kanzler",
       "name_zh-cn": "铁血宰相",
       "nation": "germany",
+      "tier": 8,
+      "type": "Battleship"
+    },
+    "3321837392": {
+      "name_en-us": "Nuit Polaire",
+      "name_zh-cn": "极夜",
+      "nation": "france",
       "tier": 8,
       "type": "Battleship"
     },
@@ -371,6 +385,13 @@
       "tier": 8,
       "type": "Battleship"
     },
+    "3332323280": {
+      "name_en-us": "Lodestar",
+      "name_zh-cn": "北辰",
+      "nation": "united_kingdom",
+      "tier": 8,
+      "type": "Battleship"
+    },
     "3332323312": {
       "name_en-us": "AL Massachusetts",
       "name_zh-cn": "AL马萨诸塞",
@@ -469,6 +490,13 @@
       "tier": 10,
       "type": "Destroyer"
     },
+    "3340646384": {
+      "name_en-us": "Somers G",
+      "name_zh-cn": "金色萨默斯",
+      "nation": "usa",
+      "tier": 10,
+      "type": "Destroyer"
+    },
     "3340678352": {
       "name_en-us": "Incheon B",
       "name_zh-cn": "仁川B",
@@ -503,6 +531,20 @@
       "nation": "usa",
       "tier": 10,
       "type": "Cruiser"
+    },
+    "3340711376": {
+      "name_en-us": "Rodina G",
+      "name_zh-cn": "金色故土",
+      "nation": "russia",
+      "tier": 10,
+      "type": "Battleship"
+    },
+    "3340711632": {
+      "name_en-us": "Tōgasa G",
+      "name_zh-cn": "金色远笠",
+      "nation": "japan",
+      "tier": 10,
+      "type": "Battleship"
     },
     "3340711728": {
       "name_en-us": "[G. Kurfürst]",
@@ -662,6 +704,13 @@
       "name_en-us": "AL Richelieu",
       "name_zh-cn": "AL黎塞留",
       "nation": "france",
+      "tier": 8,
+      "type": "Battleship"
+    },
+    "3342809040": {
+      "name_en-us": "Tywysog Cymru",
+      "name_zh-cn": "不屈亲王",
+      "nation": "united_kingdom",
       "tier": 8,
       "type": "Battleship"
     },
@@ -1148,6 +1197,13 @@
       "tier": 9,
       "type": "Battleship"
     },
+    "3521034224": {
+      "name_en-us": "Houston",
+      "name_zh-cn": "休斯顿",
+      "nation": "usa",
+      "tier": 8,
+      "type": "Cruiser"
+    },
     "3522049840": {
       "name_en-us": "Z-38",
       "name_zh-cn": "Z-38",
@@ -1208,6 +1264,13 @@
       "name_en-us": "Red Hare",
       "name_zh-cn": "赤兔",
       "nation": "pan_asia",
+      "tier": 9,
+      "type": "Destroyer"
+    },
+    "3530437936": {
+      "name_en-us": "Viking",
+      "name_zh-cn": "维京",
+      "nation": "europe",
       "tier": 9,
       "type": "Destroyer"
     },
@@ -1666,6 +1729,13 @@
       "tier": 8,
       "type": "Battleship"
     },
+    "3542037840": {
+      "name_en-us": "Deodoro",
+      "name_zh-cn": "德奥多罗元帅",
+      "nation": "pan_america",
+      "tier": 8,
+      "type": "Battleship"
+    },
     "3542038256": {
       "name_en-us": "M. Colonna",
       "name_zh-cn": "马坎托尼奥·科隆纳",
@@ -1992,6 +2062,13 @@
       "name_en-us": "Irresistible",
       "name_zh-cn": "无阻",
       "nation": "commonwealth",
+      "tier": 10,
+      "type": "Battleship"
+    },
+    "3550426544": {
+      "name_en-us": "Glorioso",
+      "name_zh-cn": "荣光",
+      "nation": "spain",
       "tier": 10,
       "type": "Battleship"
     },

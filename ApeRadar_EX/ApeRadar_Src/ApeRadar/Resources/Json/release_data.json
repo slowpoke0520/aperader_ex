@@ -1,21 +1,21 @@
 {
   "shipList": {
-    "version": "15.10",
-    "date": "20261103",
-    "ships": 1113,
+    "version": "15.11",
+    "date": "20261201",
+    "ships": 1124,
     "repository": "wowsinfo/data",
-    "tag": "15.10.0.0.13533378",
-    "commit": "a61256d1ff48b7c91a5abe363bd599bec5c1fa08",
-    "sha256": "F1CDA5FBF232A5AA67B092246CD487481243AE9C7F5DF81994EF876DCDC4D20F"
+    "tag": "15.11.0.0.13699633",
+    "commit": "0c32daa820c16464adc1b982d3019e4cc670413e",
+    "sha256": "EF149DF206E175566D2D580842EC7D86107D31F2918EF74A3CA723A9612D8C06"
   },
   "prData": {
-    "timestamp": 1794535599,
-    "date": "2026-11-13",
-    "ships": 1060,
-    "usableShips": 991,
+    "timestamp": 1797127581,
+    "date": "2026-12-13",
+    "ships": 1071,
+    "usableShips": 1004,
     "repository": "wowsinfo/WoWs-Info-Seven",
     "ref": "API",
-    "commit": "1bfd93cb636a7ce29c2371dcdc16bbcd059175b5",
-    "sha256": "5C2EF240653B90E2A8E2C974AE31E40DFF085FB797BE1C96AD092DED0F41BE13"
+    "commit": "90bd0f3da8c5bf59b98aedc9660f41bcf58f177b",
+    "sha256": "243CEB2F89FB1D9269F0E9F6E0F6F01837D1F882A63BB80E831C91032632A2D6"
   }
 }
