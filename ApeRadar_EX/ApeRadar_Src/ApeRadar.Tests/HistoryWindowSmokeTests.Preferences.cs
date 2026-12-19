@@ -170,6 +170,10 @@ public sealed partial class HistoryWindowSmokeTests
         {
             if (!plot.IsLoaded || !plot.IsVisible || window.AnalysisPanel.Opacity < .999 ||
                 plot.CoreCanvas?.IsValid != true || plot.ActualWidth < 1 || plot.ActualHeight < 1) return false;
+            // An empty canvas is also valid before the chart's first measurement.
+            // ScaleDataToPixels indexes the core axes, not the view's axis collections.
+            if (plot.CoreChart is not LiveChartsCore.CartesianChart<LiveChartsCore.SkiaSharpView.Drawing.SkiaSharpDrawingContext> core ||
+                !core.IsLoaded || core.XAxes?.Any() != true || core.YAxes?.Any() != true) return false;
             var bitmap = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(window);
             bool At(double position, double value, string color)
