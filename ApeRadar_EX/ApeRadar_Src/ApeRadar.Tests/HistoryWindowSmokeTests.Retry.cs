@@ -115,12 +115,18 @@ public sealed partial class HistoryWindowSmokeTests
             SaveWindowSnapshot(window, $"history-{language}-replay-paused.png");
             window.ReplayRetryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(() => vm.CanPauseReplay && !window.ReplayRetryButton.IsVisible);
+            vm.ReviewNote = "last edit before closing";
         }
         finally
         {
             response.TrySetCanceled();
             window.Close();
+            WaitForUiCondition(() => window.CloseCompletion.IsCompleted, TimeSpan.FromSeconds(5),
+                "Closing history with a draft", () => vm.StatusText);
+            window.CloseCompletion.GetAwaiter().GetResult();
             services.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
+        var stored = new SqliteHistoryRepository(repository.DatabasePath).GetReviewDraftAsync(id).GetAwaiter().GetResult();
+        Assert.Equal("last edit before closing", stored?.Note);
     }
 }

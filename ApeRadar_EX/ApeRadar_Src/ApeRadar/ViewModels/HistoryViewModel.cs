@@ -502,8 +502,10 @@ namespace ApeRadar.ViewModels
                 reviewDrafts.Remove(draft.BattleId);
                 return;
             }
-            else reviewDrafts[draft.BattleId] = draft;
-            QueueReviewDraft();
+            // Typing and tag selection already enqueue their current values.
+            if (draftWriteError == null && reviewDrafts.TryGetValue(draft.BattleId, out var queued) && ReviewsEqual(draft, queued)) return;
+            reviewDrafts[draft.BattleId] = draft;
+            QueueCapturedDraft(draft);
         }
 
         private static bool ReviewsEqual(BattleReview left, BattleReview right) =>

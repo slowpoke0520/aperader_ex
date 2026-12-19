@@ -72,7 +72,7 @@ namespace ApeRadar
                     await RunSafeAsync(() => viewModel.OpenBattleAsync(point.BattleId));
             };
             if (initializeOnLoaded) Loaded += HistoryWindow_Loaded;
-            Closed += HistoryWindow_Closed;
+            Closed += (_, _) => CloseCompletion = FinishClosingAsync();
         }
 
         internal History.HistoryServices HistoryServices => historyServices;
@@ -112,12 +112,14 @@ namespace ApeRadar
             });
         }
 
-        private async void HistoryWindow_Closed(object? sender, EventArgs e)
+        internal Task CloseCompletion { get; private set; } = Task.CompletedTask;
+
+        private async Task FinishClosingAsync()
         {
             viewModel.PropertyChanged -= BattleSelectionChanged;
             viewModel.Dispose();
             await RunSafeAsync(viewModel.FlushReviewDraftsAsync);
-            if (ownsHistoryServices) historyServices.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            if (ownsHistoryServices) await RunSafeAsync(() => historyServices.DisposeAsync().AsTask());
         }
 
         private async void HistoryWindow_Loaded(object sender, RoutedEventArgs e)
