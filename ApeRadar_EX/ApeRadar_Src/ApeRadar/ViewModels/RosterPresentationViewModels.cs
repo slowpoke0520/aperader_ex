@@ -1,7 +1,5 @@
 using ApeRadar.Models;
-using ApeRadar.Utils.Sorters;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -294,41 +292,5 @@ namespace ApeRadar.ViewModels
             Properties.Settings.Default.ShowFixedTeammateBadges,
             Properties.Settings.Default.ShowCachedDataBadges,
             RosterPerformanceMetricExtensions.Parse(Properties.Settings.Default.RosterPerformanceMetric));
-    }
-
-    internal sealed class PlayerRosterRowComparer : IComparer
-    {
-        private readonly IComparer playerComparer;
-
-        internal static List<PlayerRosterRowViewModel> Sorted(IEnumerable<PlayerRosterRowViewModel> rows, int sortMode)
-        {
-            PlayerRosterRowComparer comparer = new(sortMode switch
-            {
-                1 => new CustomSorterByShipTierAndShipTypeAndWinrateDescending(),
-                2 => new CustomSorterByShipTypeAndWinrateDescending(),
-                3 => new CustomSorterByShipTierAndWinrateDescending(),
-                4 => new CustomSorterByWinrateDescending(),
-                5 => new CustomSorterByWinrateAscending(),
-                6 => new CustomSorterByBattlesDescending(),
-                7 => new CustomSorterByBattlesAscending(),
-                _ => new CustomSorterByShipTypeAndShipTierAndWinrateDescending()
-            });
-            List<PlayerRosterRowViewModel> sorted = rows.ToList();
-            sorted.Sort((left, right) => comparer.Compare(left, right));
-            return sorted;
-        }
-
-        public PlayerRosterRowComparer(IComparer playerComparer)
-        {
-            this.playerComparer = playerComparer;
-        }
-
-        public int Compare(object? x, object? y)
-        {
-            Player? left = (x as PlayerRosterRowViewModel)?.Player;
-            Player? right = (y as PlayerRosterRowViewModel)?.Player;
-            if (left == null || right == null) return left == right ? 0 : left == null ? 1 : -1;
-            return playerComparer.Compare(left, right);
-        }
     }
 }

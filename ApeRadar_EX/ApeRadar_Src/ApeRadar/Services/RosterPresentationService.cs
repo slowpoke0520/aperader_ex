@@ -16,12 +16,15 @@ namespace ApeRadar.Services
 
     internal sealed class RosterPresentationService : IRosterPresentationService
     {
+        internal static List<PlayerRosterRowViewModel> SortedRows(IEnumerable<PlayerRosterRowViewModel> rows, int mode) =>
+            PlayerOrder.Sort(rows, row => row.Player, mode, Properties.Settings.Default.WinrateTypeUsed != 0).ToList();
+
         public IReadOnlyList<PlayerRosterRowViewModel> CreateRows(IEnumerable<Player> players, RosterPresentationOptions options) =>
             players.Select(player => CreateRow(player, options)).ToArray();
 
         private static PlayerRosterRowViewModel CreateRow(Player player, RosterPresentationOptions options)
         {
-            double V(double value, RosterMetricKind kind = RosterMetricKind.Neutral) => RosterStatistic.Value(value, kind, player.IsHidden);
+            double V(double value, RosterMetricKind kind = RosterMetricKind.Neutral) => player.VisibleValue(value, kind == RosterMetricKind.Winrate) ?? -1;
             RosterMetricColumnViewModel account = Column(
                 RosterColumnKind.Account,
                 Number(Text("RosterMetricBattlesShort", "Games"), V(player.Battles), "0", RosterMetricKind.Neutral, options.AccountVisibility),
@@ -33,7 +36,7 @@ namespace ApeRadar.Services
                 Percent(Text("RosterMetricWinrateShort", "WR"), V(player.WeightedWinrate, RosterMetricKind.Winrate), RosterMetricKind.Winrate,
                     options.WeightedVisibility, RosterMetricEmphasis.Primary));
 
-            double damageRating = player.ShipBattles > 0 && player.ShipAvgDmgPerBattle >= 0
+            double damageRating = V(player.ShipBattles) > 0 && V(player.ShipAvgDmgPerBattle) >= 0
                 ? PRUtils.CalculateDamageRating(player.ShipID, V(player.ShipBattles), player.ShipAvgDmgPerBattle * player.ShipBattles)
                 : -1;
             RosterMetricColumnViewModel ship = Column(
@@ -70,18 +73,18 @@ namespace ApeRadar.Services
 
         private static MetricItemViewModel TierBattleMetric(Player player)
         {
-            string warningGlyph = player.IsTierSampleSmall && player.TierBattles >= 0 ? "⚠" : "";
-            string tooltip = player.IsTierSampleSmall ? Text("TierStatsSmallSample", "Small same-tier sample") : "";
+            double? battles = player.VisibleValue(player.TierBattles);
+            bool small = battles.HasValue && player.IsTierSampleSmall;
             return new MetricItemViewModel(
                 Text("RosterMetricBattlesShort", "Games"),
-                Format(RosterStatistic.Value(player.TierBattles, hidden: player.IsHidden), "0"),
+                Format(battles ?? -1, "0"),
                 null,
                 RosterMetricKind.Neutral,
-                RosterStatistic.IsAvailable(player.TierBattles, hidden: player.IsHidden),
+                battles.HasValue,
                 1,
                 RosterMetricEmphasis.Secondary,
-                warningGlyph,
-                tooltip);
+                small ? "⚠" : "",
+                small ? Text("TierStatsSmallSample", "Small same-tier sample") : "");
         }
 
         private static IReadOnlyList<RosterStatusBadgeViewModel> BuildStatusBadges(Player player, RosterPresentationOptions options)
@@ -122,7 +125,7 @@ namespace ApeRadar.Services
                 badges.Add(new(RosterBadgeKind.Hidden, RosterBadgeSeverity.Neutral, "⊘", Text("RosterBadgeHidden", "Hidden"), Text("RosterStateHidden", "Hidden stats")));
             if (player.IsDataStale && options.ShowCachedDataBadges)
                 badges.Add(new(RosterBadgeKind.Cached, RosterBadgeSeverity.Info, "◷", Text("RosterBadgeCached", "Cached"), Text("RosterBadgeCachedTip", "Showing cached data while refreshing")));
-            if (player.IsLowTierBiased)
+            if (player.CanShowStatistics && player.IsLowTierBiased)
                 badges.Add(new(RosterBadgeKind.LowTierBias, RosterBadgeSeverity.Warning, Text("RosterBadgeSealClubCompact", "屠"), Text("RosterBadgeSealClub", "屠幼"), BuildSealClubTooltip(player)));
             if (!player.IsHidden && player.IsDataFetchFailed)
                 badges.Add(new(RosterBadgeKind.FetchFailed, RosterBadgeSeverity.Critical, "!", Text("DashboardBadgeFetchFailed", "Failed"), Text("DashboardBadgeFetchFailedTip", "Could not load statistics")));
@@ -135,11 +138,9 @@ namespace ApeRadar.Services
         private static PerformanceCellViewModel BuildPerformanceCell(Player player, RosterPresentationOptions options)
         {
             bool hidden = player.IsHidden;
-            double winrate = Properties.Settings.Default.WinrateTypeUsed == 0
-                ? player.AccountWinrate
-                : player.WeightedWinrate;
-            double value = options.PerformanceMetric == RosterPerformanceMetric.PR ? player.PR : winrate;
-            bool available = RosterStatistic.IsAvailable(value, options.PerformanceMetric == RosterPerformanceMetric.PR ? RosterMetricKind.PersonalRating : RosterMetricKind.Winrate, hidden);
+            double winrate = player.VisibleWinrate(Properties.Settings.Default.WinrateTypeUsed != 0) ?? -1;
+            double value = options.PerformanceMetric == RosterPerformanceMetric.PR ? player.VisibleValue(player.PR) ?? -1 : winrate;
+            bool available = value >= 0;
             PlayerSkillBand band = options.PerformanceMetric == RosterPerformanceMetric.PR
                 ? PlayerSkillBandUtils.FromPr(available ? value : -1)
                 : PlayerSkillBandFromWinrate(available ? value : -1);
@@ -261,6 +262,10 @@ namespace ApeRadar.Services
 
         private static string BuildSealClubTooltip(Player player)
         {
+            if (!PlayerStatistics.IsValid(player.LowTierBattles) || !PlayerStatistics.IsValid(player.HighTierBattles) ||
+                !PlayerStatistics.IsValid(player.LowTierWinrate, winrate: true) || !PlayerStatistics.IsValid(player.HighTierWinrate, winrate: true) ||
+                !PlayerStatistics.IsValid(player.LowTierPR) || !PlayerStatistics.IsValid(player.HighTierPR))
+                return Text("RosterBadgeSealClubMissingTip", "The cached result has no tier breakdown.");
             string format = Text("RosterBadgeSealClubTip",
                 "Low tiers: {0:0} games, {1:P1}, PR {2:0}; high tiers: {3:0} games, {4:P1}, PR {5:0}.");
             return string.Format(format, player.LowTierBattles, player.LowTierWinrate, player.LowTierPR,

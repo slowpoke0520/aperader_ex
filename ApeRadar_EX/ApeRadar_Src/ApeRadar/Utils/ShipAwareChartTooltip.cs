@@ -10,7 +10,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
+using CartesianChart = LiveChartsCore.SkiaSharpView.WPF.CartesianChart;
 
 namespace ApeRadar.Utils
 {
@@ -19,11 +21,36 @@ namespace ApeRadar.Utils
         private readonly Popup popup = new()
         {
             AllowsTransparency = true,
-            Placement = PlacementMode.MousePoint,
-            HorizontalOffset = 12,
-            VerticalOffset = 12,
-            StaysOpen = false
+            Placement = PlacementMode.RelativePoint,
+            StaysOpen = true,
+            IsHitTestVisible = false,
+            Focusable = false
         };
+
+        internal static void Attach(CartesianChart chart)
+        {
+            var tooltip = new ShipAwareChartTooltip();
+            tooltip.popup.PlacementTarget = chart;
+            Window? owner = null;
+            void Close(object? sender, System.EventArgs e) => tooltip.Hide();
+            chart.MouseLeave += Close;
+            chart.IsVisibleChanged += (_, _) =>
+            {
+                if (owner != null) owner.Deactivated -= Close;
+                if (!chart.IsVisible)
+                {
+                    tooltip.Hide();
+                    owner = null;
+                    return;
+                }
+
+                // The WPF template installs its default tooltip, including on a delayed first show.
+                ChartUtils.EnsureLoaded(chart);
+                chart.Tooltip = tooltip;
+                owner = Window.GetWindow(chart);
+                if (owner != null) owner.Deactivated += Close;
+            };
+        }
 
         public void Show(IEnumerable<ChartPoint> points, Chart<SkiaSharpDrawingContext> chart)
         {
@@ -34,8 +61,12 @@ namespace ApeRadar.Utils
                 return;
             }
 
-            Application.Current.Dispatcher.Invoke(() =>
+            popup.Dispatcher.Invoke(() =>
             {
+                if (popup.PlacementTarget is not CartesianChart { IsVisible: true } target) return;
+                Point pointer = Mouse.GetPosition(target);
+                popup.HorizontalOffset = pointer.X + 12;
+                popup.VerticalOffset = pointer.Y + 12;
                 StackPanel rows = new() { Margin = new Thickness(2) };
                 foreach (ChartPoint point in visiblePoints) rows.Children.Add(BuildPoint(point));
                 popup.Child = new Border
@@ -54,8 +85,12 @@ namespace ApeRadar.Utils
 
         public void Hide()
         {
-            if (Application.Current == null) return;
-            Application.Current.Dispatcher.Invoke(() => popup.IsOpen = false);
+            if (popup.Dispatcher.HasShutdownStarted) return;
+            popup.Dispatcher.Invoke(() =>
+            {
+                popup.IsOpen = false;
+                popup.Child = null;
+            });
         }
 
         private static FrameworkElement BuildPoint(ChartPoint point)
@@ -66,8 +101,9 @@ namespace ApeRadar.Utils
             string heading = point.Context.Series.Name ?? "";
             string value = point.PrimaryValue.ToString("0.00", CultureInfo.CurrentCulture);
 
-            if (model is Player player)
+            if (model is WinratePoint winrate)
             {
+                Player player = winrate.Player;
                 heading = TextUtils.PlayerHeading(player);
                 shipName = $"{new Converters.ShipTierConverter().Convert(player.ShipTier, null!, null!, CultureInfo.CurrentCulture)} {player.ShipName}".Trim();
                 shipType = player.ShipType;
@@ -92,7 +128,7 @@ namespace ApeRadar.Utils
             {
                 StackPanel ship = new() { Orientation = Orientation.Horizontal };
                 ship.Children.Add(new TextBlock { Text = shipName, Foreground = new SolidColorBrush(Color.FromRgb(83, 97, 116)), VerticalAlignment = VerticalAlignment.Center });
-                if (model is Player)
+                if (model is WinratePoint)
                     ship.Children.Add(new ShipTypeIconBadge { ShipType = shipType, Margin = new Thickness(4, 0, 0, 0) });
                 content.Children.Add(ship);
             }

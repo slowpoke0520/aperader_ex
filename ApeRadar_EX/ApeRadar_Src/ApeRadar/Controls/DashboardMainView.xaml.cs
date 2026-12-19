@@ -2,9 +2,6 @@ using ApeRadar.Models;
 using ApeRadar.Services;
 using ApeRadar.Utils;
 using ApeRadar.ViewModels;
-using LiveChartsCore.SkiaSharpView;
-using LiveChartsCore.SkiaSharpView.Painting;
-using SkiaSharp;
 using System;
 using System.Linq;
 using System.ComponentModel;
@@ -88,7 +85,6 @@ namespace ApeRadar.Controls
                 RefreshSettings();
                 UpdateResponsiveLayout();
             };
-            InitializeCharts();
         }
 
         internal void SetDashboard(BattleDashboardViewModel dashboard)
@@ -141,18 +137,8 @@ namespace ApeRadar.Controls
             OpenReplayButton.IsEnabled = enabled;
         }
 
-        internal void UpdateBattlefield(Battlefield battlefield, string output)
-        {
-            RefreshChartHeading();
-            DashboardWinrateChart.Series = ChartUtils.GetWinrateChartSeries(battlefield, Properties.Settings.Default.WinrateChartType);
-            DashboardWinrateChart.Sections = ChartUtils.GetWinrateChartSections(battlefield, Properties.Settings.Default.WinrateChartType);
-            DashboardKdeChart.Series = ChartUtils.GetKDEChartSeries(battlefield);
-            DashboardOutputText.Text = output;
-        }
-
         internal void RefreshLocalizedSelectors()
         {
-            RefreshChartHeading();
             GamePathStatusText.GetBindingExpression(TextBlock.TextProperty)?.UpdateTarget();
             suppressSelectors = true;
             UpdateCompactMetricWidths();
@@ -191,34 +177,6 @@ namespace ApeRadar.Controls
 
         private void AddSort(int value, string resource, string fallback) =>
             SortCombo.Items.Add(new ListItem { Content = Find(resource, fallback), Value = value.ToString() });
-
-        private void RefreshChartHeading()
-        {
-            string sortKey = Properties.Settings.Default.WinrateChartType switch
-            {
-                1 => "ShipTierAndShipTypeAndWinrateDescending",
-                2 => "ShipTypeAndWinrateDescending",
-                3 => "ShipTierAndWinrateDescending",
-                4 => "WinrateDescending",
-                5 => "WinrateAscending",
-                _ => "ShipTypeAndShipTierAndWinrateDescending"
-            };
-            string metric = Properties.Settings.Default.WinrateTypeUsed == 0
-                ? Find("RosterPerformanceAccountWinrate", "Account win rate")
-                : Find("RosterPerformanceWeightedWinrate", "Weighted win rate");
-            ChartHeading.Text = metric + " · " + Find("ComboBoxItemChartType" + sortKey, "");
-        }
-
-        private void InitializeCharts()
-        {
-            DashboardWinrateChart.Tooltip = new ShipAwareChartTooltip();
-            string chartFontFamily = ChartFontUtils.Resolve(DashboardWinrateChart.FontFamily);
-            DashboardWinrateChart.TooltipTextPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily };
-            DashboardWinrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
-            DashboardWinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => d.ToString("p1"), LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
-            DashboardKdeChart.XAxes = new Axis[] { new Axis { Labeler = d => d.ToString("p1"), LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, SeparatorsPaint = new SolidColorPaint(ChartUtils.GridLineColor), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
-            DashboardKdeChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
-        }
 
         private void DashboardMainView_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
@@ -437,11 +395,6 @@ namespace ApeRadar.Controls
             AnalysisDrawer.Visibility = analysisOpen ? Visibility.Visible : Visibility.Collapsed;
             AnalysisNavButton.Style = (Style)FindResource(analysisOpen ? "NavButtonSelected" : "NavButton");
             BattleNavButton.Style = (Style)FindResource(analysisOpen ? "NavButton" : "NavButtonSelected");
-            if (analysisOpen)
-            {
-                ChartUtils.EnsureLoaded(DashboardWinrateChart);
-                ChartUtils.EnsureLoaded(DashboardKdeChart);
-            }
             ClosePlayerDetail();
         }
 

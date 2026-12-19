@@ -837,6 +837,7 @@
     <system:String x:Key="RosterBadgeCachedTip">战绩来自缓存，可能与最新数据有差异。</system:String>
     <system:String x:Key="RosterBadgeSealClubCompact">屠</system:String>
     <system:String x:Key="RosterBadgeSealClub">屠幼</system:String>
+    <system:String x:Key="RosterBadgeSealClubMissingTip">缓存保留了分级表现差异标记，暂无各级别的明细。</system:String>
     <system:String x:Key="RosterBadgeSealClubTip">低级（I–V）：{0:0} 场、胜率 {1:P1}、PR {2:0}；高级（VIII–XI）：{3:0} 场、胜率 {4:P1}、PR {5:0}。该标签仅在全部严格条件同时满足时显示。</system:String>
     <system:String x:Key="RosterBadgeLoading">加载中</system:String>
     <system:String x:Key="RosterRecentEncounterPreview">近期遇到 {0} 次</system:String>
@@ -1019,6 +1020,11 @@
     <system:String x:Key="RemoveNoteBody">确认清空 {0} 的备注？清空后无法恢复。</system:String>
     <system:String x:Key="RemoveNoteAccept">清空备注</system:String>
     <system:String x:Key="ConfirmDismiss">取消</system:String>
+    <system:String x:Key="ChartMetricHint">只切换本局图表的胜率，不改变名单和摘要。</system:String>
+    <system:String x:Key="ChartWaitingForBattle">进入对局或打开录像后，这里会显示双方的胜率分布。</system:String>
+    <system:String x:Key="ChartMissingMetric">这个指标暂无有效数据，试试上方的另一种胜率。</system:String>
+    <system:String x:Key="ChartMissingAll">这场对局暂无可用胜率。可在名单中补查失败的玩家，或打开另一场录像。</system:String>
+    <system:String x:Key="ChartSample">有效人数　友方 {0}/{1}　·　敌方 {2}/{3}</system:String>
     <system:String x:Key="ChartDensityGuide">胜率分布 · 曲线越高，该区间的玩家越集中</system:String>
     <system:String x:Key="DashboardPoints">百分点</system:String>
     <system:String x:Key="DashboardWait">等待对局开始</system:String>

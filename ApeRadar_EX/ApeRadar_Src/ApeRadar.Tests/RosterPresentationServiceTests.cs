@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Specialized;
 using ApeRadar.Models;
 using ApeRadar.Services;
@@ -71,9 +70,28 @@ public sealed class RosterPresentationServiceTests
         PlayerRosterRowViewModel row = CreateRow(player, new(0, 0, 0, 0, 0, 0, 0, true));
 
         Assert.Equal(new[] { RosterBadgeKind.Watch, RosterBadgeKind.CustomMark, RosterBadgeKind.RecentEncounter }, row.VisibleStatusBadges.Select(badge => badge.Kind));
-        Assert.Equal(3, row.OverflowBadgeCount);
-        Assert.Equal("+3", row.OverflowBadgeText);
+        Assert.DoesNotContain(row.StatusBadges, badge => badge.Kind == RosterBadgeKind.LowTierBias);
+        Assert.Equal(2, row.OverflowBadgeCount);
+        Assert.Equal("+2", row.OverflowBadgeText);
         Assert.Contains(Environment.NewLine, row.AllStatusToolTip);
+    }
+
+    [Fact]
+    public void CachedTierWarningNeverFormatsMissingStatsAsNegativePercentages()
+    {
+        Player player = CreatePlayer("Cache", 8_000);
+        player.IsLowTierBiased = true;
+        string Tooltip() => Assert.Single(CreateRow(player, new(0, 0, 0, 0, 0, 0, 0, true)).StatusBadges,
+            badge => badge.Kind == RosterBadgeKind.LowTierBias).ToolTip;
+        string cached = Tooltip();
+        Assert.DoesNotContain("-1", cached);
+        Assert.DoesNotContain("%", cached);
+        player.LowTierBattles = player.HighTierBattles = 200;
+        player.LowTierPR = 2000;
+        player.HighTierPR = 0;
+        player.LowTierWinrate = .73;
+        player.HighTierWinrate = 0;
+        Assert.Contains(0d.ToString("P1"), Tooltip());
     }
 
     [Fact]
@@ -227,21 +245,24 @@ public sealed class RosterPresentationServiceTests
             Make("D", "Destroyer", 9, .60, 200)
         };
         var rows = new RosterPresentationService().CreateRows(players, new(0, 0, 0, 0, 0, 0, 0, true));
-        var sorted = PlayerRosterRowComparer.Sorted(rows, mode);
+        var sorted = RosterPresentationService.SortedRows(rows, mode);
         Assert.Equal(expected, string.Concat(sorted.Select(row => row.Player.Name)));
         Assert.Equal("ABCD", string.Concat(rows.Select(row => row.Player.Name)));
     }
 
-    [Fact]
-    public void PlayerRosterRowComparer_SortsUsingUnderlyingPlayerValues()
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void SortedRows_PreservesTiesAndKeepsMissingLast(int mode)
     {
-        Player first = CreatePlayer("First", 2_000);
-        Player second = CreatePlayer("Second", 9_000);
-        IReadOnlyList<PlayerRosterRowViewModel> rows = new RosterPresentationService().CreateRows(new[] { first, second }, new(0, 0, 0, 0, 0, 0, 0, true));
-        PlayerRosterRowComparer comparer = new(new BattlesDescendingComparer());
-
-        Assert.True(comparer.Compare(rows[0], rows[1]) > 0);
-        Assert.True(comparer.Compare(rows[1], rows[0]) < 0);
+        var players = Enumerable.Range(0, 24).Select(i => CreatePlayer(i.ToString(), 100)).ToArray();
+        players[0].AccountWinrate = players[0].WeightedWinrate = players[0].Battles = -1;
+        players[2].IsHidden = true;
+        var rows = new RosterPresentationService().CreateRows(players, new(0, 0, 0, 0, 0, 0, 0, true));
+        var sorted = RosterPresentationService.SortedRows(rows, mode);
+        Assert.Equal(rows.Where((_, i) => i is not (0 or 2)).Concat(new[] { rows[0], rows[2] }), sorted);
     }
 
     private static PlayerRosterRowViewModel CreateRow(Player player, RosterPresentationOptions options) =>
@@ -268,10 +289,4 @@ public sealed class RosterPresentationServiceTests
         TierWinrate = 0.59,
         TierPR = 1_710
     };
-
-    private sealed class BattlesDescendingComparer : IComparer
-    {
-        public int Compare(object? x, object? y) =>
-            -Comparer<double>.Default.Compare(((Player)x!).Battles, ((Player)y!).Battles);
-    }
 }

@@ -419,6 +419,24 @@ public sealed class DashboardPresentationTests
     }
 
     [Fact]
+    public void MissingIdentityAndFailedRowsCannotContributeOldValuesToTheRoster()
+    {
+        var failed = CreatePlayer("Failed", "1", 400, .7, 1700, 51, .8, 1300);
+        failed.IsDataFetchFailed = true;
+        var unknown = CreatePlayer("Unknown", "1", 300, .6, 900, 50, .5, 950);
+        unknown.ID = "-1";
+        var dashboard = CreateDashboard(failed, unknown);
+        Assert.Null(dashboard.Summary.Ally.ContextWinrate);
+        Assert.Null(dashboard.Summary.Ally.ShipPr);
+        Assert.All(dashboard.Allies, row =>
+        {
+            Assert.Null(row.Performance.RawValue);
+            Assert.Equal("—", row.ContextBattlesText);
+            Assert.All(row.BaseRow.AccountMetrics.Items, item => Assert.False(item.IsAvailable));
+        });
+    }
+
+    [Fact]
     public void KnownZeroCountsAndWinrates_AreNotTreatedAsMissing()
     {
         DashboardPlayerRowViewModel row = CreateRow(CreatePlayer("Zero", "1", 0, 0, -1, 0, 0, -1), true);

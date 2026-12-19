@@ -4,7 +4,7 @@ using LiveChartsCore.SkiaSharpView.Painting;
 using LiveChartsCore.SkiaSharpView;
 using SkiaSharp;
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using LiveChartsCore.Defaults;
 using ApeRadar.Utils.Converters;
 using System.Windows.Threading;
@@ -40,141 +40,65 @@ namespace ApeRadar.Utils
             }
         }
 
-        public static RectangularSection[] GetWinrateChartSections(Battlefield battlefield, int chartType)
-        {
-            List<RectangularSection> result = new();
-            List<double[]> sections = battlefield.GetSectionsForPlot(chartType);
-            if (sections.Count <= 1)
+        internal static RectangularSection[] Sections(WinratePlot plot) =>
+            plot.Sections.Select((bounds, index) => new RectangularSection
             {
-                return result.ToArray();
-            }
-            for (int i = 0; i < sections.Count; i++)
-            {
-                result.Add(new RectangularSection
-                {
-                    Xi = sections[i][0],
-                    Xj = sections[i][1],
-                    Fill = i % 2 == 0 ? new SolidColorPaint { Color = new SKColor(243, 246, 250) } : new SolidColorPaint { Color = SKColors.White }
-                });
-            }
-            return result.ToArray();
-        }
+                Xi = bounds.Start,
+                Xj = bounds.End,
+                Fill = new SolidColorPaint(index % 2 == 0 ? new SKColor(243, 246, 250) : SKColors.White)
+            }).ToArray();
 
-        public static ISeries[] GetWinrateChartSeries(Battlefield battlefield, int chartType)
+        internal static ISeries[] Winrates(WinratePlot plot)
         {
-            List<List<Player?>> playerListForPlot = battlefield.GetPlayersForPlot(chartType);
-            return chartType switch
-            {
-                0 => GetWinrateChartColumnSeries(playerListForPlot),
-                1 => GetWinrateChartColumnSeries(playerListForPlot),
-                2 => GetWinrateChartColumnSeries(playerListForPlot),
-                3 => GetWinrateChartColumnSeries(playerListForPlot),
-                4 => GetWinrateChartLineSeries(playerListForPlot),
-                5 => GetWinrateChartLineSeries(playerListForPlot),
-                _ => GetWinrateChartLineSeries(playerListForPlot),
-            };
-        }
+            return new[] { Team(plot.Allies, AllyColor), Team(plot.Enemies, EnemyColor) };
 
-        private static ISeries[] GetWinrateChartLineSeries(List<List<Player?>> playerList)
-        {
-            return new ISeries[]
+            ISeries Team(WinratePoint[] values, SKColor color)
             {
-                new LineSeries<Player?>
-                {
-                    Name = "Allies",
-                    Values = playerList[0],
-                    Mapping = (player, point) =>
+                if (plot.IsLine)
+                    return new LineSeries<WinratePoint>
                     {
-                        point.PrimaryValue = (Properties.Settings.Default.WinrateTypeUsed == 0) ? player!.AccountWinrate : player!.WeightedWinrate;
-                        point.SecondaryValue = player.PlotXPosition;
-                    },
-                    Stroke = new SolidColorPaint(AllyColor) { StrokeThickness = 3 },
-                    Fill = null,
-                    GeometrySize = 9,
-                    GeometryFill = new SolidColorPaint(AllyColor),
-                    GeometryStroke = null,
-                    TooltipLabelFormatter = chartPoint => PlayerTooltip(chartPoint.Model!, chartPoint.PrimaryValue)
-                },
-                new LineSeries<Player?>
-                {
-                    Name = "Enemies",
-                    Values = playerList[1],
-                    Mapping = (player, point) =>
-                    {
-                        point.PrimaryValue = (Properties.Settings.Default.WinrateTypeUsed == 0) ? player!.AccountWinrate : player!.WeightedWinrate;
-                        point.SecondaryValue = player.PlotXPosition;
-                    },
-                    Stroke = new SolidColorPaint(EnemyColor) { StrokeThickness = 3 },
-                    Fill = null,
-                    GeometrySize = 9,
-                    GeometryFill = new SolidColorPaint(EnemyColor),
-                    GeometryStroke = null,
-                    TooltipLabelFormatter = chartPoint => PlayerTooltip(chartPoint.Model!, chartPoint.PrimaryValue),
-                }
-            };
-        }
+                        Values = values,
+                        Mapping = Map,
+                        Stroke = new SolidColorPaint(color) { StrokeThickness = 3 },
+                        Fill = null,
+                        GeometrySize = 9,
+                        GeometryFill = new SolidColorPaint(color),
+                        GeometryStroke = null,
+                        TooltipLabelFormatter = p => PlayerTooltip(p.Model!.Player, p.Model.Winrate)
+                    };
 
-        private static ISeries[] GetWinrateChartColumnSeries(List<List<Player?>> playerList)
-        {
-            return new ISeries[]
-            {
-                new ColumnSeries<Player?>
+                return new ColumnSeries<WinratePoint>
                 {
-                    Values = playerList[0],
-                    Mapping = (player, point) =>
-                    {
-                        point.PrimaryValue = (Properties.Settings.Default.WinrateTypeUsed == 0) ? player!.AccountWinrate : player!.WeightedWinrate;
-                        point.SecondaryValue = player.PlotXPosition;
-                    },
+                    Values = values,
+                    Mapping = Map,
                     Stroke = null,
                     MaxBarWidth = 8,
-                    Fill = new SolidColorPaint(AllyColor),
-                    TooltipLabelFormatter = chartPoint => PlayerTooltip(chartPoint.Model!, chartPoint.PrimaryValue),
-                },
-                new ColumnSeries<Player?>
-                {
-                    Values = playerList[1],
-                    Mapping = (player, point) =>
-                    {
-                        point.PrimaryValue = (Properties.Settings.Default.WinrateTypeUsed == 0) ? player!.AccountWinrate : player!.WeightedWinrate;
-                        point.SecondaryValue = player.PlotXPosition;
-                    },
-                    Stroke = null,
-                    MaxBarWidth = 8,
-                    Fill = new SolidColorPaint(EnemyColor),
-                    TooltipLabelFormatter = chartPoint => PlayerTooltip(chartPoint.Model!, chartPoint.PrimaryValue),
-                },
-            };
+                    Fill = new SolidColorPaint(color),
+                    TooltipLabelFormatter = p => PlayerTooltip(p.Model!.Player, p.Model.Winrate)
+                };
+            }
+
+            static void Map(WinratePoint value, LiveChartsCore.Kernel.ChartPoint point)
+            {
+                point.PrimaryValue = value.Winrate;
+                point.SecondaryValue = value.Position;
+            }
         }
 
-        public static ISeries[] GetKDEChartSeries(Battlefield battlefield)
+        internal static ISeries[] Distribution(WinratePlot plot)
         {
-            List<ObservablePoint[]> KDEListForPlot = battlefield.GetPlayersKDEForPlot();
+            var density = plot.Density();
+            return new ISeries[] { Team(density.Allies, AllyColor), Team(density.Enemies, EnemyColor) };
 
-            ISeries[] chartSeriesWinrateKDE = new ISeries[]
+            static LineSeries<ObservablePoint> Team(ObservablePoint[] values, SKColor color) => new()
             {
-                new LineSeries<ObservablePoint>
-                {
-                    Name = "Allies",
-                    Values = KDEListForPlot[0],
-                    Stroke = new SolidColorPaint(AllyColor) { StrokeThickness = 3 },
-                    Fill = null,
-                    GeometryFill = null,
-                    GeometryStroke = null,
-                    IsHoverable = false
-                },
-                new LineSeries<ObservablePoint>
-                {
-                    Name = "Enemies",
-                    Values = KDEListForPlot[1],
-                    Stroke = new SolidColorPaint(EnemyColor) { StrokeThickness = 3 },
-                    Fill = null,
-                    GeometryFill = null,
-                    GeometryStroke = null,
-                    IsHoverable = false
-                }
+                Values = values,
+                Stroke = new SolidColorPaint(color) { StrokeThickness = 3 },
+                Fill = null,
+                GeometryFill = null,
+                GeometryStroke = null,
+                IsHoverable = false
             };
-            return chartSeriesWinrateKDE;
         }
     }
 }

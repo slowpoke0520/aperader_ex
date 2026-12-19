@@ -8,7 +8,6 @@
         xmlns:cvt="clr-namespace:ApeRadar.Utils.Converters"
         xmlns:p="clr-namespace:ApeRadar.Properties"
         xmlns:controls="clr-namespace:ApeRadar.Controls"
-        xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
         mc:Ignorable="d"
         Tag="{DynamicResource WindowTitleApeRadar}" ResizeMode="CanResize" AllowDrop="True" Drop="Window_Drop" WindowStartupLocation="CenterScreen" WindowState="Maximized"
         MinWidth="640" MinHeight="360" UseLayoutRounding="True" SizeChanged="MainWindow_SizeChanged">
@@ -173,11 +172,7 @@
         </Border>
 
         <Grid x:Name="MainContentGrid" Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition x:Name="AnalysisHostColumn" Width="0"/>
-            </Grid.ColumnDefinitions>
-            <Grid x:Name="RosterContentGrid" Grid.Column="0">
+            <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -191,7 +186,7 @@
                         <WrapPanel HorizontalAlignment="Right">
                             <TextBlock Text="{DynamicResource LabelAverageAccountWinrate}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/><TextBlock Text="{Binding AllyAvgAccountWinrate, Converter={StaticResource CvtBattleData}, StringFormat={}{0:p1}}" FontWeight="SemiBold" Margin="0,0,10,0"/>
                             <TextBlock Text="{DynamicResource LabelAverageBattleCount}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/><TextBlock Text="{Binding AllyAvgBattleCount, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" FontWeight="SemiBold" Margin="0,0,10,0"/>
-                            <TextBlock Text="PR " Foreground="{StaticResource TextSecondaryBrush}"/><TextBlock Text="{Binding AllyAvgPR, StringFormat={}{0:f0}}" FontWeight="SemiBold"/>
+                            <TextBlock Text="PR " Foreground="{StaticResource TextSecondaryBrush}"/><TextBlock Text="{Binding AllyAvgPR, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" FontWeight="SemiBold"/>
                         </WrapPanel>
                     </DockPanel>
                 </Border>
@@ -201,7 +196,7 @@
                         <WrapPanel HorizontalAlignment="Right">
                             <TextBlock Text="{DynamicResource LabelAverageAccountWinrate}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/><TextBlock Text="{Binding EnemyAvgAccountWinrate, Converter={StaticResource CvtBattleData}, StringFormat={}{0:p1}}" FontWeight="SemiBold" Margin="0,0,10,0"/>
                             <TextBlock Text="{DynamicResource LabelAverageBattleCount}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/><TextBlock Text="{Binding EnemyAvgBattleCount, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" FontWeight="SemiBold" Margin="0,0,10,0"/>
-                            <TextBlock Text="PR " Foreground="{StaticResource TextSecondaryBrush}"/><TextBlock Text="{Binding EnemyAvgPR, StringFormat={}{0:f0}}" FontWeight="SemiBold"/>
+                            <TextBlock Text="PR " Foreground="{StaticResource TextSecondaryBrush}"/><TextBlock Text="{Binding EnemyAvgPR, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" FontWeight="SemiBold"/>
                         </WrapPanel>
                     </DockPanel>
                 </Border>
@@ -238,32 +233,40 @@
             </Grid>
         </Grid>
 
-            <Border x:Name="AnalysisPanel" Grid.Column="0" Grid.ColumnSpan="2" Width="420" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}}"
+            <Border x:Name="AnalysisPanel" Width="420" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}}"
                 HorizontalAlignment="Right" Style="{StaticResource AnalysisDrawerStyle}" Padding="10" Panel.ZIndex="30" Visibility="Collapsed">
             <Border.Effect>
                 <DropShadowEffect Color="#29415F" BlurRadius="18" ShadowDepth="-3" Opacity="0.22"/>
             </Border.Effect>
             <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="1.3*" MinHeight="128"/><RowDefinition Height="92"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                 <StackPanel Grid.Row="0">
                     <DockPanel Margin="4,0,0,6">
-                        <Button DockPanel.Dock="Right" Content="×" Width="30" Height="30" Padding="0" Margin="4,0,0,0" Click="BtnToggleAnalysis_Click" ToolTip="{DynamicResource BtnCloseAnalysis}"/>
+                        <Button DockPanel.Dock="Right" Content="×" Width="30" Height="30" Padding="0" Margin="4,0,0,0" Click="BtnToggleAnalysis_Click" ToolTip="{DynamicResource BtnCloseAnalysis}" AutomationProperties.Name="{DynamicResource BtnCloseAnalysis}"/>
                         <ContentPresenter DockPanel.Dock="Right" ContentTemplate="{StaticResource TeamChartLegend}" VerticalAlignment="Center"/>
                         <TextBlock Text="{DynamicResource AnalysisPanelTitle}" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
-                    <WrapPanel>
-                        <StackPanel Margin="4"><TextBlock Text="{DynamicResource LabelDisplayStyle}"/><ComboBox x:Name="ComboBoxMirrored" DisplayMemberPath="Content" SelectedValuePath="Value" Width="100" SelectionChanged="ComboBoxMirrored_SelectionChanged"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="{DynamicResource LabelPlayerListSortBy}"/><ComboBox x:Name="ComboBoxSortBy" DisplayMemberPath="Content" SelectedValuePath="Value" Width="190" SelectionChanged="ComboBoxSortBy_SelectionChanged"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="{DynamicResource LabelPlayerNames}"/><ComboBox x:Name="ComboBoxPlayerNamesVisibility" DisplayMemberPath="Content" SelectedValuePath="Value" Width="100" SelectionChanged="ComboBoxPlayerNamesVisibility_SelectionChanged"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="{DynamicResource LabelChartType}"/><ComboBox x:Name="ComboBoxChartType" DisplayMemberPath="Content" SelectedValuePath="Value" Width="190" SelectionChanged="ComboBoxChartType_SelectionChanged"/></StackPanel>
-                    </WrapPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1*"/>
+                            <ColumnDefinition Width="1.85*"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="3" TextElement.FontSize="12"><TextBlock Text="{DynamicResource LabelDisplayStyle}"/><ComboBox x:Name="ComboBoxMirrored" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxMirrored_SelectionChanged"/></StackPanel>
+                        <StackPanel Grid.Column="1" Margin="3" TextElement.FontSize="12"><TextBlock Text="{DynamicResource LabelPlayerListSortBy}"/><ComboBox x:Name="ComboBoxSortBy" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxSortBy_SelectionChanged"/></StackPanel>
+                        <StackPanel Grid.Column="2" Margin="3" TextElement.FontSize="12"><TextBlock Text="{DynamicResource LabelPlayerNames}"/><ComboBox x:Name="ComboBoxPlayerNamesVisibility" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxPlayerNamesVisibility_SelectionChanged"/></StackPanel>
+                    </Grid>
                 </StackPanel>
-                <lvc:CartesianChart Grid.Row="1" x:Name="WinrateChart" TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest" Margin="0,-8,0,-8"/>
-                <DockPanel Grid.Row="2">
-                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource ChartDensityGuide}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="4,2"/>
-                    <lvc:CartesianChart x:Name="KDEChart" Margin="0,2,0,0"/>
-                </DockPanel>
-                <TextBox Grid.Row="3" x:Name="TxtOutputText" Margin="0,6,0,0" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextUnlock}" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextFontSize}"/>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <Grid MinHeight="372">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="92"/>
+                        </Grid.RowDefinitions>
+                        <controls:BattleAnalysisCharts x:Name="LegacyCharts"/>
+                        <TextBox Grid.Row="1" x:Name="TxtOutputText" Margin="0,6,0,0" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextUnlock}" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextFontSize}"/>
+                    </Grid>
+                </ScrollViewer>
                 </Grid>
             </Border>
         </Grid>

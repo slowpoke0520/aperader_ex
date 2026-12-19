@@ -1,4 +1,5 @@
 ﻿using ApeRadar.Models;
+using ApeRadar.ViewModels;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -42,8 +43,8 @@ namespace ApeRadar.Utils
                         hidden.Add(entry);
                         continue;
                     }
-                    double winrate = settings.WinrateTypeUsed == 0 ? player.AccountWinrate : player.WeightedWinrate;
-                    if (winrate >= 0 && winrate <= low && player.Battles >= settings.ApeBattleCountThreshold)
+                    if (player.VisibleWinrate(settings.WinrateTypeUsed != 0) is not double winrate) continue;
+                    if (winrate <= low && player.Battles >= settings.ApeBattleCountThreshold)
                         below.Add(entry);
                     if (winrate > high && player.Battles >= settings.UnicumBattleCountThreshold)
                         above.Add(entry);
@@ -66,14 +67,14 @@ namespace ApeRadar.Utils
 
             ApplyTeam("Ally", battlefield.Allies, settings.OutputTextExcludeSelf);
             ApplyTeam("Enemy", battlefield.Enemies, false);
-            outputText = outputText.Replace("{AllyAvgAccountWinrate}", battlefield.AllyAvgAccountWinrate.ToString("p2"));
-            outputText = outputText.Replace("{EnemyAvgAccountWinrate}", battlefield.EnemyAvgAccountWinrate.ToString("p2"));
-            outputText = outputText.Replace("{AllyAvgWeightedWinrate}", battlefield.AllyAvgWeightedWinrate.ToString("p2"));
-            outputText = outputText.Replace("{EnemyAvgWeightedWinrate}", battlefield.EnemyAvgWeightedWinrate.ToString("p2"));
-            outputText = outputText.Replace("{AllyAvgBattles}", battlefield.AllyAvgBattleCount.ToString("f1"));
-            outputText = outputText.Replace("{EnemyAvgBattles}", battlefield.EnemyAvgBattleCount.ToString("f1"));
-            outputText = outputText.Replace("{AllyAvgPR}", battlefield.AllyAvgPR.ToString("f0"));
-            outputText = outputText.Replace("{EnemyAvgPR}", battlefield.EnemyAvgPR.ToString("f0"));
+            outputText = outputText.Replace("{AllyAvgAccountWinrate}", RosterStatistic.Format(battlefield.AllyAvgAccountWinrate, "p2", RosterMetricKind.Winrate));
+            outputText = outputText.Replace("{EnemyAvgAccountWinrate}", RosterStatistic.Format(battlefield.EnemyAvgAccountWinrate, "p2", RosterMetricKind.Winrate));
+            outputText = outputText.Replace("{AllyAvgWeightedWinrate}", RosterStatistic.Format(battlefield.AllyAvgWeightedWinrate, "p2", RosterMetricKind.Winrate));
+            outputText = outputText.Replace("{EnemyAvgWeightedWinrate}", RosterStatistic.Format(battlefield.EnemyAvgWeightedWinrate, "p2", RosterMetricKind.Winrate));
+            outputText = outputText.Replace("{AllyAvgBattles}", RosterStatistic.Format(battlefield.AllyAvgBattleCount, "f1"));
+            outputText = outputText.Replace("{EnemyAvgBattles}", RosterStatistic.Format(battlefield.EnemyAvgBattleCount, "f1"));
+            outputText = outputText.Replace("{AllyAvgPR}", RosterStatistic.Format(battlefield.AllyAvgPR, "f0"));
+            outputText = outputText.Replace("{EnemyAvgPR}", RosterStatistic.Format(battlefield.EnemyAvgPR, "f0"));
 
             return SplitOutputText(outputText);
         }
@@ -107,13 +108,13 @@ namespace ApeRadar.Utils
             OutputText = OutputText.Replace("{ShipName}", p.ShipName);
             OutputText = OutputText.Replace("{ClanTag}", DisplayIdentity(p.ClanTag, showNames));
 
-            OutputText = OutputText.Replace("{AccountBattles}", p.Battles < 0 ? " - " : p.Battles.ToString());
-            OutputText = OutputText.Replace("{ShipBattles}", p.ShipBattles < 0 ? " - " : p.ShipBattles.ToString());
-            OutputText = OutputText.Replace("{AccountWinrate}", p.AccountWinrate < 0 ? " - " : p.AccountWinrate.ToString("p2"));
-            OutputText = OutputText.Replace("{WeightedWinrate}", p.WeightedWinrate < 0 ? " - " : p.WeightedWinrate.ToString("p2"));
-            OutputText = OutputText.Replace("{ShipWinrate}", p.ShipWinrate < 0 ? " - " : p.ShipWinrate.ToString("p2"));
-            OutputText = OutputText.Replace("{ShipAvgDmg}", p.ShipAvgDmgPerBattle < 0 ? " - " : p.ShipAvgDmgPerBattle.ToString("f0"));
-            OutputText = OutputText.Replace("{PR}", p.PR < 0 ? " - " : p.PR.ToString("f0"));
+            OutputText = OutputText.Replace("{AccountBattles}", p.VisibleValue(p.Battles)?.ToString() ?? "—");
+            OutputText = OutputText.Replace("{ShipBattles}", p.VisibleValue(p.ShipBattles)?.ToString() ?? "—");
+            OutputText = OutputText.Replace("{AccountWinrate}", p.VisibleWinrate(false)?.ToString("p2") ?? "—");
+            OutputText = OutputText.Replace("{WeightedWinrate}", p.VisibleWinrate(true)?.ToString("p2") ?? "—");
+            OutputText = OutputText.Replace("{ShipWinrate}", p.VisibleValue(p.ShipWinrate, winrate: true)?.ToString("p2") ?? "—");
+            OutputText = OutputText.Replace("{ShipAvgDmg}", p.VisibleValue(p.ShipAvgDmgPerBattle)?.ToString("f0") ?? "—");
+            OutputText = OutputText.Replace("{PR}", p.VisibleValue(p.PR)?.ToString("f0") ?? "—");
             OutputText = OutputText.Replace("{Note}", string.IsNullOrEmpty(p.Note) ? " - " : p.Note);
             return OutputText;
         }
