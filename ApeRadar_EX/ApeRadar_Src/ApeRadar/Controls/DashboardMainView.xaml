@@ -52,7 +52,6 @@
         <cvt:DataGridColumnVisibilityConverter x:Key="ColumnVisibility"/>
         <cvt:DashboardBadgeVisibilityConverter x:Key="BadgeVisibility"/>
         <cvt:DashboardBadgeOverflowConverter x:Key="BadgeOverflow"/>
-        <cvt:NotificationMessageColorConverter x:Key="NotificationColor"/>
 
         <Style x:Key="Card" TargetType="Border" BasedOn="{StaticResource SurfaceCardStyle}">
             <Setter Property="Padding" Value="0"/>
@@ -769,17 +768,7 @@
                         <TextBlock Text="{Binding Summary.Destroyer.AllySummaryText}" Foreground="{StaticResource DashboardBlue}" FontSize="12" TextWrapping="Wrap" Visibility="{Binding Summary.Destroyer.IsVisible, Converter={StaticResource BoolToVisibility}}"/>
                         <TextBlock Text="{Binding Summary.Destroyer.EnemySummaryText}" Foreground="{StaticResource DashboardRed}" FontSize="12" TextWrapping="Wrap" Visibility="{Binding Summary.Destroyer.IsVisible, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <Grid MinHeight="372">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="92"/>
-                            </Grid.RowDefinitions>
-                            <controls:BattleAnalysisCharts x:Name="Charts"/>
-                            <TextBox Grid.Row="1" x:Name="DashboardOutputText" Margin="0,8,0,0" Padding="9,6" TextWrapping="Wrap"
-                                 Background="{StaticResource SurfaceMutedBrush}" VerticalScrollBarVisibility="Auto" IsReadOnly="True"/>
-                        </Grid>
-                    </ScrollViewer>
+                    <controls:BattleAnalysisCharts x:Name="Charts" Grid.Row="1"/>
                 </Grid>
             </Border>
         </Grid>

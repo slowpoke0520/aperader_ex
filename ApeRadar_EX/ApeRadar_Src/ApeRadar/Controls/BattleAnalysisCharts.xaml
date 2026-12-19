@@ -1,51 +1,75 @@
 <UserControl x:Class="ApeRadar.Controls.BattleAnalysisCharts"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="clr-namespace:ApeRadar.Properties"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-        <Grid Margin="0,4,0,4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*"/>
-                <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="3*"/>
-            </Grid.ColumnDefinitions>
-            <ComboBox x:Name="Metric" FontSize="12" AutomationProperties.Name="{DynamicResource LabelWinrateType}"
-                      ToolTip="{DynamicResource ChartMetricHint}">
-                <ComboBoxItem Content="{DynamicResource RosterPerformanceAccountWinrate}"/>
-                <ComboBoxItem Content="{DynamicResource RosterPerformanceWeightedWinrate}"/>
-            </ComboBox>
-            <ComboBox x:Name="ChartType" Grid.Column="2" FontSize="12" AutomationProperties.Name="{DynamicResource LabelChartType}">
-                <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeShipTypeAndShipTierAndWinrateDescending}"/>
-                <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeShipTierAndShipTypeAndWinrateDescending}"/>
-                <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeShipTypeAndWinrateDescending}"/>
-                <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeShipTierAndWinrateDescending}"/>
-                <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeWinrateDescending}"/>
-                <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeWinrateAscending}"/>
-            </ComboBox>
-        </Grid>
-        <StackPanel Grid.Row="1" x:Name="Empty" VerticalAlignment="Center" Margin="10,0">
-            <TextBlock x:Name="EmptyHint" Text="{DynamicResource ChartWaitingForBattle}" FontSize="13" TextAlignment="Center"
-                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
-            <Button x:Name="OpenReplay" Margin="0,10,0,0" HorizontalAlignment="Center" Content="{DynamicResource BtnOpen}"/>
-        </StackPanel>
-        <Grid Grid.Row="1" x:Name="Plots" Visibility="Collapsed">
+    <ScrollViewer x:Name="PanelScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="2*"/>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <TextBlock x:Name="Coverage" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="2,2,0,0"/>
-            <lvc:CartesianChart Grid.Row="1" x:Name="Winrate" TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest"/>
-            <Border Grid.Row="2" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" Padding="2,5,0,0">
-                <TextBlock Text="{DynamicResource ChartDensityGuide}" Foreground="{StaticResource TextSecondaryBrush}"
-                           TextWrapping="Wrap" FontSize="12"/>
-            </Border>
-            <lvc:CartesianChart Grid.Row="3" x:Name="Distribution"/>
+            <Grid MinHeight="280">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid Margin="0,4,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="3*"/>
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="Metric" FontSize="12" AutomationProperties.Name="{DynamicResource LabelWinrateType}"
+                              ToolTip="{DynamicResource ChartMetricHint}">
+                        <ComboBoxItem Content="{DynamicResource RosterPerformanceAccountWinrate}"/>
+                        <ComboBoxItem Content="{DynamicResource RosterPerformanceWeightedWinrate}"/>
+                    </ComboBox>
+                    <ComboBox x:Name="ChartType" Grid.Column="2" FontSize="12" AutomationProperties.Name="{DynamicResource LabelChartType}">
+                        <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeShipTypeAndShipTierAndWinrateDescending}"/>
+                        <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeShipTierAndShipTypeAndWinrateDescending}"/>
+                        <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeShipTypeAndWinrateDescending}"/>
+                        <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeShipTierAndWinrateDescending}"/>
+                        <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeWinrateDescending}"/>
+                        <ComboBoxItem Content="{DynamicResource ComboBoxItemChartTypeWinrateAscending}"/>
+                    </ComboBox>
+                </Grid>
+                <StackPanel Grid.Row="1" x:Name="Empty" VerticalAlignment="Center" Margin="10,0">
+                    <TextBlock x:Name="EmptyHint" Text="{DynamicResource ChartWaitingForBattle}" FontSize="13" TextAlignment="Center"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                    <Button x:Name="OpenReplay" Margin="0,10,0,0" HorizontalAlignment="Center" Content="{DynamicResource BtnOpen}"/>
+                </StackPanel>
+                <Grid Grid.Row="1" x:Name="Plots" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="2*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="Coverage" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="2,2,0,0"/>
+                    <lvc:CartesianChart Grid.Row="1" x:Name="Winrate" TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest"/>
+                    <Border Grid.Row="2" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" Padding="2,5,0,0">
+                        <TextBlock Text="{DynamicResource ChartDensityGuide}" Foreground="{StaticResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap" FontSize="12"/>
+                    </Border>
+                    <lvc:CartesianChart Grid.Row="3" x:Name="Distribution"/>
+                </Grid>
+            </Grid>
+            <StackPanel x:Name="SummaryPanel" Grid.Row="1" Margin="0,6,0,0" Visibility="Collapsed">
+                <DockPanel Margin="0,0,0,4">
+                    <Button x:Name="SummaryAction" DockPanel.Dock="Right" Padding="10,3" FontSize="12"
+                            MinHeight="26" Content="{DynamicResource SummaryCopy}"/>
+                    <Grid Margin="0,0,6,0" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource SummaryLabel}" VerticalAlignment="Center"
+                                   FontWeight="SemiBold" Foreground="{StaticResource HeadingBrush}"/>
+                        <TextBlock x:Name="SummaryFeedback" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
+                                   FontSize="12" TextWrapping="Wrap" Background="{StaticResource SurfaceBrush}"/>
+                    </Grid>
+                </DockPanel>
+                <TextBox x:Name="Summary" Height="78" Padding="8,5" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         Background="{StaticResource SurfaceMutedBrush}" AutomationProperties.Name="{DynamicResource SummaryLabel}"
+                         FontSize="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextFontSize}"/>
+            </StackPanel>
         </Grid>
-    </Grid>
+    </ScrollViewer>
 </UserControl>

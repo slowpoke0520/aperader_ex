@@ -1,5 +1,4 @@
 using ApeRadar.Models;
-using ApeRadar.Utils;
 using ApeRadar.ViewModels;
 using System;
 using System.Windows;
@@ -12,10 +11,12 @@ namespace ApeRadar.Controls
         public PlayerDetailCard()
         {
             InitializeComponent();
+            DataContextChanged += (_, _) => CopyFeedback.Visibility = Visibility.Collapsed;
         }
 
         internal event Action<Player>? EncounterRequested;
         internal event Action<Player>? RefreshRequested;
+        internal event Action<Player>? CopyRequested;
 
         private void RetryPlayer_Click(object sender, RoutedEventArgs e)
         {
@@ -25,9 +26,7 @@ namespace ApeRadar.Controls
 
         private void CopySummary_Click(object sender, RoutedEventArgs e)
         {
-            if (DataContext is not PlayerDetailCardViewModel detail) return;
-            Clipboard.SetDataObject(TextUtils.GenerateParticularPlayerStatisticsOutputText(detail.Player));
-            NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessagePlayerDetailCopied") as string);
+            if (DataContext is PlayerDetailCardViewModel detail) CopyRequested?.Invoke(detail.Player);
         }
 
         private void EncounterButton_Click(object sender, RoutedEventArgs e)

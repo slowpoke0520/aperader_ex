@@ -36,6 +36,7 @@ namespace ApeRadar
         private CancellationTokenSource? playerRefresh;
         private readonly bool runtimeEnabled;
         private string currentBattleID = "";
+        private readonly Action<string>? writeClipboard;
         private DateTimeOffset currentBattleStartTime = DateTimeOffset.MinValue;
         private readonly DispatcherTimer? rosterTimer;
         private readonly ArenaFileSearch arenaFiles;
@@ -142,6 +143,7 @@ namespace ApeRadar
             {
                 RefreshPlayerList();
                 Analysis.SetBattle(DataContext as Battlefield);
+                RefreshSummary();
                 RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
             }
             if (useDashboardInterface) DashboardView.RefreshLocalizedSelectors();
@@ -295,11 +297,14 @@ namespace ApeRadar
         }
 
         internal MainWindow(HistoryServices historyServices, bool initializeRuntime, bool ownsHistoryServices,
-            IRosterLoadUseCase? loader = null, ArenaFileSearch? files = null)
+            IRosterLoadUseCase? loader = null, ArenaFileSearch? files = null, Action<string>? clipboard = null)
         {
             this.historyServices = historyServices ?? throw new ArgumentNullException(nameof(historyServices));
             this.ownsHistoryServices = ownsHistoryServices;
             runtimeEnabled = initializeRuntime;
+            writeClipboard = clipboard ?? (initializeRuntime
+                ? text => System.Windows.Forms.Clipboard.SetDataObject(text, copy: true, retryTimes: 1, retryDelay: 40)
+                : null);
             arenaFiles = files ?? new ArenaFileSearch();
             rosterLoadUseCase = loader ?? new RosterLoadUseCase(new BattleRosterCoordinator());
             rosterHistoryCaptureService = new RosterHistoryCaptureService(() => this.historyServices.Coordinator);
@@ -327,6 +332,7 @@ namespace ApeRadar
             DashboardView.LanguageChanged += DashboardLanguageChanged;
             DashboardView.PlayerActionRequested += DashboardPlayerActionRequested;
             Analysis.Initialize(RosterStatus, runtimeEnabled);
+            InitializeSummary();
             Analysis.OpenReplay.Click += BtnOpen_Click;
             detailPopup = new PlayerDetailPopupController<PlayerRosterRowViewModel>(
                 PlayerDetailPopup, PlayerDetailCardBorder, PlayerDetailCardContent, this, DataGridAlliesList, DataGridEnemiesList,
@@ -688,7 +694,11 @@ namespace ApeRadar
                 if (runtimeEnabled && Properties.Settings.Default.YuyukoAPIPushEnabled)
                     ApiUtils.YuyukoApiPushBattlefieldInfo(battlefield);
 
-                ApplyBattlefieldToUI(battlefield, loadCompleted: true);
+                string output = ApplyBattlefieldToUI(battlefield, loadCompleted: true);
+                if (writeClipboard != null && !forceRefresh && execution.BattleId != currentBattleID &&
+                    !execution.RosterResult.IsFailed && Properties.Settings.Default.OutputTextAutoCopy &&
+                    Properties.Settings.Default.OutputTextUnlock)
+                    CopySummary(output, "SummaryCopied", automatic: true);
                 if (runtimeEnabled)
                 {
                     statsCache.Save();
@@ -737,6 +747,7 @@ namespace ApeRadar
 
         private void ApplyRosterMetadata(RosterLoadMetadata metadata)
         {
+            ClearCopyFeedback();
             currentDashboardMetadata = new(
                 HistoryMapNameLocalizer.GetDisplayName(metadata.RawMapName),
                 FormatBattleMode(metadata.BattleType),
@@ -749,25 +760,23 @@ namespace ApeRadar
             RosterStatus.Set(RosterLoadState.Metadata, FindResource("RosterStatusMetadata") as string ?? "Loading player statistics…");
         }
 
-        private void ApplyBattlefieldToUI(Battlefield battlefield, bool loadCompleted = true)
+        private string ApplyBattlefieldToUI(Battlefield battlefield, bool loadCompleted = true)
         {
             DataContext = battlefield;
             Analysis.SetBattle(battlefield);
-            string output = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);
+            string output = loadCompleted ? TextUtils.GenerateGeneralStatisticsOutputText(battlefield) : "";
+            Analysis.SetSummary(loadCompleted ? output : null);
             if (useDashboardInterface)
             {
                 DashboardView.CloseTransientUi();
                 dashboard.Update(battlefield, loadCompleted, currentDashboardMetadata);
-                DashboardView.DashboardOutputText.Text = output;
             }
             else
             {
                 RefreshRosterRows(battlefield);
                 UpdateResponsiveLayout();
-                TxtOutputText.Text = output;
             }
-            if (runtimeEnabled && loadCompleted && Properties.Settings.Default.OutputTextAutoCopy && Properties.Settings.Default.OutputTextUnlock)
-                Clipboard.SetDataObject(output);
+            return output;
         }
 
         private static string FormatBattleMode(string mode) => mode.ToLowerInvariant() switch
@@ -795,7 +804,7 @@ namespace ApeRadar
 
         private void OpenSettings(SettingsDestination destination)
         {
-            ConfigWindow configWindow = new()
+            ConfigWindow configWindow = new(initializeRuntime: runtimeEnabled)
             {
                 Owner = this
             };
@@ -805,6 +814,7 @@ namespace ApeRadar
             RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
             RefreshPlayerList();
             Analysis.SetBattle(DataContext as Battlefield, resetMetric: true);
+            RefreshSummary();
             if (useDashboardInterface) DashboardView.RefreshLocalizedSelectors();
         }
 
@@ -1053,9 +1063,7 @@ namespace ApeRadar
 
         private void ContextMenuCopyPlayerStatistics_Click(object sender, RoutedEventArgs e)
         {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            Clipboard.SetDataObject(TextUtils.GenerateParticularPlayerStatisticsOutputText(p!));
+            if (sender is MenuItem { DataContext: Player player }) CopyPlayerSummary(player);
         }
 
         private void ContextMenuRefreshPlayer_Click(object sender, RoutedEventArgs e)
@@ -1175,7 +1183,7 @@ namespace ApeRadar
             {
                 case DashboardPlayerAction.Encounter: OpenEncounters(e.Player); break;
                 case DashboardPlayerAction.Refresh: RefreshPlayer(e.Player); break;
-                case DashboardPlayerAction.Copy: ContextMenuCopyPlayerStatistics_Click(proxy, new RoutedEventArgs()); break;
+                case DashboardPlayerAction.Copy: CopyPlayerSummary(e.Player); break;
                 case DashboardPlayerAction.Official: ContextMenuCheckOnWoWSOfficialSite_Click(proxy, new RoutedEventArgs()); break;
                 case DashboardPlayerAction.Numbers: ContextMenuCheckOnWoWSNumbers_Click(proxy, new RoutedEventArgs()); break;
                 case DashboardPlayerAction.CustomMarker: ContextMenuCustomMarker_Click(proxy, new RoutedEventArgs()); break;
@@ -1216,11 +1224,7 @@ namespace ApeRadar
         private void PlayerNamesVisibilityChanged(object? sender, PropertyChangedEventArgs e)
         {
             Analysis.DismissTooltip();
-            if (DataContext is not Battlefield battlefield) return;
-            // Refresh the on-screen text without reloading statistics or writing to the clipboard.
-            string output = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);
-            if (useDashboardInterface) DashboardView.DashboardOutputText.Text = output;
-            else TxtOutputText.Text = output;
+            RefreshSummary();
         }
 
         private void ComboBoxPlayerNamesVisibility_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1231,6 +1235,7 @@ namespace ApeRadar
 
         protected override void OnClosed(EventArgs e)
         {
+            ClearCopyFeedback();
             PropertyChangedEventManager.RemoveHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
                 nameof(Properties.Settings.PlayerNamesVisibility));
             if (rosterTimer != null)

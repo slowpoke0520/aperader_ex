@@ -257,16 +257,7 @@
                         <StackPanel Grid.Column="2" Margin="3" TextElement.FontSize="12"><TextBlock Text="{DynamicResource LabelPlayerNames}"/><ComboBox x:Name="ComboBoxPlayerNamesVisibility" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxPlayerNamesVisibility_SelectionChanged"/></StackPanel>
                     </Grid>
                 </StackPanel>
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                    <Grid MinHeight="372">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="92"/>
-                        </Grid.RowDefinitions>
-                        <controls:BattleAnalysisCharts x:Name="LegacyCharts"/>
-                        <TextBox Grid.Row="1" x:Name="TxtOutputText" Margin="0,6,0,0" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextUnlock}" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextFontSize}"/>
-                    </Grid>
-                </ScrollViewer>
+                <controls:BattleAnalysisCharts x:Name="LegacyCharts" Grid.Row="1"/>
                 </Grid>
             </Border>
         </Grid>
@@ -335,6 +326,11 @@
     </Grid>
 
     <controls:DashboardMainView x:Name="DashboardView" Visibility="Collapsed"/>
+    <Border Panel.ZIndex="50" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="14,0,14,74"
+            MaxWidth="460" IsHitTestVisible="False" Padding="14,8" CornerRadius="6" Background="{StaticResource SurfaceBrush}"
+            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Visibility="{Binding ElementName=CopyFeedback, Path=Visibility}">
+        <TextBlock x:Name="CopyFeedback" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </Border>
     </Grid>
 
 

@@ -15,6 +15,24 @@ public sealed class ExternalBehaviorContractTests : IDisposable
 
     public ExternalBehaviorContractTests() => Directory.CreateDirectory(root);
 
+    [Fact]
+    public void MissingShipFileMetadataDoesNotBlockSettingsOrInventAnUpdateDate()
+    {
+        var original = ShipInfoUtils.ShipInfo;
+        try
+        {
+            ShipInfoUtils.ShipInfo = null;
+            Assert.Equal("—", ShipInfoUtils.GetShipInfoVersion());
+            ShipInfoUtils.ShipInfo = JObject.Parse("""{"ships":{},"date":[],"version":" "}""");
+            Assert.Equal("—", ShipInfoUtils.GetShipInfoVersion());
+            Assert.False(int.TryParse(ShipInfoUtils.GetShipInfoDate(), out _));
+            ShipInfoUtils.ShipInfo = JObject.Parse("""{"version":"15.11","date":20261201}""");
+            Assert.Equal("15.11", ShipInfoUtils.GetShipInfoVersion());
+            Assert.Equal("20261201", ShipInfoUtils.GetShipInfoDate());
+        }
+        finally { ShipInfoUtils.ShipInfo = original; }
+    }
+
     [Theory]
     [InlineData("Selected realm: eu\n", Server.EU)]
     [InlineData("[info] Selected realm: na\r\nstartup\r\n", Server.NA)]
