@@ -98,54 +98,73 @@ namespace ApeRadar
         internal BattleDashboardViewModel Dashboard => dashboard;
         internal HistoryServices HistoryServices => historyServices;
 
-        private void SwitchLanguage(Language language)
+        private ComboBox InterfaceLanguage => useDashboardInterface ? DashboardView.LanguageCombo : ComboBoxLanguage;
+        private ComboBox RosterSort => useDashboardInterface ? DashboardView.SortCombo : ComboBoxSortBy;
+        private bool refreshingSelectors;
+
+        private void RefreshRosterSelectors()
+        {
+            static ListItem Choice(string key, string value) => new() { Content = Application.Current.FindResource(key), Value = value };
+            var settings = Properties.Settings.Default;
+            refreshingSelectors = true;
+            try
+            {
+                InterfaceLanguage.ItemsSource = new[]
+                {
+                    Choice("ComboBoxItemLanguageAuto", "AUTO"),
+                    Choice("ComboBoxItemLanguageEnglish", "EN_US"),
+                    Choice("ComboBoxItemLanguageSimplifiedChinese", "ZH_CN")
+                };
+                InterfaceLanguage.SelectedValue = LanguageExt.GetLanguageByName(settings.Language).ToString();
+                RosterSort.ItemsSource = new[]
+                {
+                    Choice("ComboBoxItemSortByShipTypeAndShipTierAndWinrateDescending", "0"),
+                    Choice("ComboBoxItemSortByShipTierAndShipTypeAndWinrateDescending", "1"),
+                    Choice("ComboBoxItemSortByShipTypeAndWinrateDescending", "2"),
+                    Choice("ComboBoxItemSortByShipTierAndWinrateDescending", "3"),
+                    Choice("ComboBoxItemSortByWinrateDescending", "4"),
+                    Choice("ComboBoxItemSortByWinrateAscending", "5"),
+                    Choice("ComboBoxItemSortByBattlesDescending", "6"),
+                    Choice("ComboBoxItemSortByBattlesAscending", "7")
+                };
+                int mode = settings.PlayerListSortBy is >= 0 and <= 7 ? settings.PlayerListSortBy : 0;
+                RosterSort.SelectedValue = mode.ToString();
+                if (useDashboardInterface)
+                {
+                    dashboard.SetSortMode(mode);
+                    DashboardView.RefreshLanguage();
+                    return;
+                }
+
+                ComboBoxMirrored.ItemsSource = new[]
+                {
+                    Choice("ComboBoxItemMirroredDisplayDisabled", "False"),
+                    Choice("ComboBoxItemMirroredDisplayEnabled", "True")
+                };
+                ComboBoxMirrored.SelectedValue = settings.EnemiesDisplayMirrored.ToString();
+                ComboBoxPlayerNamesVisibility.ItemsSource = new[]
+                {
+                    Choice("ComboBoxItemPlayerNamesVisible", "True"),
+                    Choice("ComboBoxItemPlayerNamesHidden", "False")
+                };
+                ComboBoxPlayerNamesVisibility.SelectedValue = settings.PlayerNamesVisibility.ToString();
+            }
+            finally { refreshingSelectors = false; }
+        }
+
+        private void SwitchLanguage(Models.Language language)
         {
             Application.Current.Resources.MergedDictionaries[0] = LanguageExt.GetResourceDictionaryByLanguage(language);
             LabelGamePathIsSetOrNot.GetBindingExpression(TextBlock.TextProperty)?.UpdateTarget();
-
-            ComboBoxLanguage.SelectionChanged -= ComboBoxLanguage_SelectionChanged;
-            ComboBoxLanguage.Items.Clear();
-            ComboBoxLanguage.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemLanguageAuto"), Value = "AUTO" });
-            ComboBoxLanguage.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemLanguageEnglish"), Value = "EN_US" });
-            ComboBoxLanguage.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemLanguageSimplifiedChinese"), Value = "ZH_CN" });
-            ComboBoxLanguage.SelectedValue = Properties.Settings.Default.Language;
-            ComboBoxLanguage.SelectionChanged += ComboBoxLanguage_SelectionChanged;
-
-            ComboBoxMirrored.SelectionChanged -= ComboBoxMirrored_SelectionChanged;
-            ComboBoxMirrored.Items.Clear();
-            ComboBoxMirrored.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemMirroredDisplayDisabled"), Value = "False" });
-            ComboBoxMirrored.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemMirroredDisplayEnabled"), Value = "True" });
-            ComboBoxMirrored.SelectedValue = Properties.Settings.Default.EnemiesDisplayMirrored.ToString();
-            ComboBoxMirrored.SelectionChanged += ComboBoxMirrored_SelectionChanged;
-
-            ComboBoxSortBy.SelectionChanged -= ComboBoxSortBy_SelectionChanged;
-            ComboBoxSortBy.Items.Clear();
-            ComboBoxSortBy.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemSortByShipTypeAndShipTierAndWinrateDescending"), Value = "0" });
-            ComboBoxSortBy.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemSortByShipTierAndShipTypeAndWinrateDescending"), Value = "1" });
-            ComboBoxSortBy.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemSortByShipTypeAndWinrateDescending"), Value = "2" });
-            ComboBoxSortBy.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemSortByShipTierAndWinrateDescending"), Value = "3" });
-            ComboBoxSortBy.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemSortByWinrateDescending"), Value = "4" });
-            ComboBoxSortBy.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemSortByWinrateAscending"), Value = "5" });
-            ComboBoxSortBy.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemSortByBattlesDescending"), Value = "6" });
-            ComboBoxSortBy.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemSortByBattlesAscending"), Value = "7" });
-            ComboBoxSortBy.SelectedValue = Properties.Settings.Default.PlayerListSortBy;
-            ComboBoxSortBy.SelectionChanged += ComboBoxSortBy_SelectionChanged;
-
-            ComboBoxPlayerNamesVisibility.SelectionChanged -= ComboBoxPlayerNamesVisibility_SelectionChanged;
-            ComboBoxPlayerNamesVisibility.Items.Clear();
-            ComboBoxPlayerNamesVisibility.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemPlayerNamesVisible"), Value = "True" });
-            ComboBoxPlayerNamesVisibility.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemPlayerNamesHidden"), Value = "False" });
-            ComboBoxPlayerNamesVisibility.SelectedValue = Properties.Settings.Default.PlayerNamesVisibility.ToString();
-            ComboBoxPlayerNamesVisibility.SelectionChanged += ComboBoxPlayerNamesVisibility_SelectionChanged;
-
-            if (DataContext is Battlefield)
+            RefreshRosterSelectors();
+            RosterStatus.RefreshLanguage();
+            if (DataContext is Battlefield battle)
             {
                 RefreshPlayerList();
-                Analysis.SetBattle(DataContext as Battlefield);
+                Analysis.SetBattle(battle);
                 RefreshSummary();
-                RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
             }
-            if (useDashboardInterface) DashboardView.RefreshLocalizedSelectors();
+            RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
         }
 
         private void SwitchSorting(int sorting, IReadOnlyList<PlayerRosterRowViewModel> allies, IReadOnlyList<PlayerRosterRowViewModel> enemies)
@@ -315,7 +334,7 @@ namespace ApeRadar
             LegacyRoot.Visibility = useDashboardInterface ? Visibility.Collapsed : Visibility.Visible;
             DashboardView.Visibility = useDashboardInterface ? Visibility.Visible : Visibility.Collapsed;
             DashboardView.Status = RosterStatus;
-            DashboardView.SetDashboard(dashboard);
+            DashboardView.DataContext = dashboard;
             PropertyChangedEventManager.AddHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
                 nameof(Properties.Settings.PlayerNamesVisibility));
             NotificationMessageUtils.NotificationMessageCollection.CollectionChanged += NotificationsChanged;
@@ -327,8 +346,9 @@ namespace ApeRadar
             DashboardView.SettingsRequested += OpenSettings;
             DashboardView.UpdateRequested += (_, _) => BtnSoftwareUpdate_Click(DashboardView, new RoutedEventArgs());
             DashboardView.ScreenshotRequested += (_, _) => BtnScreenshot_Click(DashboardView, new RoutedEventArgs());
-            DashboardView.SortModeChanged += DashboardSortModeChanged;
-            DashboardView.LanguageChanged += DashboardLanguageChanged;
+            RosterSort.SelectionChanged += SortChanged;
+            InterfaceLanguage.SelectionChanged += LanguageChanged;
+            DashboardView.ShowPlayerNames.Click += (_, _) => SavePreferences();
             InitializePlayerActions();
             Analysis.Initialize(RosterStatus, runtimeEnabled);
             InitializeSummary();
@@ -346,6 +366,8 @@ namespace ApeRadar
 
             if (!initializeRuntime)
             {
+                RefreshRosterSelectors();
+                RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
                 return;
             }
 
@@ -379,24 +401,9 @@ namespace ApeRadar
             ApplyRosterClaritySettingsMigration();
             ApplyRosterLegibilitySettingsMigration();
 
-            //solve old version settings migration problem
-            try
-            {
-                LanguageExt.GetLanguageByName(Properties.Settings.Default.Language);
-            }
-            catch
-            {
-                Properties.Settings.Default.Language = LanguageExt.GetNameByLanguage(Models.Language.AUTO);
-            }
-
-            try
-            {
-                LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
-            }
-            catch
-            {
-                Properties.Settings.Default.ShipNameLanguage = LanguageExt.GetNameByLanguage(Models.Language.AUTO);
-            }
+            // Normalize unknown language codes left by older settings to Auto.
+            Properties.Settings.Default.Language = LanguageExt.GetLanguageByName(Properties.Settings.Default.Language).ToString();
+            Properties.Settings.Default.ShipNameLanguage = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage).ToString();
 
             try
             {
@@ -437,7 +444,6 @@ namespace ApeRadar
             }
 
             SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
-            RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
 
             rosterTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             rosterTimer.Tick += Timer_Tick;
@@ -676,11 +682,8 @@ namespace ApeRadar
 
                 List<Player> playerList = execution.RosterResult.Players.ToList();
                 currentDashboardMetadata = new(
-                    HistoryMapNameLocalizer.GetDisplayName(execution.RawMapName),
-                    FormatBattleMode(execution.BattleType),
-                    FormatDashboardServer(execution.Server),
-                    execution.BattleStartTime,
-                    APITypeExt.GetNameByAPIType(execution.RosterResult.Provider),
+                    execution.RawMapName, execution.BattleType, execution.Server, execution.BattleStartTime,
+                    execution.RosterResult.Provider,
                     execution.RosterResult.Players.Any(p => !p.Availability.IsUnavailable && !p.IsDataStale) ? DateTimeOffset.Now : null);
                 Battlefield battlefield = new(execution.BattleType, execution.BattleStartTime, playerList);
 
@@ -712,7 +715,7 @@ namespace ApeRadar
                 {
                     int stalePlayerCount = playerList.Count(player => player.IsDataStale);
                     NotificationMessageUtils.CreateMessage(MessageType.INFO, $"{stalePlayerCount}{FindResource("NotificationMessageDataUsingCache")}");
-                    RosterStatus.Set(RosterLoadState.Refreshing, (string)FindResource("RosterStatusRefreshing"));
+                    RosterStatus.Set(RosterLoadState.Refreshing, "RosterStatusRefreshing");
                     _ = ApplyBackgroundRefreshAsync(execution.BackgroundRefresh.Start(), battlefield, uiGeneration);
                 }
                 else
@@ -751,15 +754,10 @@ namespace ApeRadar
             SetWatchAvailability(true);
             RecentWarning.Visibility = Visibility.Collapsed;
             currentDashboardMetadata = new(
-                HistoryMapNameLocalizer.GetDisplayName(metadata.RawMapName),
-                FormatBattleMode(metadata.BattleType),
-                FormatDashboardServer(metadata.Server),
-                metadata.BattleStartTime,
-                APITypeExt.GetNameByAPIType(metadata.Provider),
-                null);
+                metadata.RawMapName, metadata.BattleType, metadata.Server, metadata.BattleStartTime, metadata.Provider, null);
             Battlefield metadataBattlefield = new(metadata.BattleType, metadata.BattleStartTime, metadata.Players.ToList());
             ApplyBattlefieldToUI(metadataBattlefield, loadCompleted: false);
-            RosterStatus.Set(RosterLoadState.Metadata, FindResource("RosterStatusMetadata") as string ?? "Loading player statistics…");
+            RosterStatus.Set(RosterLoadState.Metadata, "RosterStatusMetadata");
         }
 
         private string ApplyBattlefieldToUI(Battlefield battlefield, bool loadCompleted = true)
@@ -781,26 +779,6 @@ namespace ApeRadar
             return output;
         }
 
-        private static string FormatBattleMode(string mode) => mode.ToLowerInvariant() switch
-        {
-            "pvp" or "random" or "randombattle" => Application.Current?.TryFindResource("DashboardModeRandom") as string ?? "Random battle",
-            "ranked" or "rank" => Application.Current?.TryFindResource("DashboardModeRanked") as string ?? "Ranked battle",
-            "clan" or "clanbattle" => Application.Current?.TryFindResource("DashboardModeClan") as string ?? "Clan battle",
-            "pve" or "coop" or "cooperative" => Application.Current?.TryFindResource("DashboardModeCoop") as string ?? "Co-op battle",
-            _ => mode
-        };
-
-        private static string FormatDashboardServer(Server server) => server switch
-        {
-            Server.ASIA => Application.Current?.TryFindResource("DashboardServerAsia") as string ?? "Asia",
-            Server.EU => Application.Current?.TryFindResource("DashboardServerEurope") as string ?? "Europe",
-            Server.NA => Application.Current?.TryFindResource("DashboardServerNorthAmerica") as string ?? "North America",
-            Server.CN => Application.Current?.TryFindResource("DashboardServerChina") as string ?? "China",
-            Server.RU => Application.Current?.TryFindResource("DashboardServerRussia") as string ?? "Russia",
-            _ => ServerExt.GetNameByServer(server)
-        };
-
-
         private void BtnConfig_Click(object sender, RoutedEventArgs e)
             => OpenSettings(SettingsDestination.General);
 
@@ -818,7 +796,7 @@ namespace ApeRadar
             RefreshPlayerList();
             Analysis.SetBattle(DataContext as Battlefield, resetMetric: true);
             RefreshSummary();
-            if (useDashboardInterface) DashboardView.RefreshLocalizedSelectors();
+            if (useDashboardInterface) DashboardView.RefreshSettings();
         }
 
         private async void BtnSoftwareUpdate_Click(object sender, RoutedEventArgs e)
@@ -941,25 +919,27 @@ namespace ApeRadar
             await SoftwareUpdateUtils.CheckForSoftwareUpdates(installWhenFound: false);
         }
 
-        private void ComboBoxLanguage_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void LanguageChanged(object sender, SelectionChangedEventArgs e)
         {
-            Properties.Settings.Default.Language = ComboBoxLanguage.SelectedValue.ToString()!;
-            Properties.Settings.Default.Save();
-            SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
-        }
-
-        private void DashboardLanguageChanged(string value)
-        {
+            if (refreshingSelectors || InterfaceLanguage.SelectedValue is not string value) return;
             Properties.Settings.Default.Language = value;
-            Properties.Settings.Default.Save();
+            SavePreferences();
             SwitchLanguage(LanguageExt.GetLanguageByName(value));
         }
 
-        private void DashboardSortModeChanged(int value)
+        private void SortChanged(object sender, SelectionChangedEventArgs e)
         {
-            Properties.Settings.Default.PlayerListSortBy = value;
-            Properties.Settings.Default.Save();
-            dashboard.SetSortMode(value);
+            if (refreshingSelectors || RosterSort.SelectedValue is not string selected ||
+                !int.TryParse(selected, out int mode)) return;
+            Properties.Settings.Default.PlayerListSortBy = mode;
+            SavePreferences();
+            if (useDashboardInterface) dashboard.SetSortMode(mode);
+            else if (DataContext is Battlefield) SwitchSorting(mode, alliesRosterRows, enemiesRosterRows);
+        }
+
+        private void SavePreferences()
+        {
+            if (runtimeEnabled) Properties.Settings.Default.Save();
         }
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
@@ -1056,17 +1036,10 @@ namespace ApeRadar
 
         private void ComboBoxMirrored_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            Properties.Settings.Default.EnemiesDisplayMirrored = Convert.ToBoolean(ComboBoxMirrored.SelectedValue);
-            Properties.Settings.Default.Save();
-            RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
-        }
-
-        private void ComboBoxSortBy_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            Properties.Settings.Default.PlayerListSortBy = Convert.ToInt32(ComboBoxSortBy.SelectedValue);
-            Properties.Settings.Default.Save();
-            if (!useDashboardInterface && DataContext is Battlefield)
-                SwitchSorting(Properties.Settings.Default.PlayerListSortBy, alliesRosterRows, enemiesRosterRows);
+            if (refreshingSelectors || !bool.TryParse(ComboBoxMirrored.SelectedValue as string, out bool mirrored)) return;
+            Properties.Settings.Default.EnemiesDisplayMirrored = mirrored;
+            SavePreferences();
+            RefreshDataGridColumns(mirrored);
         }
 
         private void PlayerNamesVisibilityChanged(object? sender, PropertyChangedEventArgs e)
@@ -1077,8 +1050,9 @@ namespace ApeRadar
 
         private void ComboBoxPlayerNamesVisibility_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            Properties.Settings.Default.PlayerNamesVisibility = Convert.ToBoolean(ComboBoxPlayerNamesVisibility.SelectedValue);
-            Properties.Settings.Default.Save();
+            if (refreshingSelectors || !bool.TryParse(ComboBoxPlayerNamesVisibility.SelectedValue as string, out bool visible)) return;
+            Properties.Settings.Default.PlayerNamesVisibility = visible;
+            SavePreferences();
         }
 
         protected override void OnClosed(EventArgs e)

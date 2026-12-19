@@ -10,44 +10,29 @@ namespace ApeRadar.Models
         EN_US,
         ZH_CN,
     }
+
     public static class LanguageExt
     {
-        public static Language GetLanguageByName(string name)
+        public static Language GetLanguageByName(string? name) => name switch
         {
-            return name switch
-            {
-                "AUTO" => Language.AUTO,
-                "EN_US" => Language.EN_US,
-                "ZH_CN" => Language.ZH_CN,
-                _ => throw new ArgumentException(),
-            };
-        }
-        public static string GetNameByLanguage(Language language)
+            "EN_US" => Language.EN_US,
+            "ZH_CN" => Language.ZH_CN,
+            _ => Language.AUTO
+        };
+
+        internal static bool UsesChinese(Language language) => language switch
         {
-            return language switch
-            {
-                Language.AUTO => "AUTO",
-                Language.EN_US => "EN_US",
-                Language.ZH_CN => "ZH_CN",
-                _ => throw new ArgumentException(),
-            };
-        }
+            Language.ZH_CN => true,
+            Language.EN_US => false,
+            _ => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
+        };
+
         public static ResourceDictionary GetResourceDictionaryByLanguage(Language language)
         {
-            return language switch
+            string locale = UsesChinese(language) ? "zh-cn" : "en-us";
+            return new ResourceDictionary
             {
-                Language.AUTO => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
-                {
-                    "zh" => new ResourceDictionary { Source = new Uri("/Resources/Localization/zh-cn.xaml", UriKind.RelativeOrAbsolute) },
-                    _ => new ResourceDictionary { Source = new Uri("/Resources/Localization/en-us.xaml", UriKind.RelativeOrAbsolute) },
-                },
-                Language.EN_US => new ResourceDictionary { Source = new Uri("/Resources/Localization/en-us.xaml", UriKind.RelativeOrAbsolute) },
-                Language.ZH_CN => new ResourceDictionary { Source = new Uri("/Resources/Localization/zh-cn.xaml", UriKind.RelativeOrAbsolute) },
-                _ => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
-                {
-                    "zh" => new ResourceDictionary { Source = new Uri("/Resources/Localization/zh-cn.xaml", UriKind.RelativeOrAbsolute) },
-                    _ => new ResourceDictionary { Source = new Uri("/Resources/Localization/en-us.xaml", UriKind.RelativeOrAbsolute) },
-                },
+                Source = new Uri($"/ApeRadar;component/Resources/Localization/{locale}.xaml", UriKind.Relative)
             };
         }
     }

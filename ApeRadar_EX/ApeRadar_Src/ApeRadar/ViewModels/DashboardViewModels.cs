@@ -27,14 +27,36 @@ namespace ApeRadar.ViewModels
     internal sealed record DashboardTeamHint(string Message, bool CanShowAll);
 
     internal sealed record DashboardBattleMetadata(
-        string MapName,
-        string Mode,
-        string Server,
+        string RawMapName,
+        string BattleType,
+        Server Region,
         DateTimeOffset StartedAt,
-        string Provider,
+        APIType? Source,
         DateTimeOffset? UpdatedAt)
     {
-        public static DashboardBattleMetadata Empty { get; } = new("—", "—", "—", DateTimeOffset.MinValue, "—", null);
+        public static DashboardBattleMetadata Empty { get; } = new("—", "—", Server.AUTO, DateTimeOffset.MinValue, null, null);
+        public string MapName => History.HistoryMapNameLocalizer.GetDisplayName(RawMapName);
+        public string Mode => BattleType.ToLowerInvariant() switch
+        {
+            "pvp" or "random" or "randombattle" => Label("DashboardModeRandom", "Random battle"),
+            "ranked" or "rank" => Label("DashboardModeRanked", "Ranked battle"),
+            "clan" or "clanbattle" => Label("DashboardModeClan", "Clan battle"),
+            "pve" or "coop" or "cooperative" => Label("DashboardModeCoop", "Co-op battle"),
+            _ => BattleType
+        };
+        public string ServerText => Region switch
+        {
+            Server.ASIA => Label("DashboardServerAsia", "Asia"),
+            Server.EU => Label("DashboardServerEurope", "Europe"),
+            Server.NA => Label("DashboardServerNorthAmerica", "North America"),
+            Server.CN => Label("DashboardServerChina", "China"),
+            Server.RU => Label("DashboardServerRussia", "Russia"),
+            _ => StartedAt == DateTimeOffset.MinValue ? "—" : ServerExt.GetNameByServer(Region)
+        };
+        public string Provider => Source is APIType source ? APITypeExt.GetNameByAPIType(source) :
+            StartedAt == DateTimeOffset.MinValue ? "—" : Label("RosterMixedSources", "Mixed");
+        private static string Label(string key, string fallback) =>
+            System.Windows.Application.Current?.TryFindResource(key) as string ?? fallback;
         public string StartedAtText => StartedAt == DateTimeOffset.MinValue ? "—" : StartedAt.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
         public string UpdatedAtText => UpdatedAt?.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture) ?? "—";
     }
@@ -410,7 +432,11 @@ namespace ApeRadar.ViewModels
             Rebuild();
         }
 
-        public void RefreshPresentation() => Rebuild();
+        public void RefreshPresentation()
+        {
+            NotifyPropertyChanged(nameof(Metadata));
+            Rebuild();
+        }
 
         private void Rebuild()
         {

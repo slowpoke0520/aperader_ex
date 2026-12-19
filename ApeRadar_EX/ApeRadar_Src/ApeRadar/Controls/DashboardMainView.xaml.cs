@@ -15,7 +15,6 @@ namespace ApeRadar.Controls
     public partial class DashboardMainView : UserControl
     {
         private readonly PlayerDetailPopupController<DashboardPlayerRowViewModel> detailPopup;
-        private bool suppressSelectors;
         private bool analysisOpen;
 
         public static readonly DependencyProperty StatusProperty = DependencyProperty.Register(
@@ -35,8 +34,6 @@ namespace ApeRadar.Controls
         internal event Action<SettingsDestination>? SettingsRequested;
         internal event EventHandler? UpdateRequested;
         internal event EventHandler? ScreenshotRequested;
-        internal event Action<int>? SortModeChanged;
-        internal event Action<string>? LanguageChanged;
 
         public DashboardMainView()
         {
@@ -45,21 +42,7 @@ namespace ApeRadar.Controls
                 PlayerDetailPopup, PlayerDetailBorder, PlayerDetailCardContent, this, AlliesGrid, EnemiesGrid,
                 row => new PlayerDetailCardViewModel(row.Player, row.StatusBadges), openIfTargetHovered: true);
             DataContextChanged += DashboardMainView_DataContextChanged;
-            Loaded += (_, _) =>
-            {
-                RefreshLocalizedSelectors();
-                RefreshSettings();
-                UpdateResponsiveLayout();
-            };
-        }
-
-        internal void SetDashboard(BattleDashboardViewModel dashboard)
-        {
-            DataContext = dashboard;
-            RefreshLocalizedSelectors();
-            RefreshSettings();
-            UpdateContextHeader();
-            UpdateFilterLabels();
+            Loaded += (_, _) => UpdateResponsiveLayout();
         }
 
         internal void RefreshSettings()
@@ -103,33 +86,10 @@ namespace ApeRadar.Controls
             OpenReplayButton.IsEnabled = enabled;
         }
 
-        internal void RefreshLocalizedSelectors()
+        internal void RefreshLanguage()
         {
             GamePathStatusText.GetBindingExpression(TextBlock.TextProperty)?.UpdateTarget();
-            suppressSelectors = true;
             UpdateCompactMetricWidths();
-            LanguageCombo.Items.Clear();
-            LanguageCombo.Items.Add(new ListItem { Content = Find("ComboBoxItemLanguageAuto", "Auto"), Value = "AUTO" });
-            LanguageCombo.Items.Add(new ListItem { Content = Find("ComboBoxItemLanguageEnglish", "English"), Value = "EN_US" });
-            LanguageCombo.Items.Add(new ListItem { Content = Find("ComboBoxItemLanguageSimplifiedChinese", "简体中文"), Value = "ZH_CN" });
-            LanguageCombo.DisplayMemberPath = nameof(ListItem.Content);
-            LanguageCombo.SelectedValuePath = nameof(ListItem.Value);
-            LanguageCombo.SelectedValue = Properties.Settings.Default.Language;
-
-            SortCombo.Items.Clear();
-            AddSort(0, "ComboBoxItemSortByShipTypeAndShipTierAndWinrateDescending", "Ship type / tier / win rate");
-            AddSort(1, "ComboBoxItemSortByShipTierAndShipTypeAndWinrateDescending", "Tier / ship type / win rate");
-            AddSort(2, "ComboBoxItemSortByShipTypeAndWinrateDescending", "Ship type / win rate");
-            AddSort(3, "ComboBoxItemSortByShipTierAndWinrateDescending", "Tier / win rate");
-            AddSort(4, "ComboBoxItemSortByWinrateDescending", "Win rate descending");
-            AddSort(5, "ComboBoxItemSortByWinrateAscending", "Win rate ascending");
-            AddSort(6, "ComboBoxItemSortByBattlesDescending", "Battles descending");
-            AddSort(7, "ComboBoxItemSortByBattlesAscending", "Battles ascending");
-            SortCombo.DisplayMemberPath = nameof(ListItem.Content);
-            SortCombo.SelectedValuePath = nameof(ListItem.Value);
-            int selectedSort = DataContext is BattleDashboardViewModel dashboard ? dashboard.SortMode : Properties.Settings.Default.PlayerListSortBy;
-            SortCombo.SelectedIndex = Math.Clamp(selectedSort, 0, 7);
-            suppressSelectors = false;
             UpdateFilterLabels();
             UpdateContextHeader();
             RefreshSettings();
@@ -140,9 +100,6 @@ namespace ApeRadar.Controls
             ClosePlayerDetail();
             NotificationPopup.IsOpen = false;
         }
-
-        private void AddSort(int value, string resource, string fallback) =>
-            SortCombo.Items.Add(new ListItem { Content = Find(resource, fallback), Value = value.ToString() });
 
         private void DashboardMainView_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
@@ -238,7 +195,6 @@ namespace ApeRadar.Controls
 
         private void UpdateResponsiveLayout()
         {
-            // Label widths are measured in RefreshLocalizedSelectors before using this layout.
             double metrics = AlliesGrid.Columns.Skip(1).Where(c => c.Visibility == Visibility.Visible).Sum(c => c.MinWidth);
             double height = ActualHeight - (RecoveryBar.IsVisible && Grid.GetRow(RecoveryBar) == 1 ? RecoveryBar.ActualHeight : 0);
             DashboardLayout layout = DashboardLayoutCalculator.Calculate(ActualWidth, height, metrics);
@@ -296,6 +252,8 @@ namespace ApeRadar.Controls
             BattleMetadataText.Visibility = ActualWidth < 1240 ? Visibility.Collapsed : Visibility.Visible;
             LastUpdatedPanel.Visibility = ActualWidth < 1120 ? Visibility.Collapsed : Visibility.Visible;
             StatusLabel.Visibility = ActualWidth < 900 ? Visibility.Collapsed : Visibility.Visible;
+            DetailHint.Visibility = ActualWidth < 840 ? Visibility.Collapsed : Visibility.Visible;
+            SortCaption.Visibility = ActualWidth < 720 ? Visibility.Collapsed : Visibility.Visible;
 
             // Use the viewport budget, independent of filters or the overlay drawer.
             // Keep the readable two-line minimum on genuinely smaller windows.
@@ -341,23 +299,6 @@ namespace ApeRadar.Controls
             if (DataContext is not BattleDashboardViewModel dashboard || sender is not Button { Tag: string tag } || !Enum.TryParse(tag, out DashboardRosterContext context)) return;
             dashboard.SetContext(context);
             ClosePlayerDetail();
-        }
-
-        private void ShowPlayerNames_Click(object sender, RoutedEventArgs e) => Properties.Settings.Default.Save();
-
-        private void SortCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (suppressSelectors || SortCombo.SelectedValue == null) return;
-            int value = Convert.ToInt32(SortCombo.SelectedValue);
-            if (DataContext is BattleDashboardViewModel dashboard) dashboard.SetSortMode(value);
-            SortModeChanged?.Invoke(value);
-            ClosePlayerDetail();
-        }
-
-        private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (suppressSelectors || LanguageCombo.SelectedValue is not string value) return;
-            LanguageChanged?.Invoke(value);
         }
 
         private void ToggleAnalysis_Click(object sender, RoutedEventArgs e)

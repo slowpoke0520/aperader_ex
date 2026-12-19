@@ -1,6 +1,5 @@
 ﻿using ApeRadar.Models;
 using Newtonsoft.Json.Linq;
-using System.Globalization;
 using System.IO;
 using System.Windows;
 
@@ -27,12 +26,7 @@ namespace ApeRadar.Utils
 
         public static string GetShipNameByID(string ID, Language language)
         {
-            bool chinese = language switch
-            {
-                Language.ZH_CN => true,
-                Language.EN_US => false,
-                _ => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
-            };
+            bool chinese = LanguageExt.UsesChinese(language);
             string key = chinese ? "name_zh-cn" : "name_en-us";
             return (ShipInfo?["ships"]?[ID] as JObject)?.Value<string>(key)
                 ?? Application.Current?.TryFindResource("StringUnknownShip") as string

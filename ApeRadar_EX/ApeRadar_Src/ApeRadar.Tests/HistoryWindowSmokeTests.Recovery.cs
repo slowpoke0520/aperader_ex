@@ -33,6 +33,7 @@ public sealed partial class HistoryWindowSmokeTests
             foreach (string style in new[] { "Dashboard", "Legacy" })
             {
                 settings.MainInterfaceStyle = style;
+                ValidateRosterPreferences(language, historyServices, style == "Dashboard");
                 RunRecoveryWindow(language, historyServices, style);
                 ValidateSummaryCopy(language, historyServices, style == "Dashboard");
             }

@@ -173,8 +173,10 @@
                 <Setter.Value>
                     <DataTemplate>
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="10,0">
-                            <TextBlock Text="{Binding Message}" FontSize="13" TextAlignment="Center"
-                                       TextWrapping="Wrap" Foreground="#465B73" AutomationProperties.LiveSetting="Polite"/>
+                            <Border MinHeight="34">
+                                <TextBlock Text="{Binding Message}" FontSize="13" TextAlignment="Center" VerticalAlignment="Center"
+                                           TextWrapping="Wrap" Foreground="#465B73" AutomationProperties.LiveSetting="Polite"/>
+                            </Border>
                             <Button x:Name="ShowTeam" Content="{DynamicResource DashboardShowTeam}"
                                     Visibility="{Binding CanShowAll, Converter={StaticResource BoolToVisibility}}"
                                     Margin="0,10,0,0" Padding="14,0" HorizontalAlignment="Center"
@@ -529,13 +531,13 @@
                     <StackPanel x:Name="HeaderInformation" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="DataSourceButton" Style="{StaticResource SettingsLink}" Tag="DataSource" Click="SettingsShortcut_Click" AutomationProperties.Name="{DynamicResource DashboardOpenDataSourceSettings}">
                             <Button.ToolTip><StackPanel><TextBlock Text="{DynamicResource DashboardOpenDataSourceSettings}"/><TextBlock Text="{Binding Metadata.Provider}"/></StackPanel></Button.ToolTip>
-                            <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource DashboardDataSource}" Foreground="{StaticResource DashboardMuted}"/><TextBlock Text="{Binding Metadata.Provider}" FontWeight="SemiBold" MaxWidth="115" TextTrimming="CharacterEllipsis"/><TextBlock Text=" ›" Foreground="{StaticResource DashboardMuted}"/></StackPanel>
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource DashboardDataSource}" Foreground="{StaticResource DashboardMuted}"/><TextBlock Text="{Binding Metadata.Provider}" Margin="4,0,0,0" FontWeight="SemiBold" MaxWidth="115" TextTrimming="CharacterEllipsis"/><TextBlock Text=" ›" Foreground="{StaticResource DashboardMuted}"/></StackPanel>
                         </Button>
                         <Button x:Name="GamePathButton" Style="{StaticResource SettingsLink}" Tag="GamePath" Margin="6,0,0,0" Click="SettingsShortcut_Click" AutomationProperties.Name="{DynamicResource DashboardOpenGamePathSettings}">
                             <Button.ToolTip><StackPanel MaxWidth="480"><TextBlock Text="{DynamicResource DashboardOpenGamePathSettings}"/><TextBlock Text="{Binding Source={x:Static p:Settings.Default}, Path=GamePath}" TextWrapping="Wrap"/></StackPanel></Button.ToolTip>
                             <StackPanel Orientation="Horizontal"><TextBlock x:Name="GamePathStatusText" Text="{Binding Source={x:Static p:Settings.Default}, Path=GamePath, Converter={StaticResource CvtGamePathIsSetText}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=GamePath, Converter={StaticResource CvtGamePathIsSetColor}}" FontWeight="SemiBold"/><TextBlock Text=" ›" Foreground="{StaticResource DashboardMuted}"/></StackPanel>
                         </Button>
-                        <StackPanel x:Name="LastUpdatedPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0"><TextBlock Text="{DynamicResource DashboardLastUpdated}" Foreground="{StaticResource DashboardMuted}" FontSize="12"/><TextBlock Text="{Binding Metadata.UpdatedAtText}" Foreground="{StaticResource DashboardText}" FontSize="12"/></StackPanel>
+                        <StackPanel x:Name="LastUpdatedPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0"><TextBlock Text="{DynamicResource DashboardLastUpdated}" Foreground="{StaticResource DashboardMuted}" FontSize="12"/><TextBlock Text="{Binding Metadata.UpdatedAtText}" Margin="4,0,0,0" Foreground="{StaticResource DashboardText}" FontSize="12"/></StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="HeaderActions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="StatusButton" Style="{StaticResource SettingsLink}" Click="Status_Click" AutomationProperties.Name="{DynamicResource DashboardOpenNotifications}"><Button.ToolTip><StackPanel><TextBlock Text="{DynamicResource DashboardOpenNotifications}"/><TextBlock Text="{Binding Status.Text, ElementName=Root}"/></StackPanel></Button.ToolTip><StackPanel Orientation="Horizontal"><Grid Width="20" Height="20" Margin="0,0,5,0">
@@ -543,7 +545,7 @@
                                 <Ellipse Width="8" Height="8" Fill="{Binding Status.Accent, ElementName=Root}" Stroke="White"
                                          HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="{Binding Status.IsVisible, ElementName=Root, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid><TextBlock x:Name="StatusLabel" Text="{Binding Status.Text, ElementName=Root}" Foreground="#40516A" FontWeight="SemiBold" FontSize="12" MaxWidth="220" TextTrimming="CharacterEllipsis"/></StackPanel></Button>
-                        <ComboBox x:Name="LanguageCombo" Width="88" Margin="12,0,0,0" AutomationProperties.Name="{DynamicResource DashboardInterfaceLanguage}" SelectionChanged="LanguageCombo_SelectionChanged"/>
+                        <ComboBox x:Name="LanguageCombo" Width="88" Margin="12,0,0,0" AutomationProperties.Name="{DynamicResource DashboardInterfaceLanguage}" DisplayMemberPath="Content" SelectedValuePath="Value"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -602,7 +604,7 @@
                 <Grid x:Name="BattleHeading" Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBlock Text="{DynamicResource DashboardCurrentBattle}" Style="{StaticResource PageTitleStyle}" VerticalAlignment="Center"/>
                     <TextBlock x:Name="BattleMetadataText" Grid.Column="1" Margin="18,0,8,0" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{StaticResource DashboardMuted}" FontSize="12" TextTrimming="CharacterEllipsis">
-                        <Run Text="{DynamicResource DashboardMap}"/><Run Text="{Binding Metadata.MapName, Mode=OneWay}"/><Run Text="    ·    " Foreground="#8BA0BB"/><Run Text="{DynamicResource DashboardMode}"/><Run Text="{Binding Metadata.Mode, Mode=OneWay}"/><Run Text="    ·    " Foreground="#8BA0BB"/><Run Text="{DynamicResource DashboardServer}"/><Run Text="{Binding Metadata.Server, Mode=OneWay}"/><Run Text="    ·    " Foreground="#8BA0BB"/><Run Text="{DynamicResource DashboardStartedAt}"/><Run Text="{Binding Metadata.StartedAtText, Mode=OneWay}"/>
+                        <Run Text="{DynamicResource DashboardMap}"/><Run Text="{Binding Metadata.MapName, Mode=OneWay}"/><Run Text="    ·    " Foreground="#8BA0BB"/><Run Text="{DynamicResource DashboardMode}"/><Run Text="{Binding Metadata.Mode, Mode=OneWay}"/><Run Text="    ·    " Foreground="#8BA0BB"/><Run Text="{DynamicResource DashboardServer}"/><Run Text="{Binding Metadata.ServerText, Mode=OneWay}"/><Run Text="    ·    " Foreground="#8BA0BB"/><Run Text="{DynamicResource DashboardStartedAt}"/><Run Text="{Binding Metadata.StartedAtText, Mode=OneWay}"/>
                     </TextBlock>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" MaxWidth="180" VerticalAlignment="Center">
                         <Border x:Name="AllyHiddenStatsNotice" Style="{StaticResource HiddenStatsNotice}" Visibility="{Binding Summary.Ally.HasHiddenStatsWarning, Converter={StaticResource BoolToVisibility}}">
@@ -665,14 +667,14 @@
                         <Border Background="#E4EBF4" BorderBrush="Transparent" BorderThickness="0" CornerRadius="7" Padding="2"><StackPanel Orientation="Horizontal"><Button x:Name="AccountContext" Content="{DynamicResource DashboardContextAccount}" Tag="Account" Style="{StaticResource SegmentActive}" Click="Context_Click"/><Button x:Name="TierContext" Content="{DynamicResource DashboardContextTier}" Tag="Tier" Style="{StaticResource SegmentButton}" Click="Context_Click"/></StackPanel></Border>
                         <CheckBox x:Name="ShowPlayerNames" Content="{DynamicResource RosterShowNames}" Margin="16,0,0,0" FontSize="12"
                                   VerticalAlignment="Center" ToolTip="{DynamicResource RosterShowNamesHint}"
-                                  IsChecked="{Binding Source={x:Static p:Settings.Default}, Path=PlayerNamesVisibility, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                  Click="ShowPlayerNames_Click"/>
+                                  IsChecked="{Binding Source={x:Static p:Settings.Default}, Path=PlayerNamesVisibility, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="{DynamicResource DetailPinHint}" TextTrimming="CharacterEllipsis"
+                    <TextBlock x:Name="DetailHint" Grid.Column="1" Text="{DynamicResource DetailPinHint}"
                                Foreground="{StaticResource DashboardMuted}" FontSize="12" VerticalAlignment="Center" Margin="20,0,8,0"/>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource DashboardSortBy}" Foreground="{StaticResource DashboardMuted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <ComboBox x:Name="SortCombo" Width="190" Height="30" SelectionChanged="SortCombo_SelectionChanged"/>
+                        <TextBlock x:Name="SortCaption" Text="{DynamicResource DashboardSortBy}" Foreground="{StaticResource DashboardMuted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <ComboBox x:Name="SortCombo" Width="190" Height="30" DisplayMemberPath="Content" SelectedValuePath="Value"
+                                  AutomationProperties.Name="{DynamicResource LabelPlayerListSortBy}" ToolTip="{DynamicResource LabelPlayerListSortBy}"/>
                         <Button x:Name="RosterSettingsButton" Style="{StaticResource FilterButton}" MinWidth="30" Content="⚙" Margin="8,0,0,0" Tag="RosterAppearance" Click="SettingsShortcut_Click" ToolTip="{DynamicResource DashboardOpenRosterSettings}" AutomationProperties.Name="{DynamicResource DashboardOpenRosterSettings}"/>
                     </StackPanel>
                 </Grid>
