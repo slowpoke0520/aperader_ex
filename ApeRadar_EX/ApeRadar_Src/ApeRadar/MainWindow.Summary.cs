@@ -31,7 +31,7 @@ partial class MainWindow
     private void RefreshSummary()
     {
         if (DataContext is Battlefield battle && RosterStatus.State != ViewModels.RosterLoadState.Metadata)
-            Analysis.SetSummary(TextUtils.GenerateGeneralStatisticsOutputText(battle));
+            Analysis.SetSummary(TextUtils.GenerateGeneralStatisticsOutputText(battle, WatchListAvailable));
     }
 
     private void CopyPlayerSummary(Player player, TextBlock? feedback = null) =>

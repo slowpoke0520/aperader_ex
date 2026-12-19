@@ -15,21 +15,16 @@ namespace ApeRadar.Services
         }
     }
 
-    internal interface IRosterLoadSettings
-    {
-        RosterLoadCommand Capture(string filename, bool forceRefresh);
-    }
-
     // Global settings are read once at the application boundary. Requests, retries
     // and stale-cache refreshes share the same immutable calculation options.
-    internal sealed class RosterLoadSettings : IRosterLoadSettings
+    internal static class RosterLoadSettings
     {
-        public RosterLoadCommand Capture(string filename, bool forceRefresh)
+        public static RosterLoadCommand Capture(string filename, bool forceRefresh, string watchListPath)
         {
             var settings = Properties.Settings.Default;
             return new(filename, settings.GamePath, settings.Server, settings.SecondaryServer,
                 settings.SecondaryServerEnabled, settings.APITypeSelection, settings.MaximumRetryAttemptsOnError,
-                forceRefresh, WatchListUtils.DefaultPath) { StatisticsOptions = PlayerStatisticsOptions.Capture() };
+                forceRefresh, watchListPath) { StatisticsOptions = PlayerStatisticsOptions.Capture() };
         }
     }
 

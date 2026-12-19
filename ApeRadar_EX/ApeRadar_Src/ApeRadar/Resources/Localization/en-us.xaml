@@ -421,6 +421,13 @@
     <system:String x:Key="WatchEdit">Edit</system:String>
     <system:String x:Key="WatchEmpty">No players yet. Right-click a player in the battle roster to add a tag or a note.</system:String>
     <system:String x:Key="WatchNotFound">No matches. Try another category or search term.</system:String>
+    <system:String x:Key="WatchSettingsFile">Can’t read the watch list file WatchList.json.</system:String>
+    <system:String x:Key="WatchReadFailed">Can’t read the watch list. Stats are available, but watch status, stars and notes may be missing.</system:String>
+    <system:String x:Key="WatchReadRetryFailed">Still can’t read WatchList.json. Check that the file is available and valid, then try again.</system:String>
+    <system:String x:Key="WatchRetryRead">Reload watch list</system:String>
+    <system:String x:Key="WatchReloaded">Watch list reloaded.</system:String>
+    <system:String x:Key="WatchSettingsUnavailable">The watch list is unavailable. You can still save other settings without changing the list.</system:String>
+    <system:String x:Key="WatchRetryBeforeEditing">Reload the watch list at the top of the window before editing.</system:String>
     <system:String x:Key="WatchSaveHint">Click Save below to apply changes to this list.</system:String>
     <system:String x:Key="WatchPending">Unsaved edits. Cancel discards these changes.</system:String>
     <system:String x:Key="WatchUndo">Undo list edits</system:String>

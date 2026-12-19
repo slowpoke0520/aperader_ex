@@ -421,6 +421,13 @@
     <system:String x:Key="WatchEdit">编辑</system:String>
     <system:String x:Key="WatchEmpty">还没有关注记录。在对局名单中右键点击玩家即可添加标记或备注。</system:String>
     <system:String x:Key="WatchNotFound">没有匹配的玩家，试试其他分类或关键词。</system:String>
+    <system:String x:Key="WatchSettingsFile">无法读取关注名单文件 WatchList.json。</system:String>
+    <system:String x:Key="WatchReadFailed">暂时读不到关注名单。战绩仍可查看，关注状态、星标和备注可能不完整。</system:String>
+    <system:String x:Key="WatchReadRetryFailed">仍无法读取 WatchList.json。请检查文件是否被占用或损坏，再重试。</system:String>
+    <system:String x:Key="WatchRetryRead">重新读取名单</system:String>
+    <system:String x:Key="WatchReloaded">已重新读取关注名单。</system:String>
+    <system:String x:Key="WatchSettingsUnavailable">暂时无法读取关注名单。其他设置仍可保存，原名单文件会保留。</system:String>
+    <system:String x:Key="WatchRetryBeforeEditing">请先在窗口上方重新读取关注名单。</system:String>
     <system:String x:Key="WatchSaveHint">编辑玩家后点击下方「保存」才会生效。</system:String>
     <system:String x:Key="WatchPending">有待保存的修改，取消将放弃这些修改。</system:String>
     <system:String x:Key="WatchUndo">撤销名单修改</system:String>

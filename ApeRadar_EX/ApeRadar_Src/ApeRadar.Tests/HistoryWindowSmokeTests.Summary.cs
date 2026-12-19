@@ -22,11 +22,11 @@ public sealed partial class HistoryWindowSmokeTests
         var self = new Player("Self", Server.ASIA, "0", "101") { ID = "10", AccountWinrate = .53, Battles = 51 };
         var guest = new Player("Guest", Server.ASIA, "2", "101") { ID = "20", AccountWinrate = .67, Battles = 81 };
         var success = Task.FromResult(new BattleRosterLoadResult([self, guest], APIType.VORTEX, 1, []));
-        var requests = new RosterLoadUseCaseTests.StubRosterCoordinator(Enumerable.Repeat(success, 6).ToArray());
+        var requests = new RosterLoadUseCaseTests.StubRosterCoordinator(Enumerable.Repeat(success, 7).ToArray());
         var loader = RosterLoadUseCaseTests.CreateUseCase(requests, id => JObject.Parse($$$"""
             {"dateTime":"19.12.2026 13:45:00","matchGroup":"pvp","mapName":"ocean","arenaUniqueId":"{{{id}}}",
              "vehicles":[{"id":1,"relation":0,"name":"Self","shipId":"101"},{"id":2,"relation":2,"name":"Guest","shipId":"101"}]}
-            """));
+            """), watch: WatchListUtils.ReadWatchList);
         List<string> writes = new();
         bool busy = false;
         int attempts = 0;
@@ -162,6 +162,15 @@ public sealed partial class HistoryWindowSmokeTests
             Click(card.CloseButton);
             ValidateRosterCommands(window, grid, writes, style, language);
             Assert.Equal(6, requests.Requests.Count);
+            settings.OutputTextAutoCopy = false;
+            if (dashboard) Click(view.EnemyMarked);
+            guest.IsCustomMarked = false;
+            guest.Note = "";
+            File.WriteAllText(window.WatchListPath, "{broken");
+            Load("watch");
+            ValidateWatchRecovery(window, grid, style, language);
+            Assert.Equal(7, requests.Requests.Count);
+            Assert.Equal(5, writes.Count);
             Assert.Equal(RosterLoadState.Complete, window.RosterStatus.State);
         }
         finally

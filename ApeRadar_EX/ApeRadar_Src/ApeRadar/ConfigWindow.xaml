@@ -648,7 +648,7 @@
                             <DockPanel Margin="4,0,4,10">
                                 <TextBlock Text="{DynamicResource LabelWatchList}" VerticalAlignment="Center" Style="{StaticResource SectionTitleStyle}"/>
                                 <TextBlock x:Name="WatchResultCount" VerticalAlignment="Center" Margin="10,0,14,0" Foreground="{StaticResource TextSecondaryBrush}"/>
-                                <Grid MaxWidth="340" HorizontalAlignment="Stretch">
+                                <Grid x:Name="WatchSearchPanel" MaxWidth="340" HorizontalAlignment="Stretch">
                                     <TextBox x:Name="WatchSearchBox" TextChanged="WatchSearch_Changed" Padding="9,5,34,5" Margin="0"
                                              AutomationProperties.Name="{DynamicResource WatchSearch}"/>
                                     <TextBlock x:Name="WatchSearchHint" Text="{DynamicResource WatchSearch}" IsHitTestVisible="False"
@@ -658,7 +658,7 @@
                                             AutomationProperties.Name="{DynamicResource WatchSearchClear}"/>
                                 </Grid>
                             </DockPanel>
-                            <WrapPanel Grid.Row="1" Margin="2,0,0,6">
+                            <WrapPanel x:Name="WatchFilters" Grid.Row="1" Margin="2,0,0,6">
                                 <WrapPanel.Resources>
                                     <Style TargetType="RadioButton">
                                         <Setter Property="Margin" Value="0,0,4,4"/>
@@ -741,6 +741,13 @@
                                     </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
+                            <StackPanel x:Name="WatchReadError" Grid.Row="2" Visibility="Collapsed" MaxWidth="440"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
+                                <TextBlock x:Name="WatchReadMessage" Text="{DynamicResource WatchSettingsFile}" TextWrapping="Wrap" TextAlignment="Center"
+                                           FontSize="14" Foreground="{StaticResource HeadingBrush}" AutomationProperties.LiveSetting="Polite"/>
+                                <Button x:Name="RetryWatchLoad" Content="{DynamicResource WatchRetryRead}" Margin="0,12,0,0"
+                                        Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Center" Click="RetryWatchLoad_Click"/>
+                            </StackPanel>
                             <TextBlock x:Name="WatchEmptyMessage" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center"
                                        Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="24,30,24,0" IsHitTestVisible="False"/>
                             <DockPanel Grid.Row="3" Margin="4,10,4,0" MinHeight="30">

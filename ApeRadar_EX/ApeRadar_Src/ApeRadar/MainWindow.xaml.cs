@@ -30,7 +30,6 @@ namespace ApeRadar
 {
     partial class MainWindow : Window
     {
-        private readonly IRosterLoadSettings rosterSettings = new RosterLoadSettings();
         private readonly IStatsCache statsCache = new PersistentStatsCache();
         private string retryFilename = "";
         private CancellationTokenSource? playerRefresh;
@@ -656,7 +655,7 @@ namespace ApeRadar
             playerRefresh?.Cancel();
             retryPlayer = null;
             retryFilename = filename;
-            RosterLoadCommand command = rosterSettings.Capture(filename, forceRefresh);
+            RosterLoadCommand command = RosterLoadSettings.Capture(filename, forceRefresh, WatchListPath);
 
             try
             {
@@ -692,6 +691,7 @@ namespace ApeRadar
                 if (runtimeEnabled && Properties.Settings.Default.YuyukoAPIPushEnabled)
                     ApiUtils.YuyukoApiPushBattlefieldInfo(battlefield);
 
+                SetWatchAvailability(!execution.WatchListUnavailable);
                 string output = ApplyBattlefieldToUI(battlefield, loadCompleted: true);
                 if (writeClipboard != null && !forceRefresh && execution.BattleId != currentBattleID &&
                     !execution.RosterResult.IsFailed && Properties.Settings.Default.OutputTextAutoCopy &&
@@ -746,6 +746,7 @@ namespace ApeRadar
         private void ApplyRosterMetadata(RosterLoadMetadata metadata)
         {
             ClearFeedback();
+            SetWatchAvailability(true);
             currentDashboardMetadata = new(
                 HistoryMapNameLocalizer.GetDisplayName(metadata.RawMapName),
                 FormatBattleMode(metadata.BattleType),
@@ -762,7 +763,7 @@ namespace ApeRadar
         {
             DataContext = battlefield;
             Analysis.SetBattle(battlefield);
-            string output = loadCompleted ? TextUtils.GenerateGeneralStatisticsOutputText(battlefield) : "";
+            string output = loadCompleted ? TextUtils.GenerateGeneralStatisticsOutputText(battlefield, WatchListAvailable) : "";
             Analysis.SetSummary(loadCompleted ? output : null);
             if (useDashboardInterface)
             {
@@ -802,12 +803,13 @@ namespace ApeRadar
 
         private void OpenSettings(SettingsDestination destination)
         {
-            ConfigWindow configWindow = new(initializeRuntime: runtimeEnabled)
+            ConfigWindow configWindow = new(initializeRuntime: runtimeEnabled, watchListPath: runtimeEnabled ? WatchListPath : null)
             {
                 Owner = this
             };
             configWindow.NavigateTo(destination);
             if (configWindow.ShowDialog() != true) return;
+            if (!WatchListAvailable) ReloadWatchList();
             _ = InitializeHistoryAsync();
             RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
             RefreshPlayerList();

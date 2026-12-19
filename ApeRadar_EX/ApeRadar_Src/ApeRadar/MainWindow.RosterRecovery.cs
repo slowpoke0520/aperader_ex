@@ -164,7 +164,7 @@ partial class MainWindow
         retryPlayer = player;
         try
         {
-            var command = rosterSettings.Capture(retryFilename, forceRefresh: true);
+            var command = RosterLoadSettings.Capture(retryFilename, forceRefresh: true, WatchListPath);
             var refresh = await rosterLoadUseCase.RefreshPlayersAsync(battle, currentBattleID, entries, command, cancellation.Token);
             if (cancellation.IsCancellationRequested || !ReferenceEquals(DataContext, battle)) return;
             var result = refresh.RosterResult;
@@ -175,6 +175,7 @@ partial class MainWindow
                 return;
             }
             retryPlayer = null;
+            if (refresh.WatchListUnavailable) SetWatchAvailability(false);
             UpdateRosterStatistics(battle, result, player == null ? "NotificationMessageDataRetrieved" : "RosterPlayerUpdated");
         }
         catch (Exception ex)

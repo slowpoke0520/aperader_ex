@@ -274,7 +274,7 @@ namespace ApeRadar
                         pendingQuickOptions ?? Properties.Settings.Default.NoteQuickOptions);
                     try
                     {
-                        settingsDraft.Commit(() => watchDraft.Save(WatchListUtils.DefaultPath, Properties.Settings.Default.Save));
+                        settingsDraft.Commit(() => watchDraft.Save(watchListPath, Properties.Settings.Default.Save));
                     }
                     catch (Exception ex) when (watchDraft.Changes.Any())
                     {
@@ -311,6 +311,31 @@ namespace ApeRadar
         private WatchListDraft watchDraft = new(Array.Empty<Player>());
         private string? pendingQuickOptions;
 
+        private readonly string watchListPath;
+        private bool watchListUnavailable;
+
+        private void LoadWatchList()
+        {
+            try
+            {
+                var list = WatchListUtils.ReadWatchList(watchListPath);
+                watchListUnavailable = false;
+                SetWatchListPlayers(WatchListDraft.ReadPlayers(list));
+            }
+            catch (Exception ex) when (WatchListUtils.IsDataError(ex))
+            {
+                watchListUnavailable = true;
+                RefreshWatchList();
+            }
+        }
+
+        private void RetryWatchLoad_Click(object sender, RoutedEventArgs e)
+        {
+            LoadWatchList();
+            if (watchListUnavailable) WatchReadMessage.SetResourceReference(TextBlock.TextProperty, "WatchReadRetryFailed");
+            else WatchSearchBox.Focus();
+        }
+
         internal void SetWatchListPlayers(IEnumerable<Player> players)
         {
             watchDraft = new WatchListDraft(players);
@@ -320,6 +345,16 @@ namespace ApeRadar
         private void RefreshWatchList()
         {
             if (WatchListGrid == null || WatchUndoButton == null) return;
+            WatchReadError.Visibility = watchListUnavailable ? Visibility.Visible : Visibility.Collapsed;
+            WatchSearchPanel.Visibility = watchListUnavailable ? Visibility.Collapsed : Visibility.Visible;
+            WatchFilters.Visibility = WatchListGrid.Visibility = watchListUnavailable ? Visibility.Collapsed : Visibility.Visible;
+            if (watchListUnavailable)
+            {
+                WatchEmptyMessage.Visibility = WatchUndoButton.Visibility = Visibility.Collapsed;
+                WatchResultCount.Text = "";
+                WatchSaveMessage.Text = (string)FindResource("WatchSettingsUnavailable");
+                return;
+            }
             Player[] matches = watchDraft.Search(WatchSearchBox.Text).ToArray();
             Player[] filtered = matches;
             void Filter(System.Windows.Controls.RadioButton button, string label, Func<Player, bool> include)
@@ -421,22 +456,22 @@ namespace ApeRadar
         {
         }
 
-        internal ConfigWindow(bool initializeRuntime)
+        internal ConfigWindow(bool initializeRuntime, string? watchListPath = null)
         {
+            this.watchListPath = watchListPath ?? WatchListUtils.DefaultPath;
             initialMainInterfaceStyle = NormalizeMainInterfaceStyle(Properties.Settings.Default.MainInterfaceStyle);
             settingsDraft = new SettingsDraft(Properties.Settings.Default);
             InitializeComponent();
             PlayerMenu.Attach(WatchListGrid, ApplyWatchAction);
             InitializePreviews();
             Loaded += (_, _) => QueueNavigationFocus();
-            if (!initializeRuntime)
+            if (initializeRuntime)
             {
-                RefreshWatchList();
-                return;
+                LoadSettings();
+                AutoDetectGamePath();
             }
-            LoadSettings();
-            AutoDetectGamePath();
-            SetWatchListPlayers(WatchListDraft.ReadPlayers(WatchListUtils.ReadWatchList(WatchListUtils.DefaultPath)));
+            if (initializeRuntime || watchListPath != null) LoadWatchList();
+            else RefreshWatchList();
         }
 
         private sealed record SettingMatch(TabItem Page, Control Target, Expander? Group, string Caption, string Section);

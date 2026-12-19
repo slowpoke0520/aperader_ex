@@ -46,7 +46,7 @@ internal static class PlayerMenu
             };
 
             string? Reason(Player p, PlayerAction action) =>
-                DisabledReason(p, action) ?? rosterCheck?.Invoke(p, action);
+                rosterCheck?.Invoke(p, action) ?? DisabledReason(p, action);
 
             menu.Opened += (_, _) =>
             {

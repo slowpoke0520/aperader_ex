@@ -146,7 +146,9 @@ public sealed class NoteTagUtilsTests : IDisposable
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "WatchList.json");
         Player player = new("测试玩家", "12345", Server.EU, status) { Note = "旧备注", IsCustomMarked = customMarker };
-        WatchListUtils.SaveWatchList(player, path);
+        WatchListUtils.SaveWatchListNote(player, path);
+        WatchListUtils.SaveWatchStatus(player, path);
+        WatchListUtils.SaveCustomMarker(player, path);
         JObject originalRecord = (JObject)WatchListUtils.ReadWatchList(path)["EU"]![player.ID]!.DeepClone();
         const string rawNote = "  Reliable teammate  非常长的备注标签不应该在存储时被截断或者删除任何内容\t需要复盘\r\n保留,标点\u3000😀 e\u0301  ";
         player.Note = rawNote;
@@ -155,7 +157,8 @@ public sealed class NoteTagUtilsTests : IDisposable
         WatchListUtils.SaveWatchListNote(player, path);
         JObject loaded = WatchListUtils.ReadWatchList(path);
         JObject savedRecord = (JObject)loaded["EU"]![player.ID]!;
-        string loadedNote = WatchListUtils.GetPlayerNote(loaded, Server.EU, player.ID);
+        WatchEntry entry = WatchEntry.From(savedRecord);
+        string loadedNote = entry.Note;
         IReadOnlyList<NoteTag> afterLoad = NoteTagUtils.CreateTags(loadedNote);
 
         Assert.Equal(rawNote, player.Note);
@@ -164,7 +167,7 @@ public sealed class NoteTagUtilsTests : IDisposable
         Assert.Equal(status, player.WatchStatus);
         Assert.Equal(customMarker, player.IsCustomMarked);
         Assert.Equal(WatchStatusExt.GetNameByStatus(status), savedRecord["status"]!.Value<string>());
-        Assert.Equal(customMarker, WatchListUtils.GetPlayerCustomMarker(loaded, Server.EU, player.ID));
+        Assert.Equal(customMarker, entry.Marked);
         Assert.Equal(player.Name, savedRecord["name"]!.Value<string>());
         Assert.Equal(beforeSave.Select(tag => (tag.Text, tag.CompactText, tag.BackgroundColor, tag.ForegroundColor)),
             afterLoad.Select(tag => (tag.Text, tag.CompactText, tag.BackgroundColor, tag.ForegroundColor)));
@@ -238,7 +241,7 @@ public sealed class NoteTagUtilsTests : IDisposable
         WatchListUtils.SaveWatchListNote(player, path);
         player.Note = "";
         WatchListUtils.SaveWatchListNote(player, path);
-        Assert.True(WatchListUtils.GetPlayerCustomMarker(WatchListUtils.ReadWatchList(path), Server.EU, player.ID));
+        Assert.True(WatchEntry.From((JObject)WatchListUtils.ReadWatchList(path)["EU"]![player.ID]!).Marked);
         player.IsCustomMarked = false;
         WatchListUtils.SaveCustomMarker(player, path);
         Assert.Null(WatchListUtils.ReadWatchList(path)["EU"]!["101"]);

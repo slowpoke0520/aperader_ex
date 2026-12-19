@@ -270,6 +270,29 @@ public sealed class DashboardPresentationTests
     }
 
     [Fact]
+    public void WatchReadFailureOnlyResetsTheFilterThatDependsOnWatchStatus()
+    {
+        var ally = CreatePlayer("Ally", "1", 2000, 0.52, 1200, 2, 0.51, 1100);
+        var enemy = CreatePlayer("Enemy", "2", 2000, 0.52, 1200, 80, 0.51, 1100);
+        var dashboard = CreateDashboard(ally, enemy);
+        dashboard.SetFilter(true, DashboardRosterFilter.LowSample);
+        dashboard.SetFilter(false, DashboardRosterFilter.Marked);
+        Assert.Empty(dashboard.Enemies);
+        dashboard.SetWatchAvailability(false);
+        Assert.Null(dashboard.AllyMarkedCount);
+        Assert.Null(dashboard.EnemyMarkedCount);
+        Assert.Equal(DashboardRosterFilter.LowSample, dashboard.AllyFilter);
+        Assert.Equal(DashboardRosterFilter.All, dashboard.EnemyFilter);
+        dashboard.SetFilter(false, DashboardRosterFilter.Marked);
+        Assert.Same(enemy, Assert.Single(dashboard.Enemies).Player);
+        enemy.IsCustomMarked = true;
+        dashboard.SetWatchAvailability(true);
+        dashboard.RefreshPresentation();
+        Assert.Equal(1, dashboard.EnemyMarkedCount);
+        Assert.Equal(0, dashboard.AllyMarkedCount);
+    }
+
+    [Fact]
     public void Filter_PreservesOriginalOrderAssignedAfterGlobalSort()
     {
         Player marked = CreatePlayer("Marked", "1", 1_000, 0.45, 800, 10, 0.42, 700);

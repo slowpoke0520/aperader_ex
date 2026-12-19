@@ -1,3 +1,4 @@
+using System.IO;
 using ApeRadar.History;
 using ApeRadar.Models;
 using ApeRadar.Services;
@@ -9,6 +10,52 @@ namespace ApeRadar.Tests;
 
 public sealed class RosterLoadUseCaseTests
 {
+    [Theory]
+    [InlineData("{broken")]
+    [InlineData("""{"ASIA":"old"}""")]
+    [InlineData("""{"ASIA":{"100":{"customMarker":[]}}}""")]
+    public async Task UnreadableWatchListDoesNotBlockStatisticsOrTriggerNetworkRetries(string contents)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"ApeRadar.watch.{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, contents);
+            var player = CreateLoadedPlayer("Self", "100", false);
+            var coordinator = new StubRosterCoordinator(Task.FromResult(Result(player)));
+            using var load = new RosterLoadUseCase(
+                coordinator, _ => CreateArena("watch-test"), WatchListUtils.ReadWatchList,
+                (_, _) => Task.CompletedTask, (_, _, _) => { });
+            var command = CreateCommand("first", maximumRetryAttempts: 3) with { WatchListFilename = path };
+            var result = Assert.IsType<RosterLoadExecution>(await load.LoadAsync(command));
+            Assert.Single(coordinator.Requests);
+            Assert.Same(player, Assert.Single(result.RosterResult.Players));
+            Assert.False(result.RosterResult.IsFailed);
+            Assert.True(result.WatchListUnavailable);
+            Assert.NotNull(result.HistoryCapture);
+            Assert.Equal(contents, File.ReadAllText(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task MissingServerAndLegacyNoteOnlyRowsKeepStatisticsAndLoadTheAvailableNote()
+    {
+        var self = CreateLoadedPlayer("Self", "100", false);
+        var other = new Player("Other", "200", Server.NA, WatchStatus.NONE) { Relation = "2" };
+        var coordinator = new StubRosterCoordinator(Task.FromResult(Result(self, other)));
+        using var load = new RosterLoadUseCase(
+            coordinator, _ => CreateArena("watch-test"),
+            _ => JObject.Parse("""{"ASIA":{"100":{"note":"note-only"}}}"""),
+            (_, _) => Task.CompletedTask, (_, _, _) => { });
+        var result = Assert.IsType<RosterLoadExecution>(await load.LoadAsync(CreateCommand("first")));
+        Assert.Single(coordinator.Requests);
+        Assert.Equal(2, result.RosterResult.Players.Count);
+        Assert.False(result.WatchListUnavailable);
+        Assert.Equal("note-only", self.Note);
+        Assert.Equal(WatchStatus.NONE, self.WatchStatus);
+        Assert.Empty(other.Note);
+    }
+
     [Fact]
     public async Task MetadataIsPublishedBeforeStatisticsAndFinalResultKeepsAnnotations()
     {
@@ -215,6 +262,24 @@ public sealed class RosterLoadUseCaseTests
     }
 
     [Fact]
+    public async Task SuccessfulNameRetrySurvivesLockedListAndKeepsOtherRowsIntact()
+    {
+        var unknown = CreateLoadedPlayer("Self", "-1", false);
+        var resolved = CreateLoadedPlayer("Self", "100", false);
+        var enemy = new Player("Enemy", "222", Server.EU, WatchStatus.POSITIVE) { Note = "kept" };
+        var battle = new Battlefield("pvp", DateTimeOffset.Now, []) { Allies = [unknown], Enemies = [enemy] };
+        var provider = new StubRosterCoordinator(Task.FromResult(Result(resolved)));
+        using var load = CreateUseCase(provider, _ => throw new InvalidOperationException(), watch: _ => throw new IOException("locked"));
+        var result = await load.RefreshPlayersAsync(battle, "selected", [unknown.Identity], CreateCommand("file"), CancellationToken.None);
+        Assert.Equal(1, result.UpdatedCount);
+        Assert.True(result.WatchListUnavailable);
+        Assert.Same(resolved, result.RosterResult.Players[0]);
+        Assert.Same(enemy, result.RosterResult.Players[1]);
+        Assert.Equal("kept", enemy.Note);
+        Assert.Single(provider.Requests);
+    }
+
+    [Fact]
     public async Task ResolvingAnUnknownNameAppliesAnnotationsWithoutRereadingTheBattleOrReplacingOtherRows()
     {
         var unknown = CreateLoadedPlayer("Self", "-1", isStale: false);
@@ -267,13 +332,14 @@ public sealed class RosterLoadUseCaseTests
     internal static RosterLoadUseCase CreateUseCase(
         StubRosterCoordinator coordinator,
         Func<string, JObject> arenaReader,
-        Action<(IEnumerable<Player> Players, string BattleId, DateTimeOffset StartedAt)>? encounter = null) =>
+        Action<(IEnumerable<Player> Players, string BattleId, DateTimeOffset StartedAt)>? encounter = null,
+        Func<string, JObject>? watch = null) =>
         new(
             coordinator,
             arenaReader,
-            _ => JObject.Parse("""
+            watch ?? (_ => JObject.Parse("""
                 {"RU":{},"EU":{},"NA":{},"ASIA":{"100":{"name":"Self","status":"Positive","note":"tracked","customMarker":true}},"CN":{}}
-                """),
+                """)),
             (_, _) => Task.CompletedTask,
             (players, battleId, startedAt) => encounter?.Invoke((players, battleId, startedAt)));
 

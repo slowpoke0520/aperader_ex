@@ -325,8 +325,9 @@ namespace ApeRadar.ViewModels
         public bool IsRosterEmpty => allAllies.Count == 0 && allEnemies.Count == 0;
         public int AllyTotalCount => allAllies.Count;
         public int EnemyTotalCount => allEnemies.Count;
-        public int AllyMarkedCount => allAllies.Count(row => row.IsMarked);
-        public int EnemyMarkedCount => allEnemies.Count(row => row.IsMarked);
+        public bool WatchListAvailable { get; private set; } = true;
+        public int? AllyMarkedCount => WatchListAvailable ? allAllies.Count(row => row.IsMarked) : null;
+        public int? EnemyMarkedCount => WatchListAvailable ? allEnemies.Count(row => row.IsMarked) : null;
         public int AllyLowSampleCount => allAllies.Count(row => row.IsShipLowSample);
         public int EnemyLowSampleCount => allEnemies.Count(row => row.IsShipLowSample);
         public int AllyAnomalyCount => allAllies.Count(row => row.IsAnomaly);
@@ -354,8 +355,21 @@ namespace ApeRadar.ViewModels
             Rebuild();
         }
 
+        public void SetWatchAvailability(bool available)
+        {
+            if (WatchListAvailable == available) return;
+            WatchListAvailable = available;
+            if (!available)
+            {
+                if (allyFilter == DashboardRosterFilter.Marked) SetFilter(true, DashboardRosterFilter.All);
+                if (enemyFilter == DashboardRosterFilter.Marked) SetFilter(false, DashboardRosterFilter.All);
+            }
+            NotifyPropertyChanged(nameof(WatchListAvailable));
+        }
+
         public void SetFilter(bool ally, DashboardRosterFilter value)
         {
+            if (!WatchListAvailable && value == DashboardRosterFilter.Marked) return;
             if (ally) allyFilter = value;
             else enemyFilter = value;
             NotifyPropertyChanged(ally ? nameof(AllyFilter) : nameof(EnemyFilter));

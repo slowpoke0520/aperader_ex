@@ -11,40 +11,26 @@ namespace ApeRadar.Services
     // A settings window owns detached rows. Changes to the game roster happen only after Save.
     internal sealed class WatchListDraft
     {
-        private readonly record struct State(WatchStatus Status, string Note, bool Marked)
-        {
-            public static State From(Player p) => new(p.WatchStatus, p.Note, p.IsCustomMarked);
-            public static State From(JObject row) => new(
-                WatchStatusExt.GetStatusByName(row.Value<string>("status") ?? "None"),
-                row.Value<string>("note") ?? "", row.Value<bool?>("customMarker") ?? false);
-
-            public void Apply(Player p)
-            {
-                p.WatchStatus = Status;
-                p.Note = Note;
-                p.IsCustomMarked = Marked;
-            }
-        }
-
-        private readonly Dictionary<Player, State> original;
+        private readonly Dictionary<Player, WatchEntry> original;
         public IReadOnlyList<Player> Players { get; }
-        public IEnumerable<Player> Changes => Players.Where(p => original[p] != State.From(p));
+        public IEnumerable<Player> Changes => Players.Where(p => original[p] != WatchEntry.From(p));
 
         public WatchListDraft(IEnumerable<Player> players)
         {
             Players = players.ToList();
-            original = Players.ToDictionary(p => p, p => State.From(p));
+            original = Players.ToDictionary(p => p, p => WatchEntry.From(p));
         }
 
         public static IEnumerable<Player> ReadPlayers(JObject list)
         {
             foreach (JProperty realm in list.Properties())
             {
-                if (realm.Value is not JObject entries || !Enum.TryParse(realm.Name, out Server server)) continue;
+                if (realm.Value is not JObject entries || !Enum.TryParse(realm.Name, out Server server) ||
+                    server == Server.AUTO || !Enum.IsDefined(server)) continue;
                 foreach (JProperty item in entries.Properties())
                 {
                     if (item.Value is not JObject row) continue;
-                    State state = State.From(row);
+                    WatchEntry state = WatchEntry.From(row);
                     Player p = new(row.Value<string>("name") ?? item.Name, item.Name, server, state.Status);
                     state.Apply(p);
                     yield return p;
@@ -77,22 +63,18 @@ namespace ApeRadar.Services
 
             // Merge into the current file, preserving every other player and unknown fields.
             string before = File.ReadAllText(filename);
-            JObject current = JsonUtils.Parse(before);
+            JObject current = WatchListUtils.Parse(before);
             foreach (Player player in changed)
             {
                 string server = ServerExt.GetNameByServer(player.Server);
                 if (current[server] is not JObject entries || entries[player.ID] is not JObject row ||
-                    State.From(row) != original[player])
+                    WatchEntry.From(row) != original[player])
                     throw new IOException("Watch list changed while editing.");
-                if (player.WatchStatus == WatchStatus.NONE && player.Note.Length == 0 && !player.IsCustomMarked)
-                {
-                    entries.Remove(player.ID);
-                    continue;
-                }
-                row["status"] = WatchStatusExt.GetNameByStatus(player.WatchStatus);
-                if (player.Note.Length == 0) row.Remove("note");
-                else row["note"] = player.Note;
-                if (player.IsCustomMarked != original[player].Marked) row["customMarker"] = player.IsCustomMarked;
+                WatchEntry baseline = original[player];
+                if (player.WatchStatus != baseline.Status) row["status"] = WatchStatusExt.GetNameByStatus(player.WatchStatus);
+                if (player.Note != baseline.Note) WatchListUtils.SetNote(row, player.Note);
+                if (player.IsCustomMarked != baseline.Marked) row["customMarker"] = player.IsCustomMarked;
+                if (WatchListUtils.IsEmpty(row)) entries.Remove(player.ID);
             }
 
             WatchListUtils.WriteWatchList(filename, current);

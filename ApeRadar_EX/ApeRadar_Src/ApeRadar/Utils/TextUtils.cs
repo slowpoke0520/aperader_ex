@@ -9,7 +9,7 @@ namespace ApeRadar.Utils
 {
     static internal class TextUtils
     {
-        public static string GenerateGeneralStatisticsOutputText(Battlefield battlefield)
+        public static string GenerateGeneralStatisticsOutputText(Battlefield battlefield, bool watchListAvailable = true)
         {
             var settings = Properties.Settings.Default;
             string empty = (string)Application.Current.FindResource("StringNone");
@@ -50,19 +50,19 @@ namespace ApeRadar.Utils
                         above.Add(entry);
                 }
 
-                void ApplyList(string key, List<string> entries)
+                void ApplyList(string key, List<string> entries, bool available = true)
                 {
                     string prefix = "{" + side + key;
-                    outputText = outputText.Replace(prefix + "List}", entries.Count == 0 ? empty : string.Join(delimiter, entries))
-                        .Replace(prefix + "Count}", entries.Count.ToString());
+                    outputText = outputText.Replace(prefix + "List}", !available ? "—" : entries.Count == 0 ? empty : string.Join(delimiter, entries))
+                        .Replace(prefix + "Count}", available ? entries.Count.ToString() : "—");
                 }
 
                 ApplyList("Hidden", hidden);
                 ApplyList("Ape", below);
                 ApplyList("Unicum", above);
-                ApplyList("PositiveWatch", positive);
-                ApplyList("NegtiveWatch", negative); // Spelling in existing user templates.
-                ApplyList("CheaterWatch", flagged);
+                ApplyList("PositiveWatch", positive, watchListAvailable);
+                ApplyList("NegtiveWatch", negative, watchListAvailable); // Spelling in existing user templates.
+                ApplyList("CheaterWatch", flagged, watchListAvailable);
             }
 
             ApplyTeam("Ally", battlefield.Allies, settings.OutputTextExcludeSelf);
