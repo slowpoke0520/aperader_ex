@@ -297,7 +297,7 @@ namespace ApeRadar.Models
             foreach (Player p in playerList)
             {
                 p.ShipName = ShipInfoUtils.GetShipNameByID(p.ShipID, LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage));
-                p.ShipType = ShipInfoUtils.GetShipTypeByID(p.ShipID);
+                p.ShipType = ShipInfoUtils.TryGetShipTypeByID(p.ShipID, "Unknown");
                 p.ShipTier = ShipInfoUtils.GetShipTierByID(p.ShipID);
 
                 if (p.Relation == "0" || p.Relation == "1")
@@ -388,15 +388,6 @@ namespace ApeRadar.Models
 
             Allies.Sort(SortPlayersByShipTypeAndShipTierAndWinrateDescending);
             Enemies.Sort(SortPlayersByShipTypeAndShipTierAndWinrateDescending);
-
-            foreach (Player p in Allies)
-            {
-                LogUtils.WriteInfo($"player:{p}");
-            }
-            foreach (Player p in Enemies)
-            {
-                LogUtils.WriteInfo($"player:{p}");
-            }
         }
     }
 }

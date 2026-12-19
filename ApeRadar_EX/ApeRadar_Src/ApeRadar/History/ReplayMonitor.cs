@@ -320,7 +320,7 @@ namespace ApeRadar.History
         {
             try
             {
-                if (server != "AUTO" && PlayerIDCache.TryGetID(ServerExt.GetServerByName(server), accountName, out string id)) return id;
+                if (server != "AUTO" && PlayerIDCache.Default.TryGetID(ServerExt.GetServerByName(server), accountName, out string id)) return id;
             }
             catch { }
             return $"name:{accountName.ToLowerInvariant()}";

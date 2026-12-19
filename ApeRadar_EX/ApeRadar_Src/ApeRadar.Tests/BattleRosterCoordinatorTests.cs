@@ -101,7 +101,7 @@ public sealed class BattleRosterCoordinatorTests
             Assert.True(player.IsDataStale);
         }
         var fresh = cached.Identity.CreatePlayer();
-        Assert.Equal("42", Assert.Single(ApiUtils.ApplyCachedStatistics([fresh, fresh], forceRefresh: true, cache)));
+        Assert.Same(fresh, Assert.Single(ApiUtils.ApplyCachedStatistics([fresh, fresh], forceRefresh: true, cache)));
         fresh.ID = "0";
         Assert.False(fresh.Identity.HasAccountId);
         Assert.Empty(ApiUtils.ApplyCachedStatistics([fresh], forceRefresh: false, cache));

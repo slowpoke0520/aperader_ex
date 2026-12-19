@@ -75,7 +75,8 @@ namespace ApeRadar.Services
 
             ApiResult<List<Player>>[] results = await Task.WhenAll(tasks).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            List<Player> loaded = results.Where(result => result.IsSuccess && result.Value != null)
+            // A server response can include complete rows alongside a failure for another account.
+            List<Player> loaded = results.Where(result => result.Value != null)
                 .SelectMany(result => result.Value!)
                 .ToList();
             List<ApiFailureKind> failures = results.Where(result => !result.IsSuccess).Select(result => result.Failure).ToList();
@@ -91,8 +92,12 @@ namespace ApeRadar.Services
             (long cacheLookupsAfter, long cacheHitsAfter, _) = PlayerDataCache.GetMetricsSnapshot();
             long cacheLookups = cacheLookupsAfter - cacheLookupsBefore;
             long cacheHits = cacheHitsAfter - cacheHitsBefore;
-            LogUtils.WriteInfo($"Roster load completed: provider={provider.Type}, players={players.Count}, succeeded={results.Count(result => result.IsSuccess)}/{results.Length}, failures={string.Join(',', failures)}, elapsedMs={stopwatch.ElapsedMilliseconds}, httpRequests={requestCountAfter - requestCountBefore}, retries={retryCountAfter - retryCountBefore}, cacheHits={cacheHits}/{cacheLookups}");
-            return new BattleRosterLoadResult(players, provider.Type, results.Count(result => result.IsSuccess), failures);
+            int successfulServers = results.Count(result => result.IsSuccess);
+            int unavailable = players.Count(player => player.Availability.IsUnavailable);
+            LogUtils.WriteInfo($"Roster load completed: provider={provider.Type}, players={players.Count}, unavailable={unavailable}, " +
+                $"succeeded={successfulServers}/{results.Length}, failures={string.Join(',', failures)}, elapsedMs={stopwatch.ElapsedMilliseconds}, " +
+                $"httpRequests={requestCountAfter - requestCountBefore}, retries={retryCountAfter - retryCountBefore}, cacheHits={cacheHits}/{cacheLookups}");
+            return new BattleRosterLoadResult(players, provider.Type, successfulServers, failures);
         }
 
     }

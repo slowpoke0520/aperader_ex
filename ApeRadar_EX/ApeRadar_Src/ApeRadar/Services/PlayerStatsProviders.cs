@@ -63,9 +63,11 @@ namespace ApeRadar.Services
     {
         private readonly bool useProxy;
         private readonly IStatsCache cache;
+        private readonly Func<string, CancellationToken, Task<string>> get;
 
-        public WgPlayerStatsProvider(bool useProxy, IStatsCache? cache = null)
+        public WgPlayerStatsProvider(bool useProxy, IStatsCache? cache = null, Func<string, CancellationToken, Task<string>>? get = null)
         {
+            this.get = get ?? NetworkUtils.HttpGet;
             this.useProxy = useProxy;
             this.cache = cache ?? new PersistentStatsCache();
         }
@@ -77,22 +79,24 @@ namespace ApeRadar.Services
             Server server,
             List<Player> players,
             CancellationToken cancellationToken) =>
-            PlayerStatsProviderResult.CaptureAsync(
-                () => ApiUtils.WgPublicApiGetPlayersStatistics(
-                    players,
-                    server,
-                    useProxy,
-                    request.ForceRefresh,
-                    cancellationToken,
-                    request.StatisticsOptions,
-                    cache),
-                cancellationToken);
+            ApiUtils.WgPublicApiGetPlayersStatistics(players, server, useProxy, request.ForceRefresh,
+                cancellationToken, request.StatisticsOptions, cache, get);
     }
 
     internal sealed class VortexPlayerStatsProvider : IPlayerStatsProvider
     {
         private readonly IStatsCache cache;
-        public VortexPlayerStatsProvider(IStatsCache? cache = null) => this.cache = cache ?? new PersistentStatsCache();
+        private readonly PlayerIDCache identities;
+        private readonly Func<string, CancellationToken, Task<string>> get;
+
+        public VortexPlayerStatsProvider(IStatsCache? cache = null, Func<string, CancellationToken, Task<string>>? get = null,
+            PlayerIDCache? identities = null)
+        {
+            this.cache = cache ?? new PersistentStatsCache();
+            this.get = get ?? NetworkUtils.HttpGet;
+            this.identities = identities ?? PlayerIDCache.Default;
+        }
+
         public APIType Type => APIType.VORTEX;
 
         public Task<ApiResult<List<Player>>> LoadAsync(
@@ -100,26 +104,22 @@ namespace ApeRadar.Services
             Server server,
             List<Player> players,
             CancellationToken cancellationToken) =>
-            PlayerStatsProviderResult.CaptureAsync(
-                () => ApiUtils.VortexApiGetPlayersStatistics(
-                    players,
-                    server,
-                    request.ForceRefresh,
-                    cancellationToken,
-                    request.StatisticsOptions,
-                    cache),
-                cancellationToken);
+            ApiUtils.VortexApiGetPlayersStatistics(players, server, request.ForceRefresh,
+                cancellationToken, request.StatisticsOptions, cache, get, identities);
     }
 
     internal static class PlayerStatsProviderResult
     {
-        public static async Task<ApiResult<List<Player>>> CaptureAsync(
-            Func<Task<List<Player>>> loader,
+        public static async Task<ApiResult<T>> CaptureAsync<T>(
+            Func<Task<T>> loader,
             CancellationToken cancellationToken)
         {
             try
             {
-                return ApiResult<List<Player>>.Success(await loader().ConfigureAwait(false));
+                cancellationToken.ThrowIfCancellationRequested();
+                T value = await loader().ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return ApiResult<T>.Success(value);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -127,15 +127,16 @@ namespace ApeRadar.Services
             }
             catch (NetworkRequestException ex)
             {
-                return ApiResult<List<Player>>.Failed(ex.FailureKind, ex.InnerException?.Message, ex.RetryAfter);
+                return ApiResult<T>.Failed(ex.FailureKind, ex.InnerException?.Message, ex.RetryAfter);
             }
-            catch (Exception ex) when (ex is Newtonsoft.Json.JsonException or ArgumentException { Message: "JsonStringNotValid" })
+            catch (Exception ex) when (ex is Newtonsoft.Json.JsonException or ArgumentException { Message: "JsonStringNotValid" }
+                or FormatException or OverflowException or InvalidCastException)
             {
-                return ApiResult<List<Player>>.Failed(ApiFailureKind.InvalidResponse, ex.Message);
+                return ApiResult<T>.Failed(ApiFailureKind.InvalidResponse, ex.Message);
             }
             catch (Exception ex)
             {
-                return ApiResult<List<Player>>.Failed(ApiFailureKind.Unknown, ex.Message);
+                return ApiResult<T>.Failed(ApiFailureKind.Unknown, ex.Message);
             }
         }
     }
