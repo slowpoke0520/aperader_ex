@@ -18,22 +18,10 @@
                 <PropertyGroupDescription PropertyName="DateGroup"/>
             </CollectionViewSource.GroupDescriptions>
         </CollectionViewSource>
-        <Style x:Key="Table" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
-            <Setter Property="AutoGenerateColumns" Value="False"/>
-            <Setter Property="IsReadOnly" Value="True"/>
-            <Setter Property="CanUserAddRows" Value="False"/>
-            <Setter Property="SelectionMode" Value="Single"/>
-            <Setter Property="SelectionUnit" Value="FullRow"/>
-            <Setter Property="RowHeight" Value="36"/>
-            <Setter Property="ColumnHeaderHeight" Value="34"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="EnableColumnVirtualization" Value="False"/>
-            <Setter Property="FontWeight" Value="Normal"/>
-            <Setter Property="AlternationCount" Value="2"/>
-            <Setter Property="BorderThickness" Value="0"/>
+        <Style x:Key="Table" TargetType="DataGrid" BasedOn="{StaticResource HistoryTable}">
             <Setter Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="True"/>
-            <EventSetter Event="Loaded" Handler="HistoryTable_Loaded"/>
-            <EventSetter Event="SizeChanged" Handler="HistoryTable_SizeChanged"/>
+            <EventSetter Event="Loaded" Handler="FitTableColumns"/>
+            <EventSetter Event="SizeChanged" Handler="FitTableColumns"/>
         </Style>
         <Style x:Key="SessionTable" TargetType="DataGrid" BasedOn="{StaticResource Table}">
             <Setter Property="RowHeight" Value="30"/>

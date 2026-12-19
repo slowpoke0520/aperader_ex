@@ -24,7 +24,7 @@ public sealed class RosterLoadUseCaseTests
             var coordinator = new StubRosterCoordinator(Task.FromResult(Result(player)));
             using var load = new RosterLoadUseCase(
                 coordinator, _ => CreateArena("watch-test"), WatchListUtils.ReadWatchList,
-                (_, _) => Task.CompletedTask, (_, _, _) => { });
+                (_, _) => Task.CompletedTask, (_, _, _) => true);
             var command = CreateCommand("first", maximumRetryAttempts: 3) with { WatchListFilename = path };
             var result = Assert.IsType<RosterLoadExecution>(await load.LoadAsync(command));
             Assert.Single(coordinator.Requests);
@@ -46,7 +46,7 @@ public sealed class RosterLoadUseCaseTests
         using var load = new RosterLoadUseCase(
             coordinator, _ => CreateArena("watch-test"),
             _ => JObject.Parse("""{"ASIA":{"100":{"note":"note-only"}}}"""),
-            (_, _) => Task.CompletedTask, (_, _, _) => { });
+            (_, _) => Task.CompletedTask, (_, _, _) => true);
         var result = Assert.IsType<RosterLoadExecution>(await load.LoadAsync(CreateCommand("first")));
         Assert.Single(coordinator.Requests);
         Assert.Equal(2, result.RosterResult.Players.Count);
@@ -341,7 +341,11 @@ public sealed class RosterLoadUseCaseTests
                 {"RU":{},"EU":{},"NA":{},"ASIA":{"100":{"name":"Self","status":"Positive","note":"tracked","customMarker":true}},"CN":{}}
                 """)),
             (_, _) => Task.CompletedTask,
-            (players, battleId, startedAt) => encounter?.Invoke((players, battleId, startedAt)));
+            (players, battleId, startedAt) =>
+            {
+                encounter?.Invoke((players, battleId, startedAt));
+                return true;
+            });
 
     private static RosterLoadCommand CreateCommand(string filename, int maximumRetryAttempts = 0) => new(
         filename,

@@ -27,9 +27,6 @@ namespace ApeRadar.Utils
     {
         internal const string DefaultPath = @".\WatchList.json";
 
-        internal static bool IsDataError(Exception ex) => ex is IOException or UnauthorizedAccessException or
-            InvalidDataException or ArgumentException or InvalidCastException or FormatException or JsonException or OverflowException;
-
         public static JObject ReadWatchList(string filename)
         {
             // First use is read-only. Only a successful edit may create the file.
@@ -50,10 +47,7 @@ namespace ApeRadar.Utils
 
         internal static JObject Parse(string text)
         {
-            using var input = new StringReader(text);
-            using var reader = new JsonTextReader(input) { DateParseHandling = DateParseHandling.None };
-            var list = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-            if (reader.Read()) throw new InvalidDataException("Unexpected data after the watch list.");
+            var list = JsonUtils.ParseLocalObject(text);
             foreach (var realm in list.Properties())
             {
                 if (!Enum.TryParse(realm.Name, out Server server) || server == Server.AUTO || !Enum.IsDefined(server)) continue;
@@ -90,7 +84,7 @@ namespace ApeRadar.Utils
                 foreach (var (player, entry) in pending) entry.Apply(player);
                 return true;
             }
-            catch (Exception ex) when (IsDataError(ex)) { return false; }
+            catch (Exception ex) when (JsonUtils.IsLocalDataError(ex)) { return false; }
         }
 
         public static void SaveWatchStatus(Player p, string filename) =>

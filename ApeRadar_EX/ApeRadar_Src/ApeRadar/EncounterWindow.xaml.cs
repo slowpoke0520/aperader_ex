@@ -1,3 +1,4 @@
+using ApeRadar.Controls;
 using ApeRadar.History;
 using ApeRadar.Utils;
 using ApeRadar.ViewModels;
@@ -5,7 +6,6 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,19 +21,27 @@ namespace ApeRadar
             public string Display => $"{Server}  ·  {Name}  #{Id}";
         }
 
+        private readonly HistoryTableColumns tableColumns = new(extraSpace: 2);
+        private void FitTableColumns(object sender, RoutedEventArgs e) => tableColumns.Fit((DataGrid)sender);
+
         private readonly HistoryServices services;
         private readonly CancellationTokenSource lifetime = new();
         private IReadOnlyList<EncounterProfile> profiles = Array.Empty<EncounterProfile>();
         private HashSet<string> fixedPlayers = new();
         private JObject? watchList;
+        private readonly EncounterHistoryStore recentEncounters;
+        private readonly string watchListPath;
         private readonly string? requestedServer;
         private readonly string? requestedAccount;
         private readonly string? requestedPlayer;
         private bool busy;
 
-        internal EncounterWindow(HistoryServices services, string? server = null, string? accountId = null, string? playerKey = null)
+        internal EncounterWindow(HistoryServices services, string? server = null, string? accountId = null, string? playerKey = null,
+            EncounterHistoryStore? encounters = null, string? watchPath = null)
         {
             this.services = services;
+            recentEncounters = encounters ?? EncounterHistoryStore.Default;
+            watchListPath = watchPath ?? WatchListUtils.DefaultPath;
             requestedServer = server;
             requestedAccount = accountId;
             requestedPlayer = playerKey;
@@ -92,7 +100,7 @@ namespace ApeRadar
             Players.ItemsSource = null;
             Profile.Visibility = Visibility.Collapsed;
             PlayerCount.Text = Scope.Text = "";
-            HideFixed.Visibility = Visibility.Collapsed;
+            MarkerWarning.Visibility = HideFixed.Visibility = Visibility.Collapsed;
             Empty.Visibility = Visibility.Visible;
             Empty.Text = Text("EncounterLoading");
             try
@@ -130,14 +138,7 @@ namespace ApeRadar
                 }, token);
                 token.ThrowIfCancellationRequested();
                 profiles = result.Profiles;
-                fixedPlayers = EncounterHistoryUtils.GetFixedTeammateKeys();
-                HideFixed.Visibility = profiles.Any(p => fixedPlayers.Contains(p.PlayerKey)) ? Visibility.Visible : Visibility.Collapsed;
-                watchList = null;
-                try
-                {
-                    if (File.Exists(WatchListUtils.DefaultPath)) watchList = WatchListUtils.ReadWatchList(WatchListUtils.DefaultPath);
-                }
-                catch (Exception ex) { LogUtils.WriteError("Cannot read player notes for encounters.", ex); }
+                LoadMarkers();
 
                 if (profiles.Count > 0 && profiles[0].Total == 1) IncludeSingles.IsChecked = true;
                 if (profiles.Count > 0)
@@ -231,6 +232,47 @@ namespace ApeRadar
             record.Text = string.Join(" · ", parts);
         }
 
+        private void LoadMarkers()
+        {
+            var unavailable = new List<string>();
+            var keys = recentEncounters.GetFixedTeammateKeys();
+            if (keys == null) unavailable.Add("EncounterHistory.json");
+            fixedPlayers = keys ?? [];
+            bool canHideFixed = profiles.Any(p => fixedPlayers.Contains(p.PlayerKey));
+            HideFixed.Visibility = canHideFixed ? Visibility.Visible : Visibility.Collapsed;
+            if (!canHideFixed) HideFixed.IsChecked = false;
+
+            try { watchList = WatchListUtils.ReadWatchList(watchListPath); }
+            catch (Exception ex) when (JsonUtils.IsLocalDataError(ex))
+            {
+                watchList = null;
+                unavailable.Add("WatchList.json");
+            }
+            MarkerWarning.Visibility = unavailable.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            MarkerError.Text = unavailable.Count == 0 ? "" : Text("EncounterReadMarkersFailed", string.Join(", ", unavailable));
+        }
+
+        private void RetryMarkers_Click(object sender, RoutedEventArgs e)
+        {
+            if (busy) return;
+            bool wasHiding = HideFixed.IsChecked == true;
+            LoadMarkers();
+            if (wasHiding) ApplyFilter();
+            if (Players.SelectedItem is EncounterProfile player) ShowPlayerMarkers(player);
+        }
+
+        private void ShowPlayerMarkers(EncounterProfile player)
+        {
+            Identity.Text = player.PlayerKey.Replace(":", "  #") +
+                (fixedPlayers.Contains(player.PlayerKey) ? "   ·   " + Text("RosterBadgeTeammateTip") : "") +
+                (player.PreviousNames.Length > 0 ? "   ·   " + Text("EncounterFormer", player.PreviousNames) : "");
+            string[] key = player.PlayerKey.Split(':');
+            var entry = (watchList?[key[0]] as JObject)?[key[1]] as JObject;
+            string? note = entry?["note"]?.ToString();
+            Note.Text = Text("LabelNote", note ?? "");
+            Note.Visibility = string.IsNullOrWhiteSpace(note) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private void PlayerSelected(object sender, SelectionChangedEventArgs e)
         {
             var player = Players.SelectedItem as EncounterProfile;
@@ -239,14 +281,7 @@ namespace ApeRadar
             Empty.Visibility = player == null ? Visibility.Visible : Visibility.Collapsed;
             if (player == null) { Battles.ItemsSource = null; return; }
             Dates.Text = Text("EncounterFirstLast", player.First, player.Last);
-            Identity.Text = player.PlayerKey.Replace(":", "  #") +
-                (fixedPlayers.Contains(player.PlayerKey) ? "   ·   " + Text("RosterBadgeTeammateTip") : "") +
-                (player.PreviousNames.Length > 0 ? "   ·   " + Text("EncounterFormer", player.PreviousNames) : "");
-            string[] key = player.PlayerKey.Split(':');
-            var entry = (watchList?[key[0]] as JObject)?[key[1]] as JObject;
-            string? note = entry?["note"]?.ToString();
-            Note.Text = Text("LabelNote") + note;
-            Note.Visibility = string.IsNullOrWhiteSpace(note) ? Visibility.Collapsed : Visibility.Visible;
+            ShowPlayerMarkers(player);
             ShowResults(AllyRecord, AllyRate, player.Battles.Where(b => b.Relation == "1"), player.Allies, player.KnownAllies, player.AllyWins);
             ShowResults(EnemyRecord, EnemyRate, player.Battles.Where(b => b.Relation == "2"), player.Opponents, player.KnownOpponents, player.OpponentWins);
             Battles.ItemsSource = player.Battles.Select(b => new

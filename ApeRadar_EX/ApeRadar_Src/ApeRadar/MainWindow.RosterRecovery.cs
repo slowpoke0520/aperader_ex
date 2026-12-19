@@ -176,6 +176,7 @@ partial class MainWindow
             }
             retryPlayer = null;
             if (refresh.WatchListUnavailable) SetWatchAvailability(false);
+            if (refresh.EncounterMarkersAvailable is bool available) SaveRecentBattle(result.Players, available);
             UpdateRosterStatistics(battle, result, player == null ? "NotificationMessageDataRetrieved" : "RosterPlayerUpdated");
         }
         catch (Exception ex)

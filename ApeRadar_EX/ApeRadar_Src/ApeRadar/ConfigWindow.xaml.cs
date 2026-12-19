@@ -322,7 +322,7 @@ namespace ApeRadar
                 watchListUnavailable = false;
                 SetWatchListPlayers(WatchListDraft.ReadPlayers(list));
             }
-            catch (Exception ex) when (WatchListUtils.IsDataError(ex))
+            catch (Exception ex) when (JsonUtils.IsLocalDataError(ex))
             {
                 watchListUnavailable = true;
                 RefreshWatchList();

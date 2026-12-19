@@ -19,19 +19,11 @@
             <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
         </Style>
-        <Style x:Key="Table" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
-            <Setter Property="IsReadOnly" Value="True"/>
-            <Setter Property="AutoGenerateColumns" Value="False"/>
-            <Setter Property="CanUserAddRows" Value="False"/>
+        <Style x:Key="Table" TargetType="DataGrid" BasedOn="{StaticResource HistoryTable}">
             <Setter Property="CanUserReorderColumns" Value="False"/>
-            <Setter Property="EnableColumnVirtualization" Value="False"/>
             <Setter Property="CanUserSortColumns" Value="False"/>
-            <Setter Property="SelectionMode" Value="Single"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="ColumnHeaderHeight" Value="34"/>
-            <Setter Property="RowHeight" Value="36"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="AlternationCount" Value="2"/>
+            <EventSetter Event="Loaded" Handler="FitTableColumns"/>
+            <EventSetter Event="SizeChanged" Handler="FitTableColumns"/>
         </Style>
         <Style x:Key="Number" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource NumericFontFamily}"/>
@@ -44,7 +36,7 @@
     </Window.Resources>
     <Grid Margin="20,16,20,12">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,14">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -59,7 +51,13 @@
                 <TextBlock x:Name="Scope" Style="{StaticResource Muted}" Margin="0,4,0,0" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
             </StackPanel>
         </DockPanel>
-        <Grid Grid.Row="1">
+        <DockPanel x:Name="MarkerWarning" Grid.Row="1" Visibility="Collapsed" Margin="0,0,0,10">
+            <Button x:Name="RetryMarkers" DockPanel.Dock="Right" Content="{DynamicResource EncounterReloadMarkers}"
+                    Click="RetryMarkers_Click" Margin="8,0,0,0" Padding="10,3" MinHeight="28"/>
+            <TextBlock x:Name="MarkerError" VerticalAlignment="Center" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource WarningBrush}"/>
+        </DockPanel>
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="27*" MinWidth="250"/><ColumnDefinition Width="14"/><ColumnDefinition Width="73*"/>
             </Grid.ColumnDefinitions>
@@ -194,6 +192,6 @@
                 </Grid>
             </Border>
         </Grid>
-        <TextBlock Grid.Row="2" Style="{StaticResource Muted}" Text="{DynamicResource EncounterRule}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        <TextBlock Grid.Row="3" Style="{StaticResource Muted}" Text="{DynamicResource EncounterRule}" TextWrapping="Wrap" Margin="0,10,0,0"/>
     </Grid>
 </Window>

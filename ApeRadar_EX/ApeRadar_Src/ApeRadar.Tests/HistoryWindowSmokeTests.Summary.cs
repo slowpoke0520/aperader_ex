@@ -22,11 +22,13 @@ public sealed partial class HistoryWindowSmokeTests
         var self = new Player("Self", Server.ASIA, "0", "101") { ID = "10", AccountWinrate = .53, Battles = 51 };
         var guest = new Player("Guest", Server.ASIA, "2", "101") { ID = "20", AccountWinrate = .67, Battles = 81 };
         var success = Task.FromResult(new BattleRosterLoadResult([self, guest], APIType.VORTEX, 1, []));
-        var requests = new RosterLoadUseCaseTests.StubRosterCoordinator(Enumerable.Repeat(success, 7).ToArray());
-        var loader = RosterLoadUseCaseTests.CreateUseCase(requests, id => JObject.Parse($$$"""
+        var requests = new RosterLoadUseCaseTests.StubRosterCoordinator(Enumerable.Repeat(success, 8).ToArray());
+        string recentPath = Path.Combine(Path.GetTempPath(), $"ApeRadar.recent.{Guid.NewGuid():N}.json");
+        var recent = new EncounterHistoryStore(recentPath);
+        var loader = new RosterLoadUseCase(requests, id => JObject.Parse($$$"""
             {"dateTime":"19.12.2026 13:45:00","matchGroup":"pvp","mapName":"ocean","arenaUniqueId":"{{{id}}}",
-             "vehicles":[{"id":1,"relation":0,"name":"Self","shipId":"101"},{"id":2,"relation":2,"name":"Guest","shipId":"101"}]}
-            """), watch: WatchListUtils.ReadWatchList);
+             "vehicles":[{"id":1,"relation":0,"name":"Self","shipId":"101"},{"id":2,"relation":{{{guest.Relation}}},"name":"Guest","shipId":"101"}]}
+            """), WatchListUtils.ReadWatchList, (_, _) => Task.CompletedTask, recent.ApplyRecentEncounterMarkers);
         List<string> writes = new();
         bool busy = false;
         int attempts = 0;
@@ -37,7 +39,7 @@ public sealed partial class HistoryWindowSmokeTests
             writes.Add(text);
         }
 
-        var window = new MainWindow(services, initializeRuntime: false, ownsHistoryServices: false, loader, clipboard: Write)
+        var window = new MainWindow(services, initializeRuntime: false, ownsHistoryServices: false, loader, clipboard: Write, encounters: recent)
         {
             WindowState = WindowState.Normal, Width = 960, Height = 680, ShowInTaskbar = false,
             WatchListPath = Path.Combine(Path.GetTempPath(), $"ApeRadar.PlayerMenu.{Guid.NewGuid():N}.json")
@@ -170,6 +172,11 @@ public sealed partial class HistoryWindowSmokeTests
             Load("watch");
             ValidateWatchRecovery(window, grid, style, language);
             Assert.Equal(7, requests.Requests.Count);
+            guest.Relation = "1";
+            File.WriteAllText(recentPath, "{broken");
+            Load("recent");
+            ValidateFixedTeammateMenu(window, dashboard ? view.AlliesGrid : window.DataGridAlliesList, recentPath, guest, style, language);
+            Assert.Equal(8, requests.Requests.Count);
             Assert.Equal(5, writes.Count);
             Assert.Equal(RosterLoadState.Complete, window.RosterStatus.State);
         }
@@ -177,6 +184,7 @@ public sealed partial class HistoryWindowSmokeTests
         {
             window.Close();
             File.Delete(window.WatchListPath);
+            File.Delete(recentPath);
             previous.Restore(settings, new[] { "OutputTextAutoCopy", "OutputTextUnlock", "PlayerNamesVisibility",
                 "OutputTextTemplateGeneralStatistics", "OutputTextTemplateParticularPlayerStatistics" });
         }

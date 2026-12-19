@@ -110,7 +110,7 @@ namespace ApeRadar.Services
                     RosterBadgeSeverity.Info,
                     Text("RosterBadgeNoteCompact", "Note"),
                     NoteQuickOptionUtils.ToBadgeText(note),
-                    $"{Text("LabelNote", "Note: ")}{note}") { NoteText = player.Note });
+                    FormatNote(note)) { NoteText = player.Note });
             }
 
             if (player.IsCustomMarked)
@@ -246,9 +246,11 @@ namespace ApeRadar.Services
             return $"#{r:X2}{g:X2}{b:X2}";
         }
 
+        private static string FormatNote(string note) => string.Format(Text("LabelNote", "Note  {0}"), note);
+
         private static string BuildContextPreview(Player player)
         {
-            if (!string.IsNullOrWhiteSpace(player.Note)) return $"{Text("LabelNote", "Note")}: {player.Note}";
+            if (!string.IsNullOrWhiteSpace(player.Note)) return FormatNote(player.Note);
             if (player.RecentEncounterCount > 0) return string.Format(Text("RosterRecentEncounterPreview", "Met recently {0} times"), player.RecentEncounterCount);
             if (player.IsFixedTeammate) return Text("RosterBadgeTeammateTip", "Fixed teammate");
             return "";

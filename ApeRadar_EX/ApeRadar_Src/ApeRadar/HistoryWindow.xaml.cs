@@ -11,7 +11,7 @@ using System.Windows.Media;
 using System.Windows.Data;
 using System.Windows.Threading;
 using System.ComponentModel;
-using System.Collections.Generic;
+using ApeRadar.Controls;
 using System.Threading.Tasks;
 
 namespace ApeRadar
@@ -25,7 +25,7 @@ namespace ApeRadar
         private bool filterRefreshInProgress;
         private HistoryFilterOption? recordsShip;
         private bool trendOwnsShip;
-        private readonly Dictionary<DataGridColumn,double> flexibleColumns = new();
+        private readonly HistoryTableColumns tableColumns = new(extraSpace: 8);
 
         public HistoryWindow() : this(new History.HistoryServices(), initializeOnLoaded: true, ownsHistoryServices: true) { }
 
@@ -465,35 +465,7 @@ namespace ApeRadar
             ReviewTagBox.Focus();
         }
 
-        private void HistoryTable_Loaded(object sender,RoutedEventArgs e) => FitHistoryColumns((DataGrid)sender);
-        private void HistoryTable_SizeChanged(object sender,SizeChangedEventArgs e) => FitHistoryColumns((DataGrid)sender);
-
-        private void FitHistoryColumns(DataGrid grid)
-        {
-            foreach (DataGridColumn column in grid.Columns.Where(c=>c.Width.IsStar))
-                flexibleColumns.TryAdd(column,column.Width.Value);
-            DataGridColumn[] flexible=grid.Columns.Where(flexibleColumns.ContainsKey).ToArray();
-            if (flexible.Length==0 || grid.ActualWidth<=0) return;
-            double fixedWidth=grid.Columns.Where(c=>!flexibleColumns.ContainsKey(c)).Sum(c=>Math.Max(c.MinWidth,c.Width.Value));
-            double remaining=Math.Max(0,grid.ActualWidth-SystemParameters.VerticalScrollBarWidth-8-fixedWidth);
-            List<DataGridColumn> pending=flexible.ToList();
-            while (pending.Count>0)
-            {
-                double weight=pending.Sum(c=>flexibleColumns[c]);
-                DataGridColumn[] constrained=pending.Where(c=>remaining*flexibleColumns[c]/weight<c.MinWidth).ToArray();
-                if (constrained.Length==0)
-                {
-                    foreach (DataGridColumn column in pending)
-                        column.Width=new DataGridLength(remaining*flexibleColumns[column]/weight);
-                    break;
-                }
-                foreach (DataGridColumn column in constrained)
-                {
-                    column.Width=new DataGridLength(column.MinWidth);
-                    remaining=Math.Max(0,remaining-column.MinWidth); pending.Remove(column);
-                }
-            }
-        }
+        private void FitTableColumns(object sender, RoutedEventArgs e) => tableColumns.Fit((DataGrid)sender);
 
         private void RecordsGrid_PreviewKeyDown(object sender, KeyEventArgs e)
         {
