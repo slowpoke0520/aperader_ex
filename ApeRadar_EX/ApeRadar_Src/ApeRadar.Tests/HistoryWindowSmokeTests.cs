@@ -139,7 +139,7 @@ public sealed partial class HistoryWindowSmokeTests
             examples[1].Frags = null;
             examples[1].WinCount = null;
             foreach (BattleRecord example in examples)
-                viewModel.Rows.Add(new HistoryRowViewModel(example, null, null, null));
+                viewModel.Rows.Add(new HistoryRowViewModel(example, null));
             var overview = new SessionOverview(new HistorySummary { RecordedBattles = 1, Winrate = 1, ResultSampleCount = 1 });
             Assert.Equal(HistorySampleTier.VerySmall, HistoryViewModel.ClassifySample(1));
             Assert.Equal(window.FindResource("HistorySessionObservedResults"), overview.ResultLabel);
@@ -594,7 +594,7 @@ public sealed partial class HistoryWindowSmokeTests
         Assert.True(click.Handled);
         Assert.True(vm.IsBattleDetailOpen);
         Assert.Same(order[^1], vm.SelectedBattle);
-        vm.SelectedBattle = new HistoryRowViewModel(HistoryPagingTests.Record(500), null, null, null);
+        vm.SelectedBattle = new HistoryRowViewModel(HistoryPagingTests.Record(500), null);
         Assert.False(window.NextBattleButton.IsEnabled || window.PreviousBattleButton.IsEnabled);
         Assert.Empty(window.BattlePosition.Text);
         window.NextBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

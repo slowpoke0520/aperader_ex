@@ -143,10 +143,7 @@ namespace ApeRadar.Utils
             return CalculatePR(damageDealt, expectedDmg * battles, wins, expectedWinratePercent / 100.0 * battles, frags, expectedFrags * battles);
         }
 
-        // KOKOMI exposes separate damage/frag colours and Yuyuko uses ship-class
-        // damage thresholds. We instead normalize against each ship's PR expected
-        // values so tiers and roles remain comparable. A ship's expected value maps
-        // to 1150 (the PR produced when damage, frags and wins all meet expectation).
+        // Use ship-specific expected damage so the expected value maps to a rating of 1150.
         public static double CalculateDamageRating(string shipId, double battles, double damageDealt)
         {
             if (battles <= 0 || !TryGetExpectedValues(shipId, out double expectedDmg, out _, out _))
@@ -154,15 +151,6 @@ namespace ApeRadar.Utils
                 return -1;
             }
             return CalculateMetricRating(damageDealt, expectedDmg * battles, 0.4);
-        }
-
-        public static double CalculateFragsRating(string shipId, double battles, double frags)
-        {
-            if (battles <= 0 || !TryGetExpectedValues(shipId, out _, out double expectedFrags, out _))
-            {
-                return -1;
-            }
-            return CalculateMetricRating(frags, expectedFrags * battles, 0.1);
         }
 
         internal static double CalculateMetricRating(double actual, double expected, double normalizationFloor)

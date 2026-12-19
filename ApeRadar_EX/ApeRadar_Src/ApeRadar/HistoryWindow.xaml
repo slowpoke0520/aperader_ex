@@ -145,7 +145,8 @@
             <TextBlock Text="{Binding Pr}" Foreground="{Binding PrValue, Converter={StaticResource PrColor}}" FontWeight="SemiBold" Style="{StaticResource NumberCell}"/>
         </DataTemplate>
     </Window.Resources>
-    <Grid Margin="20,16,20,12">
+    <Grid>
+    <Grid x:Name="HistoryContent" Margin="20,16,20,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -560,7 +561,24 @@
                                         </Border>
                                     </Grid>
                                 </Border>
+                                <StackPanel Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="500">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSessionDetails}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="{Binding SessionDetailMessage}" Foreground="{StaticResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap" TextAlignment="Center" ToolTip="{Binding SessionDetailMessage}"
+                                               TextTrimming="CharacterEllipsis" MaxHeight="96" AutomationProperties.LiveSetting="Polite"/>
+                                    <Button x:Name="RetrySessionDetailsButton" Content="{DynamicResource HistoryRetryLoad}" Click="RetrySessionData_Click"
+                                            Margin="0,10,0,0" HorizontalAlignment="Center" Visibility="{Binding CanRetrySessionDetails, Converter={StaticResource WhenTrue}}"/>
+                                </StackPanel>
                                 <TabControl Grid.Row="3" x:Name="SessionViews" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource ManagementSegment}"
+                                            Visibility="{Binding HasSessionDetails, Converter={StaticResource WhenTrue}}"
                                             SelectionChanged="SessionViews_SelectionChanged">
                                     <TabItem Header="{DynamicResource HistorySessionRecords}">
                                         <Grid Margin="0,6,0,0">
@@ -591,7 +609,13 @@
                                     </TabItem>
                                     <TabItem x:Name="SessionComparisonTab" Header="{DynamicResource HistorySessionCompare}">
                                         <DockPanel Margin="0,8,0,0">
-                                            <TextBlock DockPanel.Dock="Top" Text="{Binding ComparisonStatus}" Style="{StaticResource Notice}" FontWeight="Normal" TextWrapping="Wrap"/>
+                                            <DockPanel DockPanel.Dock="Top">
+                                                <Button DockPanel.Dock="Right" x:Name="RetryComparisonButton" Content="{DynamicResource HistoryRetryLoad}"
+                                                        Click="RetrySessionData_Click" Margin="8,0,0,0"
+                                                        Visibility="{Binding CanRetryComparison, Converter={StaticResource WhenTrue}}"/>
+                                                <TextBlock Text="{Binding ComparisonStatus}" Style="{StaticResource Notice}" FontWeight="Normal" TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                                            </DockPanel>
                                             <DataGrid x:Name="SessionComparisonGrid" ItemsSource="{Binding Insights}" Style="{StaticResource SessionTable}" Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource WhenTrue}}">
                                                 <DataGrid.Columns>
                                                     <DataGridTextColumn Header="{DynamicResource HistoryColumnShip}" Binding="{Binding Ship}" ElementStyle="{StaticResource Cell}" Width="1.25*" MinWidth="108"/>
@@ -691,7 +715,8 @@
                     </StackPanel>
                 </DockPanel>
                 <DockPanel Grid.Row="1" x:Name="BattleDetailOverview" Margin="0,0,0,10">
-                    <Button x:Name="SourceInfoButton" DockPanel.Dock="Right" Content="{DynamicResource HistoryDataDetails}" FontSize="12" Style="{StaticResource PlainButton}" Click="More_Click">
+                    <Button x:Name="SourceInfoButton" DockPanel.Dock="Right" Content="{DynamicResource HistoryDataDetails}"
+                            IsEnabled="{Binding CanEditBattleReview}" FontSize="12" Style="{StaticResource PlainButton}" Click="More_Click">
                         <Button.ContextMenu>
                             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                                 <MenuItem IsHitTestVisible="False" Focusable="False">
@@ -720,13 +745,13 @@
                     </Button>
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding BattleDetailShipName}" Style="{StaticResource SectionTitleStyle}" FontSize="18"/>
+                            <TextBlock Text="{Binding SelectedBattle.ShipName}" Style="{StaticResource SectionTitleStyle}" FontSize="18"/>
                             <TextBlock Text="{Binding SelectedBattle.Result}" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{Binding SelectedBattle.ResultValue, Converter={StaticResource ResultColor}}" FontWeight="SemiBold"/>
                         </StackPanel>
-                        <TextBlock Text="{Binding BattleDetailTitle}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,0"/>
+                        <TextBlock Text="{Binding SelectedBattle.DetailTitle}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,0"/>
                     </StackPanel>
                 </DockPanel>
-                <StackPanel Grid.Row="2">
+                <StackPanel Grid.Row="2" Visibility="{Binding CanEditBattleReview, Converter={StaticResource WhenTrue}}">
                     <DockPanel x:Name="PendingCheckBar" Margin="0,0,0,8" Visibility="{Binding HasPendingCheck, Converter={StaticResource WhenTrue}}">
                         <Button x:Name="CheckBattleButton" DockPanel.Dock="Right" Content="{DynamicResource HistoryRetryBattle}"
                                 Click="CheckBattle_Click" IsEnabled="{Binding CanRetryPending}" Margin="8,0,0,0"/>
@@ -776,7 +801,20 @@
                     </Border>
                 </StackPanel>
                 <Border Grid.Row="3" Style="{StaticResource SurfaceCardStyle}"/>
-                <TabControl Grid.Row="3" x:Name="BattleDetailTabs" BorderThickness="0" Background="Transparent" Padding="0" Margin="10,4,10,10">
+                <TextBlock Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{DynamicResource HistoryLoading}"
+                           Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding IsBattleDetailLoading, Converter={StaticResource WhenTrue}}"/>
+                <StackPanel Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="500"
+                            Visibility="{Binding HasBattleDetailError, Converter={StaticResource WhenTrue}}">
+                    <TextBlock Text="{DynamicResource HistoryDetailLoadFailed}" Foreground="{StaticResource ErrorBrush}"
+                               TextAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBlock Text="{Binding BattleDetailError}" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Center"
+                               TextWrapping="Wrap" MaxHeight="96" TextTrimming="CharacterEllipsis" ToolTip="{Binding BattleDetailError}"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <Button x:Name="ReloadBattleButton" Content="{DynamicResource HistoryRetryLoad}" Click="ReloadBattle_Click"
+                            Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                </StackPanel>
+                <TabControl Grid.Row="3" x:Name="BattleDetailTabs" BorderThickness="0" Background="Transparent" Padding="0" Margin="10,4,10,10"
+                            Visibility="{Binding CanEditBattleReview, Converter={StaticResource WhenTrue}}">
                     <TabItem Header="{DynamicResource HistoryRosterSnapshot}">
                         <Grid Style="{StaticResource PageContent}" Margin="0,12,0,0">
                             <Grid.RowDefinitions>
@@ -908,7 +946,7 @@
                             </Grid>
                         </Grid>
                     </TabItem>
-                    <TabItem Header="{DynamicResource HistoryReview}" IsEnabled="{Binding CanEditBattleReview}">
+                    <TabItem x:Name="ReviewTab" Header="{DynamicResource HistoryReview}">
                         <Grid Style="{StaticResource PageContent}" Margin="0,8,0,0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -931,8 +969,23 @@
                                 </ItemsControl>
                             </ScrollViewer>
                             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
-                                <TextBox Width="200" MaxLength="24" Text="{Binding CustomReviewTag, UpdateSourceTrigger=PropertyChanged}" ToolTip="{DynamicResource HistoryCustomTag}"/>
-                                <Button Content="{DynamicResource HistoryAddTag}" Click="AddReviewTag_Click" Margin="8,0,0,0"/>
+                                <Grid Width="224">
+                                    <TextBox x:Name="ReviewTagBox" MaxLength="24" Text="{Binding CustomReviewTag, UpdateSourceTrigger=PropertyChanged}"
+                                             PreviewKeyDown="ReviewTag_KeyDown" AutomationProperties.Name="{DynamicResource HistoryCustomTag}"/>
+                                    <TextBlock Text="{DynamicResource HistoryTagHint}" Margin="9,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                               Foreground="{StaticResource TextSecondaryBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CustomReviewTag}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <Button x:Name="AddReviewTagButton" Content="{DynamicResource HistoryAddTag}" Click="AddReviewTag_Click"
+                                        IsEnabled="{Binding CanAddReviewTag}" Margin="8,0,0,0"/>
                             </StackPanel>
                             <Grid Grid.Row="2">
                                 <TextBox x:Name="ReviewNoteBox" MinHeight="80" Text="{Binding ReviewNote, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4000" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
@@ -950,8 +1003,12 @@
                                 </TextBlock>
                             </Grid>
                             <DockPanel Grid.Row="3" Margin="0,12,0,0">
-                                <Button Content="{DynamicResource HistorySaveReview}" Click="SaveReview_Click" x:Name="SaveReviewButton" Style="{StaticResource PrimaryButtonStyle}" DockPanel.Dock="Right" Margin="0"/>
-                                <TextBlock Text="{DynamicResource HistoryDraftSavedHint}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center"/>
+                                <Button Content="{DynamicResource HistorySaveReview}" Click="SaveReview_Click" x:Name="SaveReviewButton"
+                                        IsEnabled="{Binding CanSaveReview}" ToolTip="{DynamicResource HistorySaveShortcut}" AutomationProperties.AcceleratorKey="Ctrl+S"
+                                        Style="{StaticResource PrimaryButtonStyle}" DockPanel.Dock="Right" Margin="8,0,0,0"/>
+                                <TextBlock x:Name="ReviewHint" Text="{Binding ReviewFeedback}" Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding ReviewFeedback}" AutomationProperties.LiveSetting="Polite"/>
                             </DockPanel>
                         </Grid>
                     </TabItem>
@@ -973,5 +1030,24 @@
             <TextBlock x:Name="HistoryStatusText" Text="{Binding StatusText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"
                        TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
+    </Grid>
+    <Grid x:Name="DraftCloseWarning" Visibility="Collapsed" Background="#440F172A" KeyboardNavigation.TabNavigation="Cycle">
+        <Border Style="{StaticResource SurfaceCardStyle}" Width="540" VerticalAlignment="Center" Padding="22">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource HistoryCloseDraftFailed}" FontSize="17" FontWeight="SemiBold"
+                           Foreground="{StaticResource ErrorBrush}" AutomationProperties.LiveSetting="Assertive"/>
+                <TextBlock Text="{DynamicResource HistoryCloseDraftReason}" TextWrapping="Wrap" Margin="0,10,0,6"/>
+                <TextBlock x:Name="DraftCloseReason" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                           MaxHeight="68" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                <DockPanel Margin="0,18,0,0" LastChildFill="False">
+                    <Button Content="{DynamicResource HistoryCloseDraftDiscard}" Click="DiscardReview_Click"
+                            Style="{StaticResource PlainButton}" Foreground="{StaticResource ErrorBrush}"/>
+                    <Button x:Name="RetryDraftCloseButton" Content="{DynamicResource HistoryCloseDraftRetry}" Click="RetryDraftClose_Click"
+                            DockPanel.Dock="Right" Style="{StaticResource PrimaryButtonStyle}" Margin="8,0,0,0"/>
+                    <Button x:Name="KeepEditingButton" Content="{DynamicResource HistoryCloseDraftKeep}" Click="KeepEditing_Click" DockPanel.Dock="Right"/>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
     </Grid>
 </Window>

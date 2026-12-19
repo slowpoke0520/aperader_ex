@@ -14,8 +14,13 @@ namespace ApeRadar.ViewModels
         private bool favoritesOnly;
         private HistoryFilterOption? selectedDateRange;
         private string customReviewTag = "";
+        private readonly Dictionary<long, BattleReview> pendingDrafts = new();
+        private readonly Dictionary<long, (BattleReview Draft, Exception Error)> failedDrafts = new();
+        private TaskCompletionSource? flushBatch;
         private Task draftWrites = Task.CompletedTask;
-        private Exception? draftWriteError;
+        private string reviewFeedback = "";
+        private bool savingReview;
+        private Task activeReviewSave = Task.CompletedTask;
         private readonly HashSet<string> builtInReviewTags = new(StringComparer.Ordinal);
         private string? preferredServer;
         private string? preferredAccount;
@@ -26,15 +31,24 @@ namespace ApeRadar.ViewModels
         public ObservableCollection<BattlePlayerRowViewModel> EnemyPlayers { get; } = new();
         public bool FavoritesOnly { get => favoritesOnly; set => Set(ref favoritesOnly, value); }
         public HistoryFilterOption? SelectedDateRange { get => selectedDateRange; set => Set(ref selectedDateRange, value); }
-        public string CustomReviewTag { get => customReviewTag; set => Set(ref customReviewTag, value); }
+        public string CustomReviewTag
+        {
+            get => customReviewTag;
+            set { if (Set(ref customReviewTag, value)) OnPropertyChanged(nameof(CanAddReviewTag)); }
+        }
+        public bool CanAddReviewTag => CustomReviewTag.Trim().Length is > 0 and <= 24;
+        public string ReviewFeedback
+        {
+            get => reviewFeedback.Length > 0 ? reviewFeedback : Resource("HistoryDraftSavedHint", "Edits are kept as a draft.");
+            private set => Set(ref reviewFeedback, value);
+        }
+        public bool CanSaveReview => !savingReview && CanEditBattleReview;
         public string ResultSampleText { get; private set; } = "";
         public string DamageSampleText { get; private set; } = "";
         public string PrSampleText { get; private set; } = "";
         public string DataNotice { get; private set; } = "";
         public string IntervalNotice { get; private set; } = "";
         public string DetailSurvival { get; private set; } = "—";
-        public string DetailSurvivalTime { get; private set; } = "—";
-        public string DetailPotentialDamage { get; private set; } = "—";
         public string DetailSpottingDamage { get; private set; } = "—";
         public string DetailSource { get; private set; } = "";
         public string DetailAvailability { get; private set; } = "";
@@ -49,8 +63,7 @@ namespace ApeRadar.ViewModels
         {
             var battle = await repository.GetBattleAsync(id, token);
             return battle?.BattleCount == 1
-                ? new HistoryRowViewModel(battle, analysis.CalculateBattlePr(battle), analysis.CalculateBattleDamageRating(battle),
-                    analysis.CalculateBattleFragsRating(battle))
+                ? new HistoryRowViewModel(battle, analysis.CalculateBattlePr(battle))
                 : null;
         }
 
@@ -141,21 +154,47 @@ namespace ApeRadar.ViewModels
             OnPropertyChanged(nameof(IntervalNotice));
         }
 
-        private void ApplyDetailMetrics(HistoryRowViewModel row, BattleAdvancedMetrics? advanced)
+        private void ApplyDetailMetrics(HistoryRowViewModel? row, BattleAdvancedMetrics? advanced)
         {
-            bool stable=advanced?.SurvivalAvailability==MetricAvailability.Stable || ShowExperimentalMetrics && advanced?.SurvivalAvailability==MetricAvailability.Experimental;
-            DetailSurvival=stable && advanced?.Survived.HasValue==true ? advanced.Survived.Value ? Resource("HistorySurvived","Survived"):Resource("HistorySunk","Sunk"):"—";
-            double? survivalTime=advanced==null ? null : SessionAnalysisService.MetricValue(row.Battle,advanced,"SurvivalTime",ShowExperimentalMetrics);
-            DetailSurvivalTime=survivalTime.HasValue ? FormatDuration(survivalTime):"—";
-            bool potential=advanced?.PotentialDamageAvailability==MetricAvailability.Stable || ShowExperimentalMetrics && advanced?.PotentialDamageAvailability==MetricAvailability.Experimental;
-            DetailPotentialDamage=potential ? advanced?.PotentialDamage?.ToString("N0") ?? "—":"—";
-            DetailSpottingDamage=advanced==null ? "—" : SessionAnalysisService.MetricValue(row.Battle,advanced,"SpottingDamage",ShowExperimentalMetrics)?.ToString("N0") ?? "—";
-            DetailSource=row.SourceDetail;
-            if (!string.IsNullOrWhiteSpace(row.Status)) DetailSource += Environment.NewLine + row.Status;
-            DetailAvailability=string.IsNullOrWhiteSpace(row.Battle.ReplayHash) ? Resource("HistoryNoReplayNotice","No parsed replay is available; replay details cannot be shown.") : "";
-            if (row.Battle.Completeness!=BattleCompleteness.Complete)
-                DetailAvailability=Resource("HistoryPartialBattleNotice","Some metrics are unavailable. Missing values are excluded from their statistics.") + " " + DetailAvailability;
-            foreach (string name in new[] { nameof(DetailSurvival),nameof(DetailSurvivalTime),nameof(DetailPotentialDamage),nameof(DetailSpottingDamage),nameof(DetailSource),nameof(DetailAvailability) }) OnPropertyChanged(name);
+            double? Value(string key) => row == null || advanced == null ? null :
+                SessionAnalysisService.MetricValue(row.Battle, advanced, key, ShowExperimentalMetrics);
+            double? survival = Value("Survival");
+            double? spotting = Value("SpottingDamage");
+            DetailSurvival = survival.HasValue
+                ? survival == 1 ? Resource("HistorySurvived", "Survived") : Resource("HistorySunk", "Sunk")
+                : "—";
+            DetailSpottingDamage = spotting?.ToString("N0") ?? "—";
+            var details = new List<string>();
+            if (survival.HasValue) details.Add(DetailSurvival);
+            if (spotting.HasValue) details.Add($"{Resource("HistoryMetricSpottingDamage", "Spotting damage")}: {DetailSpottingDamage}");
+            int headlineCount = details.Count;
+            if (Value("SurvivalTime") is double seconds)
+                details.Add($"{Resource("HistorySurvivalTime", "Survival time")}: {FormatDuration(seconds)}");
+            if (Value("PotentialDamage") is double potential)
+                details.Add($"{Resource("HistoryMetricPotentialDamage", "Potential damage")}: {potential:N0}");
+            if (ShowExperimentalMetrics && Value("DamageTaken") is double taken)
+            {
+                details.Add($"{Resource("HistoryMetricDamageTakenExperimental", "Damage taken (experimental)")}: {taken:N0}");
+                details.Add($"{Resource("HistoryMetricTradeRatioExperimental", "Trade ratio (experimental)")}: {Value("TradeRatio")?.ToString("0.00") ?? "-"}");
+            }
+            BattleDetailAdvancedSummary = string.Join(" · ", details);
+            BattleDamageSummary = string.Join(" · ", details.Skip(headlineCount));
+            DetailSource = row?.SourceDetail ?? "";
+            DetailAvailability = "";
+            if (row != null)
+            {
+                if (!string.IsNullOrWhiteSpace(row.Battle.StatusMessage)) DetailSource += Environment.NewLine + row.Battle.StatusMessage;
+                DetailAvailability = string.IsNullOrWhiteSpace(row.Battle.ReplayHash)
+                    ? Resource("HistoryNoReplayNotice", "No parsed replay is available. Replay details cannot be shown.") : "";
+                if (row.Battle.Completeness != BattleCompleteness.Complete)
+                    DetailAvailability = Resource("HistoryPartialBattleNotice", "Some metrics are unavailable. Missing values are excluded from their statistics.") + " " + DetailAvailability;
+            }
+            OnPropertyChanged(nameof(DetailSurvival));
+            OnPropertyChanged(nameof(DetailSpottingDamage));
+            OnPropertyChanged(nameof(DetailSource));
+            OnPropertyChanged(nameof(DetailAvailability));
+            OnPropertyChanged(nameof(BattleDetailAdvancedSummary));
+            OnPropertyChanged(nameof(BattleDamageSummary));
         }
 
         public async Task ToggleFavoriteAsync(HistoryRowViewModel? row = null)
@@ -183,13 +222,20 @@ namespace ApeRadar.ViewModels
         public void AddCustomReviewTag()
         {
             string label=CustomReviewTag.Trim();
-            if (!CanEditBattleReview || label.Length==0 || label.Length>24) return;
-            if (ReviewTags.Count(x=>x.IsSelected)>=8) { StatusText=Resource("HistoryTagLimit","Up to 8 tags per battle."); return; }
-            ReviewTagOption? existing=ReviewTags.FirstOrDefault(x=>x.Key==label || x.Display==label);
-            if (existing!=null) existing.IsSelected=true;
-            else AddReviewTagOption(label,label,true);
-            CustomReviewTag="";
-            QueueReviewDraft();
+            if (!CanEditBattleReview || !CanAddReviewTag) return;
+            var existing = ReviewTags.FirstOrDefault(x => x.Key == label || x.Display == label);
+            if (existing?.IsSelected != true && ReviewTags.Count(x => x.IsSelected) >= 8)
+            {
+                ReviewFeedback = Resource("HistoryTagLimit", "Up to 8 tags per battle.");
+                return;
+            }
+            if (existing != null) existing.IsSelected = true;
+            else
+            {
+                AddReviewTagOption(label, label, true);
+                QueueReviewDraft();
+            }
+            CustomReviewTag = "";
         }
 
         private void AddReviewTagOption(string key,string display,bool selected)
@@ -204,7 +250,9 @@ namespace ApeRadar.ViewModels
             if (!CanEditBattleReview) return;
             if (sender is ReviewTagOption { IsSelected:true } tag && ReviewTags.Count(x=>x.IsSelected)>8)
             {
-                tag.IsSelected=false; StatusText=Resource("HistoryTagLimit","Up to 8 tags per battle."); return;
+                tag.IsSelected = false;
+                ReviewFeedback = Resource("HistoryTagLimit", "Up to 8 tags per battle.");
+                return;
             }
             QueueReviewDraft();
         }
@@ -212,6 +260,7 @@ namespace ApeRadar.ViewModels
         private void QueueReviewDraft()
         {
             if (!CanEditBattleReview || SelectedBattle==null) return;
+            ReviewFeedback = "";
             BattleReview draft=CurrentReview(SelectedBattle.Battle.Id);
             reviewDrafts[draft.BattleId]=draft;
             QueueCapturedDraft(draft);
@@ -219,22 +268,72 @@ namespace ApeRadar.ViewModels
 
         private void QueueCapturedDraft(BattleReview draft)
         {
-            // Writes run serially off the dispatcher, including the last edit during window closing.
-            draftWrites=draftWrites.ContinueWith(async _=>
+            lock (pendingDrafts)
             {
-                try { await repository.SaveReviewDraftAsync(draft).ConfigureAwait(false); }
+                failedDrafts.Remove(draft.BattleId);
+                pendingDrafts[draft.BattleId] = draft;
+                if (flushBatch != null) return;
+                flushBatch = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                draftWrites = WriteDraftBatchAsync(draftWrites, flushBatch.Task);
+            }
+        }
+
+        private async Task WriteDraftBatchAsync(Task previous, Task flush)
+        {
+            // One latest value per battle. Save, favorite and close can bypass the typing delay.
+            await Task.WhenAny(Task.Delay(200), flush).ConfigureAwait(false);
+            await previous.ConfigureAwait(false);
+            BattleReview[] batch;
+            lock (pendingDrafts)
+            {
+                batch = pendingDrafts.Values.ToArray();
+                pendingDrafts.Clear();
+                flushBatch = null;
+            }
+            foreach (var draft in batch)
+            {
+                try
+                {
+                    await repository.SaveReviewDraftAsync(draft).ConfigureAwait(false);
+                }
                 catch (Exception ex)
                 {
-                    draftWriteError=ex;
-                    System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => ReportError(ex));
+                    lock (pendingDrafts)
+                    {
+                        if (pendingDrafts.ContainsKey(draft.BattleId)) continue;
+                        failedDrafts[draft.BattleId] = (draft, ex);
+                    }
+                    System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                    {
+                        lock (pendingDrafts)
+                            if (!failedDrafts.TryGetValue(draft.BattleId, out var failure) || failure.Draft != draft) return;
+                        if (SelectedBattle?.Battle.Id == draft.BattleId &&
+                            reviewDrafts.GetValueOrDefault(draft.BattleId) == draft)
+                            ReviewFeedback = Resource("HistoryDraftFailed", "Draft not saved. Try saving the review.");
+                    });
                 }
-            },CancellationToken.None,TaskContinuationOptions.None,TaskScheduler.Default).Unwrap();
+            }
         }
 
         internal async Task FlushReviewDraftsAsync()
         {
-            await draftWrites;
-            if (draftWriteError!=null) { Exception error=draftWriteError; draftWriteError=null; throw error; }
+            // A successful review save deletes its draft. Wait for it to requeue any later edit.
+            await activeReviewSave;
+            await FlushDraftBatchAsync();
+        }
+
+        private async Task FlushDraftBatchAsync()
+        {
+            Task writes;
+            lock (pendingDrafts)
+            {
+                foreach (var failure in failedDrafts.Values.ToArray()) QueueCapturedDraft(failure.Draft);
+                flushBatch?.TrySetResult();
+                writes = draftWrites;
+            }
+            await writes;
+            lock (pendingDrafts)
+                if (failedDrafts.Count > 0) throw failedDrafts.Values.First().Error;
         }
     }
 

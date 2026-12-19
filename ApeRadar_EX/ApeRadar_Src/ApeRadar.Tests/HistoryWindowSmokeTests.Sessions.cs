@@ -12,7 +12,21 @@ public sealed partial class HistoryWindowSmokeTests
     private sealed class SessionBrowserRepository : HistoryPagingTests.ReadRepository
     {
         public int SessionsRead, ComparisonsRead;
-        public bool FailSessionList;
+        public bool FailSessionList, FailSessionDetails, FailComparison;
+        public bool FailDraft, FailSave;
+        public BattleReview? LatestDraft;
+        public override Task SaveReviewDraftAsync(BattleReview draft, CancellationToken cancellationToken = default)
+        {
+            if (FailDraft) throw new IOException("Draft write failure");
+            LatestDraft = draft;
+            return Task.CompletedTask;
+        }
+        public override Task SaveBattleReviewAsync(BattleReview review, CancellationToken cancellationToken = default)
+        {
+            if (FailSave) throw new IOException("Review write failure");
+            LatestDraft = null;
+            return base.SaveBattleReviewAsync(review, cancellationToken);
+        }
         public HistoryQuery? ComparisonQuery;
         public TaskCompletionSource FirstComparison { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ReleaseEarlier { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -60,7 +74,8 @@ public sealed partial class HistoryWindowSmokeTests
             Task.FromResult<BattleSession?>(new BattleSession { Id = 2, Server = "ASIA", AccountId = "1" });
 
         public override Task<IReadOnlyList<BattleRecord>> GetSessionBattlesAsync(long sessionId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<BattleRecord>>(Records.Where(x => x.SessionId == sessionId).ToArray());
+            FailSessionDetails ? throw new IOException("Session details unavailable") :
+                Task.FromResult<IReadOnlyList<BattleRecord>>(Records.Where(x => x.SessionId == sessionId).ToArray());
 
         public override async Task<IReadOnlyList<BattleRecord>> GetBattlesAsync(HistoryQuery query, CancellationToken cancellationToken = default)
         {
@@ -72,6 +87,7 @@ public sealed partial class HistoryWindowSmokeTests
                 FirstComparison.TrySetResult();
                 await ReleaseEarlier.Task;
             }
+            if (FailComparison) throw new IOException("Comparison unavailable");
             return Records.Where(x => x.StartedAt < query.To && query.MatchingShipIds.Contains(x.ShipId)).ToArray();
         }
     }
@@ -88,7 +104,8 @@ public sealed partial class HistoryWindowSmokeTests
         void Wait(Func<bool> condition)
         {
             WaitForUiCondition(condition, TimeSpan.FromSeconds(6), "Session history", () =>
-                $"{vm.StatusText} {vm.ComparisonStatus} sessions {vm.Sessions.Count}, records {vm.SessionBattles.Count}");
+                $"{vm.StatusText} {vm.ComparisonStatus} sessions {vm.Sessions.Count}, records {vm.SessionBattles.Count}, " +
+                $"focus {Keyboard.FocusedElement}, session grid visible {window.SessionBattleGrid.IsVisible}");
             window.UpdateLayout();
         }
         try
@@ -98,8 +115,17 @@ public sealed partial class HistoryWindowSmokeTests
             var from = vm.FromDate;
             Assert.Equal(0, repository.SessionsRead);
             Assert.Equal(0, repository.ComparisonsRead);
+            repository.FailSessionDetails = true;
             window.SessionsTab.IsSelected = true;
-            Wait(() => vm.SessionStats != null && vm.SessionBattles.Count == 5);
+            Wait(() => window.RetrySessionDetailsButton.IsVisible && vm.SessionDetailMessage.Contains("Session details unavailable"));
+            var selected = vm.SelectedSession;
+            Assert.False(window.SessionViews.IsVisible);
+            SaveWindowSnapshot(window, $"history-{language}-session-retry.png");
+            repository.FailSessionDetails = false;
+            window.RetrySessionDetailsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => vm.SessionStats != null && vm.SessionBattles.Count == 5 && window.SessionBattleGrid.IsKeyboardFocusWithin);
+            Assert.Same(selected, vm.SelectedSession);
+            Assert.False(window.RetrySessionDetailsButton.IsVisible);
             Assert.Equal(1, repository.SessionsRead);
             Assert.Equal(0, repository.ComparisonsRead);
             Assert.False(window.HistoryFilters.IsVisible);
@@ -124,21 +150,61 @@ public sealed partial class HistoryWindowSmokeTests
             Wait(() => vm.CanEditBattleReview && window.BackToRecordsButton.IsVisible);
             Assert.Equal(window.FindResource("HistoryBackToSessions"), window.BackToRecordsButton.Content);
             Assert.Same(order[1], vm.SelectedBattle);
-            Assert.Contains("2 / 5", window.BattlePosition.Text);
+            Assert.Equal(string.Format((string)window.FindResource("HistorySessionPosition"), 2, 5), window.BattlePosition.Text);
+            Assert.Empty(vm.StatusText);
+            repository.FailReviewRead = true;
             window.NextBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Same(order[2], vm.SelectedBattle);
-            Wait(() => vm.CanEditBattleReview);
+            Wait(() => window.ReloadBattleButton.IsVisible && window.ReloadBattleButton.IsKeyboardFocusWithin);
+            Assert.False(window.BattleDetailTabs.IsVisible);
+            Assert.False(window.SaveReviewButton.IsEnabled);
+            Assert.True(window.BackToRecordsButton.IsEnabled && window.PreviousBattleButton.IsEnabled);
+            Assert.Empty(vm.BattleDetailAdvancedSummary);
+            Assert.Equal("—", vm.DetailSurvival);
+            Assert.Contains("Review read failed", vm.BattleDetailError);
+            Assert.Empty(window.HistoryStatusText.Text);
+            SaveWindowSnapshot(window, $"history-{language}-detail-retry.png");
+            repository.FailReviewRead = false;
+            window.ReloadBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => vm.CanEditBattleReview && window.BackToRecordsButton.IsKeyboardFocusWithin);
+            Assert.Same(order[2], vm.SelectedBattle);
+            Assert.Equal($"Review {order[2].Battle.Id}", vm.ReviewNote);
+            Assert.False(window.ReloadBattleButton.IsVisible);
             var listRow = vm.Rows.Single(x => x.Battle.Id == order[2].Battle.Id);
             window.DetailFavoriteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(() => listRow.IsFavorite);
-            vm.ReviewNote = "From the session";
+            window.ReviewTab.IsSelected = true;
+            Wait(() => window.ReviewTagBox.IsVisible);
+            Assert.False(window.AddReviewTagButton.IsEnabled);
+            window.ReviewTagBox.Text = "Turn 4";
+            Assert.True(window.AddReviewTagButton.IsEnabled);
+            PressKey(window.ReviewTagBox, Key.Enter);
+            Assert.Empty(window.ReviewTagBox.Text);
+            Assert.Single(vm.ReviewTags, tag => tag.Key == "Turn 4" && tag.IsSelected);
+            window.ReviewNoteBox.Text = "From the session";
+            Assert.Contains(ApplicationCommands.Save.InputGestures.OfType<KeyGesture>(),
+                gesture => gesture.Key == Key.S && gesture.Modifiers == ModifierKeys.Control);
+            Assert.True(ApplicationCommands.Save.CanExecute(null, window.ReviewNoteBox));
+            ApplicationCommands.Save.Execute(null, window.ReviewNoteBox);
+            Wait(() => listRow.NoteSymbol.Length > 0 && window.ReviewHint.Text == (string)window.FindResource("HistoryReviewSaved"));
+            SaveWindowSnapshot(window, $"history-{language}-review-saved.png");
+            window.ReviewNoteBox.Text = "Keep editing";
+            Assert.NotEqual(window.FindResource("HistoryReviewSaved"), window.ReviewHint.Text);
+            repository.FailSave = true;
             window.SaveReviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Wait(() => listRow.NoteSymbol.Length > 0);
+            Wait(() => window.ReviewHint.Text.Contains("Review write failure") && window.SaveReviewButton.IsEnabled);
+            Assert.Equal("Keep editing", window.ReviewNoteBox.Text);
+            Assert.Empty(vm.StatusText);
+            repository.FailSave = false;
+            window.SaveReviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => window.ReviewHint.Text == (string)window.FindResource("HistoryReviewSaved"));
             var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window),
                 Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent };
             window.BackToRecordsButton.RaiseEvent(escape);
             Assert.True(escape.Handled);
             Wait(() => grid.IsKeyboardFocusWithin);
+            Assert.Equal(vm.SessionStats!.Hint, vm.StatusText);
+            Assert.False(ApplicationCommands.Save.CanExecute(null, grid));
             Assert.Same(order[2], grid.SelectedItem);
             Assert.Same(order[2], grid.CurrentItem);
             Assert.True(window.SplitSessionButton.IsEnabled);
@@ -160,9 +226,20 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.DoesNotContain("100%", vm.SessionStats!.Result);
             SaveWindowSnapshot(window, $"history-{language}-comparison-small.png");
 
+            repository.FailComparison = true;
             window.SessionGrid.SelectedIndex = 0;
+            Wait(() => window.RetryComparisonButton.IsVisible && vm.ComparisonStatus.Contains("Comparison unavailable"));
+            Assert.Equal(5, vm.SessionBattles.Count);
+            var summary = vm.SessionStats;
+            SaveWindowSnapshot(window, $"history-{language}-comparison-retry.png");
+            repository.FailComparison = false;
+            window.RetryComparisonButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(() => vm.Insights.Count > 0);
-            Assert.Equal(2, repository.ComparisonsRead);
+            Assert.Same(summary, vm.SessionStats);
+            Assert.Equal(vm.SessionStats!.Hint, window.HistoryStatusText.Text);
+            Assert.False(window.RetryComparisonButton.IsVisible);
+            Wait(() => window.SessionComparisonTab.IsKeyboardFocusWithin);
+            Assert.Equal(3, repository.ComparisonsRead);
             Assert.Equal(vm.SelectedSession!.Session.StartedAt, repository.ComparisonQuery!.To);
             Assert.Equal("101", Assert.Single(repository.ComparisonQuery.MatchingShipIds!));
             Assert.Equal("1", repository.ComparisonQuery.AccountId);
@@ -173,7 +250,7 @@ public sealed partial class HistoryWindowSmokeTests
             SaveWindowSnapshot(window, $"history-{language}-comparison.png");
             window.SessionViews.SelectedIndex = 0;
             window.SessionComparisonTab.IsSelected = true;
-            Assert.Equal(2, repository.ComparisonsRead);
+            Assert.Equal(3, repository.ComparisonsRead);
             window.HistoryTabs.SelectedIndex = 0;
             Wait(() => window.HistoryFilters.IsVisible);
             Assert.Equal(from, vm.FromDate);
@@ -190,11 +267,36 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.Equal(3, repository.SessionsRead);
             Assert.Equal("1", vm.SelectedAccount?.Value);
             Assert.Equal(from, vm.FromDate);
+
+            window.SessionViews.SelectedIndex = 0;
+            vm.SelectedBattle = vm.SessionBattles[0];
+            window.ReviewTab.IsSelected = true;
+            Wait(() => window.ReviewNoteBox.IsVisible && vm.CanSaveReview);
+            repository.FailDraft = true;
+            window.ReviewNoteBox.Text = "Save before closing";
+            window.Close();
+            Wait(() => window.DraftCloseWarning.IsVisible && window.RetryDraftCloseButton.IsKeyboardFocusWithin);
+            Assert.False(window.HistoryContent.IsEnabled);
+            Assert.Contains("Draft write failure", window.DraftCloseReason.Text);
+            Assert.False(ApplicationCommands.Save.CanExecute(null, window.ReviewNoteBox));
+            SaveWindowSnapshot(window, $"history-{language}-draft-close.png");
+            window.KeepEditingButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => window.ReviewNoteBox.IsKeyboardFocusWithin);
+            Assert.Equal("Save before closing", window.ReviewNoteBox.Text);
+            window.ReviewNoteBox.Text = "Latest edit";
+            window.Close();
+            Wait(() => window.DraftCloseWarning.IsVisible);
+            repository.FailDraft = false;
+            window.RetryDraftCloseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => !window.IsLoaded && window.CloseCompletion.IsCompletedSuccessfully);
+            Assert.Equal("Latest edit", repository.LatestDraft?.Note);
         }
         finally
         {
             repository.ReleaseEarlier.TrySetResult();
-            window.Close();
+            repository.FailDraft = false;
+            if (window.DraftCloseWarning.IsVisible) window.RetryDraftCloseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            else if (window.IsLoaded) window.Close();
             services.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
     }

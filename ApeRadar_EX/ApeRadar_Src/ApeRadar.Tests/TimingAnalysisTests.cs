@@ -183,14 +183,13 @@ public sealed class TimingAnalysisTests
             HistoryAnalysisService analysis = new();
             using HistoryViewModel vm = new(repository, analysis, new SessionAnalysisService(analysis),
                 new ImprovementInsightService(analysis), new HistoryPagingTests.IdleTrackingCoordinator(), "Microsoft YaHei");
-            vm.SelectedBattle = new HistoryRowViewModel(repository.Records[0], null, null, null);
+            vm.SelectedBattle = new HistoryRowViewModel(repository.Records[0], null);
             await vm.BattleDetailLoadTask;
-            Assert.Contains("Survival: Sunk", vm.BattleDetailMetrics);
-            Assert.Contains("Survival time: -", vm.BattleDetailMetrics);
+            Assert.Contains("Sunk", vm.BattleDetailAdvancedSummary);
+            Assert.DoesNotContain("Survival time", vm.BattleDamageSummary);
             Assert.DoesNotContain("02:03", vm.BattleDetailAdvancedSummary);
-            Assert.DoesNotContain("NaN", vm.BattleDetailMetrics);
-            Assert.DoesNotContain("Infinity", vm.BattleDetailMetrics);
-            Assert.Equal("—", vm.DetailSurvivalTime);
+            Assert.DoesNotContain("NaN", vm.BattleDamageSummary);
+            Assert.DoesNotContain("Infinity", vm.BattleDamageSummary);
             Assert.Equal("Sunk", vm.DetailSurvival);
         }
         finally { ApeRadar.Properties.Settings.Default.ShowExperimentalReplayMetrics = previous; }
