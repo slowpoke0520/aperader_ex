@@ -648,8 +648,8 @@ public sealed partial class HistoryWindowSmokeTests
             window.RefreshDataGridColumns(mirrored: false);
             RosterPresentationService presentation = new();
             RosterPresentationOptions options = RosterPresentationOptions.FromCurrentSettings();
-            window.DataGridAlliesList.ItemsSource = presentation.CreateRows(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Allied sample {i}", i == 1 ? "0" : "1")), options);
-            window.DataGridEnemiesList.ItemsSource = presentation.CreateRows(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Enemy sample {i}", "2")), options);
+            window.DataGridAlliesList.ItemsSource = presentation.CreateRows(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Allied sample {i}", i == 1 ? "0" : "1", 100 + i)), options);
+            window.DataGridEnemiesList.ItemsSource = presentation.CreateRows(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Enemy sample {i}", "2", 200 + i)), options);
             window.Show();
             window.UpdateLayout();
             window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -682,6 +682,8 @@ public sealed partial class HistoryWindowSmokeTests
                 Assert.Equal(window.DataGridAlliesList.Columns[1].ActualWidth, window.DataGridEnemiesList.Columns[1].ActualWidth, 1);
                 AssertDataGridCellContentsStayInside(window.DataGridAlliesList, width, height);
                 AssertDataGridCellContentsStayInside(window.DataGridEnemiesList, width, height);
+                AssertLegacyMetricWidths(window.DataGridAlliesList);
+                AssertLegacyMetricWidths(window.DataGridEnemiesList);
 
                 if (renderedWidth >= 1900 && height >= 1000)
                 {
@@ -817,8 +819,8 @@ public sealed partial class HistoryWindowSmokeTests
                 ShowInTaskbar = false
             };
             List<Player> players = Enumerable.Range(1, 12)
-                .Select(i => CreateTierPerformancePlayer($"Allied dashboard sample {i}", i == 1 ? "0" : "1"))
-                .Concat(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Enemy dashboard sample {i}", "2")))
+                .Select(i => CreateTierPerformancePlayer($"Allied dashboard sample {i}", i == 1 ? "0" : "1", 100 + i))
+                .Concat(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Enemy dashboard sample {i}", "2", 200 + i)))
                 .ToList();
             // Render every grade, including long English labels, in the actual cells.
             double[] grades = { 500, 900, 1200, 1400, 1600, 1900, 2200, 2600 };
@@ -1238,7 +1240,7 @@ public sealed partial class HistoryWindowSmokeTests
     {
         List<Player> players = Enumerable.Range(0, 24).Select(i =>
         {
-            Player player = CreateTierPerformancePlayer($"Chart sample {i}", i < 12 ? "1" : "2");
+            Player player = CreateTierPerformancePlayer($"Chart sample {i}", i < 12 ? "1" : "2", 300 + i);
             player.AccountWinrate = player.WeightedWinrate = (i < 12 ? 0.35 : 0.30) + i % 12 * 0.025;
             return player;
         }).ToList();
@@ -1975,9 +1977,9 @@ public sealed partial class HistoryWindowSmokeTests
         });
     }
 
-    private static Player CreateTierPerformancePlayer(string name, string relation)
+    private static Player CreateTierPerformancePlayer(string name, string relation, int accountId)
     {
-        return new Player(name, relation, Server.ASIA, WatchStatus.NONE)
+        return new Player(name, accountId.ToString(CultureInfo.InvariantCulture), Server.ASIA, WatchStatus.NONE)
         {
             Relation = relation,
             ShipName = "Sample ship",
@@ -2024,6 +2026,24 @@ public sealed partial class HistoryWindowSmokeTests
 
         Assert.True(scrollViewer.ComputedVerticalScrollBarVisibility == expected,
             $"Roster scrollbar should be {expected} when the grid has {dataGrid.ActualHeight:F1} DIP for {requiredHeight:F1} DIP of rows.");
+    }
+
+    private static void AssertLegacyMetricWidths(DataGrid grid)
+    {
+        var values = FindVisualChildren<TextBlock>(grid)
+            .Where(t => t.IsVisible && t.DataContext is MetricItemViewModel metric && t.Text == metric.DisplayValue)
+            .ToArray();
+        Assert.NotEmpty(values);
+        foreach (var value in values)
+        {
+            var measured = new FormattedText(value.Text, CultureInfo.CurrentCulture, value.FlowDirection,
+                new Typeface(value.FontFamily, value.FontStyle, value.FontWeight, value.FontStretch),
+                value.FontSize, value.Foreground, null, TextOptions.GetTextFormattingMode(value),
+                VisualTreeHelper.GetDpi(value).PixelsPerDip);
+            double width = Math.Min(value.ActualWidth, System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(value).Width);
+            Assert.True(width + 1 >= measured.Width,
+                $"Legacy metric '{value.Text}' needs {measured.Width:0.#} DIP but has {width:0.#} in {grid.Name}.");
+        }
     }
 
     private static void AssertDataGridCellContentsStayInside(DataGrid dataGrid, double width, double height)
