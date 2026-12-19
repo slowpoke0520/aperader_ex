@@ -6,6 +6,9 @@ namespace ApeRadar.Models
     // PlayerDataSnapshot keeps the existing flat JSON cache shape.
     internal class PlayerStatistics
     {
+        internal static bool IsValid(double value, bool winrate = false) =>
+            double.IsFinite(value) && value >= 0 && (!winrate || value <= 1);
+
         public double Wins { get; set; }
         public double Wins_Solo { get; set; }
         public double Wins_Div2 { get; set; }

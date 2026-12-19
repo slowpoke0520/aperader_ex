@@ -208,8 +208,8 @@ namespace ApeRadar.ViewModels
         private static string Format(double value, string format) =>
             RosterStatistic.Format(value, format);
 
-        private bool Available(double value, RosterMetricKind kind = RosterMetricKind.Neutral) => RosterStatistic.IsAvailable(value, kind, Player.IsHidden);
-        private double Value(double value, RosterMetricKind kind = RosterMetricKind.Neutral) => RosterStatistic.Value(value, kind, Player.IsHidden);
+        private bool Available(double value, RosterMetricKind kind = RosterMetricKind.Neutral) => Player.VisibleValue(value, kind == RosterMetricKind.Winrate).HasValue;
+        private double Value(double value, RosterMetricKind kind = RosterMetricKind.Neutral) => Player.VisibleValue(value, kind == RosterMetricKind.Winrate) ?? -1;
 
         private static string Text(string resourceKey, string fallback) =>
             System.Windows.Application.Current?.TryFindResource(resourceKey) as string ?? fallback;

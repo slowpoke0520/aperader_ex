@@ -1,8 +1,6 @@
 using ApeRadar.ViewModels;
 using ApeRadar.History;
 using ApeRadar.Utils;
-using LiveChartsCore.SkiaSharpView.Painting;
-using SkiaSharp;
 using System;
 using System.Linq;
 using System.Windows;
@@ -50,13 +48,8 @@ namespace ApeRadar
                     ReplayPathButton.Visibility = Visibility.Collapsed;
                 }
             };
-            HistoryChart.Tooltip = new ShipAwareChartTooltip();
+            ShipAwareChartTooltip.Attach(HistoryChart);
             string chartFontFamily = ChartFontUtils.Resolve(HistoryChart.FontFamily);
-            HistoryChart.TooltipTextPaint = new SolidColorPaint
-            {
-                Color = SKColors.Black,
-                FontFamily = chartFontFamily
-            };
             viewModel = new HistoryViewModel(
                 historyServices.Repository,
                 historyServices.Analysis,

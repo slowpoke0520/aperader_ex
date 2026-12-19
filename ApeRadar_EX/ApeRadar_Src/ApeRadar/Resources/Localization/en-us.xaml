@@ -837,6 +837,7 @@
     <system:String x:Key="RosterBadgeCachedTip">Cached statistics may be out of date.</system:String>
     <system:String x:Key="RosterBadgeSealClubCompact">SC</system:String>
     <system:String x:Key="RosterBadgeSealClub">Seal clubbing</system:String>
+    <system:String x:Key="RosterBadgeSealClubMissingTip">The cached result flags a difference between tiers. A breakdown is unavailable.</system:String>
     <system:String x:Key="RosterBadgeSealClubTip">Low tiers (I–V): {0:0} battles, {1:P1} win rate, PR {2:0}; high tiers (VIII–XI): {3:0} battles, {4:P1} win rate, PR {5:0}. This badge appears only when every strict condition is met.</system:String>
     <system:String x:Key="RosterBadgeLoading">Loading</system:String>
     <system:String x:Key="RosterRecentEncounterPreview">Met recently {0} times</system:String>
@@ -1019,6 +1020,11 @@
     <system:String x:Key="RemoveNoteBody">Clear the note for {0}? This cannot be undone.</system:String>
     <system:String x:Key="RemoveNoteAccept">Clear note</system:String>
     <system:String x:Key="ConfirmDismiss">Cancel</system:String>
+    <system:String x:Key="ChartMetricHint">Changes the charts for this battle only. The roster and summary keep their settings.</system:String>
+    <system:String x:Key="ChartWaitingForBattle">Join a battle or open a replay to see both teams’ win rates.</system:String>
+    <system:String x:Key="ChartMissingMetric">No valid results for this metric. Try the other win rate above.</system:String>
+    <system:String x:Key="ChartMissingAll">No win rates are available. Retry failed players in the roster or open another replay.</system:String>
+    <system:String x:Key="ChartSample">Valid players   Allies {0}/{1}   ·   Enemies {2}/{3}</system:String>
     <system:String x:Key="ChartDensityGuide">Win rate distribution · Peaks show where more players cluster</system:String>
     <system:String x:Key="DashboardPoints">pp</system:String>
     <system:String x:Key="DashboardWait">Waiting for a battle</system:String>

@@ -95,7 +95,13 @@ namespace ApeRadar.Models
                 NotifyPropertyChanged();
             }
         }
-        public double PlotXPosition { get; set; }
+
+        internal bool CanShowStatistics => !IsHidden && !Availability.IsUnavailable;
+        internal double? VisibleValue(double value, bool winrate = false) =>
+            CanShowStatistics && IsValid(value, winrate) ? value : null;
+
+        internal double? VisibleWinrate(bool weighted) =>
+            VisibleValue(weighted ? WeightedWinrate : AccountWinrate, winrate: true);
 
         public Player(string Name, Server Server, string Relation, string ShipID)
         {
@@ -168,7 +174,6 @@ namespace ApeRadar.Models
             RecentEncounterCount = 0;
             IsFixedTeammate = false;
             WatchStatus = WatchStatus.NONE;
-            PlotXPosition = -1;
         }
 
         public Player(string Name, string ID, Server Server, WatchStatus WatchStatus)

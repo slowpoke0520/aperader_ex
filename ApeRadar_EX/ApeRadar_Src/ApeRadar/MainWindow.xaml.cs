@@ -21,9 +21,6 @@ using ApeRadar.Utils;
 using ApeRadar.History;
 using ApeRadar.Services;
 
-using LiveChartsCore.SkiaSharpView;
-using LiveChartsCore.SkiaSharpView.Painting;
-using SkiaSharp;
 using System.Globalization;
 using System.Threading;
 using ApeRadar.ViewModels;
@@ -97,6 +94,7 @@ namespace ApeRadar
         }
 
         public RosterStatusViewModel RosterStatus { get; } = new();
+        internal BattleAnalysisCharts Analysis => useDashboardInterface ? DashboardView.Charts : LegacyCharts;
         internal BattleDashboardViewModel Dashboard => dashboard;
         internal HistoryServices HistoryServices => historyServices;
 
@@ -112,17 +110,6 @@ namespace ApeRadar
             ComboBoxLanguage.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemLanguageSimplifiedChinese"), Value = "ZH_CN" });
             ComboBoxLanguage.SelectedValue = Properties.Settings.Default.Language;
             ComboBoxLanguage.SelectionChanged += ComboBoxLanguage_SelectionChanged;
-
-            ComboBoxChartType.SelectionChanged -= ComboBoxChartType_SelectionChanged;
-            ComboBoxChartType.Items.Clear();
-            ComboBoxChartType.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemChartTypeShipTypeAndShipTierAndWinrateDescending"), Value = "0" });
-            ComboBoxChartType.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemChartTypeShipTierAndShipTypeAndWinrateDescending"), Value = "1" });
-            ComboBoxChartType.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemChartTypeShipTypeAndWinrateDescending"), Value = "2" });
-            ComboBoxChartType.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemChartTypeShipTierAndWinrateDescending"), Value = "3" });
-            ComboBoxChartType.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemChartTypeWinrateDescending"), Value = "4" });
-            ComboBoxChartType.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemChartTypeWinrateAscending"), Value = "5" });
-            ComboBoxChartType.SelectedValue = Properties.Settings.Default.WinrateChartType;
-            ComboBoxChartType.SelectionChanged += ComboBoxChartType_SelectionChanged;
 
             ComboBoxMirrored.SelectionChanged -= ComboBoxMirrored_SelectionChanged;
             ComboBoxMirrored.Items.Clear();
@@ -154,6 +141,7 @@ namespace ApeRadar
             if (DataContext is Battlefield)
             {
                 RefreshPlayerList();
+                Analysis.SetBattle(DataContext as Battlefield);
                 RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
             }
             if (useDashboardInterface) DashboardView.RefreshLocalizedSelectors();
@@ -165,18 +153,8 @@ namespace ApeRadar
             ClosePlayerDetail();
             // Sort the complete snapshots before notifying WPF. Moving rows mid-replacement
             // interleaves two battles in the sorted view and causes unnecessary row recycling.
-            alliesRosterRows.ReplaceWith(PlayerRosterRowComparer.Sorted(allies, sorting));
-            enemiesRosterRows.ReplaceWith(PlayerRosterRowComparer.Sorted(enemies, sorting));
-        }
-
-        private void SwitchWinrateChartType(int chartType)
-        {
-            if (this.DataContext is not Battlefield battlefield)
-            {
-                return;
-            }
-            WinrateChart.Series = ChartUtils.GetWinrateChartSeries(battlefield, chartType);
-            WinrateChart.Sections = ChartUtils.GetWinrateChartSections(battlefield, chartType);
+            alliesRosterRows.ReplaceWith(RosterPresentationService.SortedRows(allies, sorting));
+            enemiesRosterRows.ReplaceWith(RosterPresentationService.SortedRows(enemies, sorting));
         }
 
         internal void RefreshDataGridColumns(bool mirrored)
@@ -348,7 +326,8 @@ namespace ApeRadar
             DashboardView.SortModeChanged += DashboardSortModeChanged;
             DashboardView.LanguageChanged += DashboardLanguageChanged;
             DashboardView.PlayerActionRequested += DashboardPlayerActionRequested;
-            WinrateChart.Tooltip = new ShipAwareChartTooltip();
+            Analysis.Initialize(RosterStatus, runtimeEnabled);
+            Analysis.OpenReplay.Click += BtnOpen_Click;
             detailPopup = new PlayerDetailPopupController<PlayerRosterRowViewModel>(
                 PlayerDetailPopup, PlayerDetailCardBorder, PlayerDetailCardContent, this, DataGridAlliesList, DataGridEnemiesList,
                 row => row.Detail, keepOpenWhileOverRow: false);
@@ -452,13 +431,6 @@ namespace ApeRadar
                 _ = CheckForStartupUpdates();
             }
 
-            string chartFontFamily = ChartFontUtils.Resolve(WinrateChart.FontFamily);
-            WinrateChart.TooltipTextPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily };
-            WinrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
-            WinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
-            KDEChart.XAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, SeparatorsPaint = new SolidColorPaint(ChartUtils.GridLineColor), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
-            KDEChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
-
             SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
             RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
 
@@ -516,16 +488,18 @@ namespace ApeRadar
         {
             analysisDrawerOpen = !analysisDrawerOpen;
             UpdateResponsiveLayout();
-            if (analysisDrawerOpen)
-            {
-                ChartUtils.EnsureLoaded(WinrateChart);
-                ChartUtils.EnsureLoaded(KDEChart);
-            }
+            if (!analysisDrawerOpen) BtnToggleAnalysis.Focus();
         }
 
         private void MainWindowGrid_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.Key != Key.Escape) return;
+            if (Analysis.IsVisible && e.OriginalSource is ComboBox { IsDropDownOpen: true } selector)
+            {
+                selector.IsDropDownOpen = false;
+                e.Handled = true;
+                return;
+            }
             if (NotificationPopup.IsOpen)
             {
                 NotificationPopup.IsOpen = false;
@@ -575,13 +549,8 @@ namespace ApeRadar
             if (gridHeight <= 0) gridHeight = Math.Max(0, ActualHeight - 155);
 
             double contentWidth = MainContentGrid.ActualWidth > 0 ? MainContentGrid.ActualWidth : Math.Max(0, ActualWidth - 20);
-            bool analysisVisible = analysisDrawerOpen;
-            AnalysisPanel.Visibility = analysisVisible ? Visibility.Visible : Visibility.Collapsed;
-            AnalysisHostColumn.Width = new GridLength(0);
-            Grid.SetColumn(AnalysisPanel, 0);
-            Grid.SetColumnSpan(AnalysisPanel, 2);
-            AnalysisPanel.Width = Math.Min(420, Math.Max(300, contentWidth - 16));
-            BtnToggleAnalysis.FontWeight = analysisVisible ? FontWeights.SemiBold : FontWeights.Normal;
+            AnalysisPanel.Visibility = analysisDrawerOpen ? Visibility.Visible : Visibility.Collapsed;
+            BtnToggleAnalysis.FontWeight = analysisDrawerOpen ? FontWeights.SemiBold : FontWeights.Normal;
 
             double teamGridWidth = Math.Max(0, (contentWidth - 8) / 2);
             RosterFitInput fitInput = new(
@@ -783,20 +752,19 @@ namespace ApeRadar
         private void ApplyBattlefieldToUI(Battlefield battlefield, bool loadCompleted = true)
         {
             DataContext = battlefield;
+            Analysis.SetBattle(battlefield);
             string output = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);
             if (useDashboardInterface)
             {
                 DashboardView.CloseTransientUi();
                 dashboard.Update(battlefield, loadCompleted, currentDashboardMetadata);
-                DashboardView.UpdateBattlefield(battlefield, output);
+                DashboardView.DashboardOutputText.Text = output;
             }
             else
             {
                 RefreshRosterRows(battlefield);
                 UpdateResponsiveLayout();
                 TxtOutputText.Text = output;
-                SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
-                KDEChart.Series = ChartUtils.GetKDEChartSeries(battlefield);
             }
             if (runtimeEnabled && loadCompleted && Properties.Settings.Default.OutputTextAutoCopy && Properties.Settings.Default.OutputTextUnlock)
                 Clipboard.SetDataObject(output);
@@ -836,6 +804,7 @@ namespace ApeRadar
             _ = InitializeHistoryAsync();
             RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
             RefreshPlayerList();
+            Analysis.SetBattle(DataContext as Battlefield, resetMetric: true);
             if (useDashboardInterface) DashboardView.RefreshLocalizedSelectors();
         }
 
@@ -1229,13 +1198,6 @@ namespace ApeRadar
             SwitchSorting(Properties.Settings.Default.PlayerListSortBy, allies, enemies);
         }
 
-        private void ComboBoxChartType_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            Properties.Settings.Default.WinrateChartType = Convert.ToInt32(ComboBoxChartType.SelectedValue);
-            Properties.Settings.Default.Save();
-            SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
-        }
-
         private void ComboBoxMirrored_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             Properties.Settings.Default.EnemiesDisplayMirrored = Convert.ToBoolean(ComboBoxMirrored.SelectedValue);
@@ -1253,6 +1215,7 @@ namespace ApeRadar
 
         private void PlayerNamesVisibilityChanged(object? sender, PropertyChangedEventArgs e)
         {
+            Analysis.DismissTooltip();
             if (DataContext is not Battlefield battlefield) return;
             // Refresh the on-screen text without reloading statistics or writing to the clipboard.
             string output = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);

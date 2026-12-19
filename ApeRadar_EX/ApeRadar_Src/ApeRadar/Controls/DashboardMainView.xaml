@@ -7,7 +7,6 @@
              xmlns:utils="clr-namespace:ApeRadar.Utils"
              xmlns:cvt="clr-namespace:ApeRadar.Utils.Converters"
              xmlns:p="clr-namespace:ApeRadar.Properties"
-             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
              x:Name="Root" UseLayoutRounding="True" SnapsToDevicePixels="True"
              PreviewKeyDown="Root_PreviewKeyDown" SizeChanged="Root_SizeChanged">
     <UserControl.Resources>
@@ -754,9 +753,7 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="3*"/>
-                        <RowDefinition Height="1*"/>
-                        <RowDefinition Height="92"/>
+                        <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <StackPanel>
                         <DockPanel Margin="0,0,0,8">
@@ -772,21 +769,17 @@
                         <TextBlock Text="{Binding Summary.Destroyer.AllySummaryText}" Foreground="{StaticResource DashboardBlue}" FontSize="12" TextWrapping="Wrap" Visibility="{Binding Summary.Destroyer.IsVisible, Converter={StaticResource BoolToVisibility}}"/>
                         <TextBlock Text="{Binding Summary.Destroyer.EnemySummaryText}" Foreground="{StaticResource DashboardRed}" FontSize="12" TextWrapping="Wrap" Visibility="{Binding Summary.Destroyer.IsVisible, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
-                    <Border Grid.Row="1" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" x:Name="ChartHeading" Foreground="{StaticResource HeadingBrush}"
-                                       FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <lvc:CartesianChart x:Name="DashboardWinrateChart" TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest"/>
-                        </DockPanel>
-                    </Border>
-                    <Border Grid.Row="2" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource ChartDensityGuide}" Foreground="{StaticResource DashboardMuted}" TextWrapping="Wrap" FontSize="12"/>
-                            <lvc:CartesianChart x:Name="DashboardKdeChart"/>
-                        </DockPanel>
-                    </Border>
-                    <TextBox Grid.Row="3" x:Name="DashboardOutputText" Margin="0,8,0,0" Padding="9,6" TextWrapping="Wrap"
-                             Background="{StaticResource SurfaceMutedBrush}" VerticalScrollBarVisibility="Auto" IsReadOnly="True"/>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <Grid MinHeight="372">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="92"/>
+                            </Grid.RowDefinitions>
+                            <controls:BattleAnalysisCharts x:Name="Charts"/>
+                            <TextBox Grid.Row="1" x:Name="DashboardOutputText" Margin="0,8,0,0" Padding="9,6" TextWrapping="Wrap"
+                                 Background="{StaticResource SurfaceMutedBrush}" VerticalScrollBarVisibility="Auto" IsReadOnly="True"/>
+                        </Grid>
+                    </ScrollViewer>
                 </Grid>
             </Border>
         </Grid>

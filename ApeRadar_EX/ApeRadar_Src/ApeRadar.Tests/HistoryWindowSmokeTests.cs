@@ -46,7 +46,7 @@ public sealed partial class HistoryWindowSmokeTests
                         {
                             Source = new Uri("/ApeRadar;component/Resources/Styles/ModernLight.xaml", UriKind.Relative)
                         });
-                        // Opt-in isolation for history layout checks. Normal test runs keep every
+                    // Opt-in isolation for history layout checks. Normal test runs keep every
                         // main-window, dashboard and real-pointer regression below.
                         if (Environment.GetEnvironmentVariable("APERADAR_HISTORY_LAYOUT_ONLY") == "1")
                         {
@@ -165,6 +165,8 @@ public sealed partial class HistoryWindowSmokeTests
                     Assert.Equal(!window.SessionsTab.IsSelected, window.HistoryFilters.IsVisible);
                     Assert.Equal(!window.SessionsTab.IsSelected, window.ClearHistoryFilters.IsVisible);
                     Assert.Equal(!window.SessionsTab.IsSelected, window.TrendSummaryCards.IsVisible);
+                    if (window.HistoryChart.IsVisible)
+                        Assert.IsType<ShipAwareChartTooltip>(window.HistoryChart.Tooltip);
                     foreach (ComboBox combo in FindVisualChildren<ComboBox>(window).Where(c => c.IsVisible && c.SelectedItem != null))
                         AssertSelectorText(combo);
                     SaveSnapshotIfRequested(window, language, width, height, tab);
@@ -1149,11 +1151,11 @@ public sealed partial class HistoryWindowSmokeTests
 
     private static void ValidateLegacySummaryAvailability(MainWindow window)
     {
-        string[] paths = { "AllyAvgAccountWinrate", "EnemyAvgAccountWinrate", "AllyAvgBattleCount", "EnemyAvgBattleCount" };
+        string[] paths = { "AllyAvgAccountWinrate", "EnemyAvgAccountWinrate", "AllyAvgBattleCount", "EnemyAvgBattleCount", "AllyAvgPR", "EnemyAvgPR" };
         TextBlock[] metrics = FindVisualChildren<TextBlock>(window)
             .Where(text => paths.Contains(text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path?.Path))
             .ToArray();
-        Assert.Equal(4, metrics.Length);
+        Assert.Equal(paths.Length, metrics.Length);
         object previousContext = window.DataContext;
         try
         {
@@ -1162,6 +1164,7 @@ public sealed partial class HistoryWindowSmokeTests
                 Battlefield battlefield = (Battlefield)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Battlefield));
                 battlefield.AllyAvgAccountWinrate = battlefield.EnemyAvgAccountWinrate = value;
                 battlefield.AllyAvgBattleCount = battlefield.EnemyAvgBattleCount = value < 0 ? -1 : 5000 * value;
+                battlefield.AllyAvgPR = battlefield.EnemyAvgPR = battlefield.AllyAvgBattleCount;
                 window.DataContext = battlefield;
                 window.UpdateLayout();
                 foreach (TextBlock metric in metrics)
@@ -1208,6 +1211,8 @@ public sealed partial class HistoryWindowSmokeTests
 
     private static void ValidateBattleChartRendering(MainWindow window, string language, bool dashboard)
     {
+        int previousMode = window.Analysis.ChartType.SelectedIndex;
+        int previousMetric = window.Analysis.Metric.SelectedIndex;
         bool previousTopmost = window.Topmost;
         double previousWidth = window.Width, previousHeight = window.Height;
         double previousMinWidth = window.MinWidth, previousMinHeight = window.MinHeight;
@@ -1229,6 +1234,9 @@ public sealed partial class HistoryWindowSmokeTests
         }
         finally
         {
+            window.Analysis.SetBattle(window.DataContext as Battlefield);
+            window.Analysis.ChartType.SelectedIndex = previousMode;
+            window.Analysis.Metric.SelectedIndex = previousMetric;
             window.MinWidth = previousMinWidth;
             window.MinHeight = previousMinHeight;
             window.Width = previousWidth;
@@ -1251,21 +1259,60 @@ public sealed partial class HistoryWindowSmokeTests
         battlefield.Allies = players.Take(12).ToList();
         battlefield.Enemies = players.Skip(12).ToList();
         FrameworkElement panel = dashboard ? window.DashboardView.AnalysisDrawer : window.AnalysisPanel;
-        var winrate = dashboard ? window.DashboardView.DashboardWinrateChart : window.WinrateChart;
-        var kde = dashboard ? window.DashboardView.DashboardKdeChart : window.KDEChart;
+        var settings = ApeRadar.Properties.Settings.Default;
+        var charts = window.Analysis;
+        var winrate = charts.Winrate;
+        var kde = charts.Distribution;
         Button toggle = dashboard
             ? Assert.IsType<Button>(FindVisualParent<Button>(window.DashboardView.NavAnalysisText))
             : window.BtnToggleAnalysis;
 
         // Data arrives while the drawer is closed, as it does for an actual roster load.
-        winrate.Series = ChartUtils.GetWinrateChartSeries(battlefield, 0);
-        kde.Series = ChartUtils.GetKDEChartSeries(battlefield);
+        Assert.Equal(6, charts.ChartType.Items.Count);
+        charts.SetBattle(battlefield);
+        charts.ChartType.SelectedIndex = 0;
+        charts.Metric.SelectedIndex = 0;
         toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         window.UpdateLayout();
         foreach (string team in new[] { "LabelAllies", "LabelEnemies" })
             Assert.Contains(FindVisualChildren<TextBlock>(panel), label => label.IsVisible && label.Text == (string)window.FindResource(team));
         AssertChartPixels(panel, winrate, dashboard ? "Dashboard winrate" : "Legacy winrate");
         AssertChartPixels(panel, kde, dashboard ? "Dashboard distribution" : "Legacy distribution");
+        var tooltip = Assert.IsType<ShipAwareChartTooltip>(winrate.Tooltip);
+        var core = Assert.IsAssignableFrom<LiveChartsCore.Chart<LiveChartsCore.SkiaSharpView.Drawing.SkiaSharpDrawingContext>>(winrate.CoreChart);
+        Assert.Same(tooltip, core.Tooltip);
+        var point = winrate.Series.First().Fetch(core).First();
+        Player sample = Assert.IsType<WinratePoint>(point.Context.DataSource).Player;
+        string[] PopupText() => PresentationSource.CurrentSources.OfType<PresentationSource>()
+            .Select(source => source.RootVisual).OfType<FrameworkElement>()
+            .Where(root => root is not Window)
+            .SelectMany(root => FindVisualChildren<TextBlock>(root)).Select(label => label.Text).ToArray();
+        bool showNames = settings.PlayerNamesVisibility;
+        try
+        {
+            settings.PlayerNamesVisibility = true;
+            tooltip.Show(new[] { point }, core);
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Assert.Contains(TextUtils.PlayerHeading(sample), PopupText());
+            Assert.Null(System.Windows.Input.Mouse.Captured);
+            settings.PlayerNamesVisibility = false;
+            Assert.DoesNotContain(PopupText(), text => text.Contains(sample.Name));
+            tooltip.Show(new[] { point }, core);
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Assert.Contains("******", PopupText());
+            Assert.DoesNotContain(PopupText(), text => text.Contains(sample.Name));
+        }
+        finally
+        {
+            tooltip.Hide();
+            settings.PlayerNamesVisibility = showNames;
+        }
+        AssertSelectorText(charts.Metric);
+        AssertSelectorText(charts.ChartType);
+        charts.ChartType.IsDropDownOpen = true;
+        PressKey(charts.ChartType, System.Windows.Input.Key.Escape);
+        Assert.False(charts.ChartType.IsDropDownOpen);
+        Assert.True(panel.IsVisible);
         if (dashboard && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APERADAR_UI_SNAPSHOT_DIR")))
         {
             PumpDispatcher(TimeSpan.FromMilliseconds(900));
@@ -1277,17 +1324,81 @@ public sealed partial class HistoryWindowSmokeTests
         window.UpdateLayout();
         AssertChartPixels(panel, winrate, "Reopened winrate");
         AssertChartPixels(panel, kde, "Reopened distribution");
-        winrate.Series = ChartUtils.GetWinrateChartSeries(battlefield, 4);
+        var density = kde.Series;
+        foreach (int mode in new[] { 1, 2, 3, 5, 4 })
+        {
+            charts.ChartType.SelectedIndex = mode;
+            Assert.Equal(mode, settings.WinrateChartType);
+            Assert.All(winrate.Series, series => Assert.Equal(mode >= 4, series is LiveChartsCore.SkiaSharpView.LineSeries<WinratePoint>));
+            Assert.Same(density, kde.Series);
+        }
         AssertChartPixels(panel, winrate, "Line winrate");
         battlefield.Allies[0].AccountWinrate = battlefield.Allies[0].WeightedWinrate = 0;
         battlefield.Enemies[0].AccountWinrate = battlefield.Enemies[0].WeightedWinrate = 1;
         battlefield.Enemies[1].AccountWinrate = battlefield.Enemies[1].WeightedWinrate = -1;
-        winrate.Series = ChartUtils.GetWinrateChartSeries(battlefield, 0);
-        kde.Series = ChartUtils.GetKDEChartSeries(battlefield);
+        charts.ChartType.SelectedIndex = 0;
+        charts.SetBattle(battlefield);
+        window.UpdateLayout();
         AssertChartPixels(panel, winrate, "Reloaded winrate with boundary and missing values");
         AssertChartPixels(panel, kde, "Reloaded distribution with boundary and missing values");
-        toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Contains("11/12", charts.Coverage.Text);
+        int preference = settings.WinrateTypeUsed;
+        foreach (var player in players) player.WeightedWinrate = -1;
+        charts.Metric.SelectedIndex = 1;
         window.UpdateLayout();
+        Assert.Equal(preference, settings.WinrateTypeUsed);
+        Assert.True(charts.Empty.IsVisible);
+        Assert.False(winrate.IsVisible);
+        Assert.False(charts.OpenReplay.IsVisible);
+        Assert.Equal(window.FindResource("ChartMissingMetric"), charts.EmptyHint.Text);
+        charts.Metric.SelectedIndex = 0;
+        window.UpdateLayout();
+        AssertChartPixels(panel, winrate, "Account chart after missing weighted data");
+        AssertChartPixels(panel, kde, "Account distribution after missing weighted data");
+
+        window.MinWidth = 800;
+        window.MinHeight = 500;
+        window.Width = 800;
+        window.Height = 500;
+        window.UpdateLayout();
+        Assert.True(charts.Metric.IsVisible && charts.ChartType.IsVisible);
+        Assert.True(winrate.ActualHeight > 90 && kde.ActualHeight > 50);
+        string style = dashboard ? "Dashboard" : "Legacy";
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APERADAR_UI_SNAPSHOT_DIR")))
+        {
+            PumpDispatcher(TimeSpan.FromMilliseconds(450));
+            SaveWindowSnapshot(window, $"analysis-{style}-{language}-small.png");
+        }
+
+        var scroll = Assert.IsType<ScrollViewer>(FindVisualParent<ScrollViewer>(charts));
+        scroll.ScrollToEnd();
+        window.UpdateLayout();
+        Assert.InRange(kde.TranslatePoint(new Point(0, kde.ActualHeight), panel).Y, 0, panel.ActualHeight + 1);
+        scroll.ScrollToHome();
+        window.UpdateLayout();
+        foreach (var player in players) player.AccountWinrate = -1;
+        charts.SetBattle(battlefield);
+        window.UpdateLayout();
+        Assert.Equal(window.FindResource("ChartMissingAll"), charts.EmptyHint.Text);
+        Assert.True(charts.OpenReplay.IsVisible);
+        var state = window.RosterStatus;
+        var oldState = state.State;
+        string oldText = state.Text;
+        state.Set(RosterLoadState.Metadata, "Reading");
+        window.UpdateLayout();
+        Assert.Equal(window.FindResource("RosterStatusMetadata"), charts.EmptyHint.Text);
+        Assert.False(charts.OpenReplay.IsVisible);
+        state.Set(oldState, oldText);
+        charts.SetBattle(null);
+        window.UpdateLayout();
+        Assert.Empty(winrate.Series);
+        Assert.Empty(kde.Series);
+        Assert.True(charts.OpenReplay.IsVisible);
+        Assert.Equal(window.FindResource("ChartWaitingForBattle"), charts.EmptyHint.Text);
+        PressKey(charts.ChartType, System.Windows.Input.Key.Escape);
+        window.UpdateLayout();
+        Assert.False(panel.IsVisible);
+        Assert.True(toggle.IsKeyboardFocusWithin);
     }
 
     private static void AssertChartPixels(FrameworkElement panel, FrameworkElement chart, string description)
@@ -1728,6 +1839,7 @@ public sealed partial class HistoryWindowSmokeTests
         string expected = combo.SelectedItem switch
         {
             ListItem item => item.Content.ToString() ?? "",
+            ComboBoxItem item => item.Content.ToString() ?? "",
             HistoryFilterOption item => item.Display,
             _ => combo.SelectedItem?.ToString() ?? ""
         };

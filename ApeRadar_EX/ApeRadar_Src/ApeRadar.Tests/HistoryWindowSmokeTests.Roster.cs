@@ -152,6 +152,13 @@ public sealed partial class HistoryWindowSmokeTests
             settings.WinrateTypeUsed = 1;
             settings.OutputTextTemplateGeneralStatistics = "{AllyUnicumCount}|{AllyApeList}|{AllyHiddenList}|{EnemyUnicumCount}";
             Assert.Equal($"3|{window.FindResource("StringNone")}|Iowa(Wave)|3", TextUtils.GenerateGeneralStatisticsOutputText(battle));
+            battle.AllyAvgAccountWinrate = battle.EnemyAvgPR = 0;
+            battle.AllyAvgWeightedWinrate = battle.EnemyAvgBattleCount = battle.AllyAvgPR = -1;
+            settings.OutputTextTemplateGeneralStatistics = "{AllyAvgAccountWinrate}|{AllyAvgWeightedWinrate}|{EnemyAvgBattles}|{AllyAvgPR}|{EnemyAvgPR}";
+            Assert.Equal($"{0d:p2}|—|—|—|0", TextUtils.GenerateGeneralStatisticsOutputText(battle));
+            settings.OutputTextTemplateParticularPlayerStatistics = "{AccountWinrate}|{WeightedWinrate}|{AccountBattles}|{ShipWinrate}|{PR}";
+            Assert.Equal("—|—|—|—|—", TextUtils.GenerateParticularPlayerStatisticsOutputText(hidden));
+            Assert.Equal($"{0.45:p2}|{0.7:p2}|10|—|—", TextUtils.GenerateParticularPlayerStatisticsOutputText(ally));
             string line = new('中', 140);
             Assert.Equal(line, TextUtils.SplitOutputText(line));
             Assert.Equal(line + "\n\n" + line, TextUtils.SplitOutputText(line + line));
@@ -162,7 +169,7 @@ public sealed partial class HistoryWindowSmokeTests
             window.DataContext = context;
             before.Restore(settings, new[] { "OutputTextTemplateGeneralStatistics", "OutputTextDelimiter", "OutputTextShortMode",
                 "OutputTextExcludeSelf", "ApeWinrateThreshold", "ApeBattleCountThreshold", "UnicumWinrateThreshold",
-                "UnicumBattleCountThreshold", "WinrateTypeUsed", "PlayerNamesVisibility" });
+                "UnicumBattleCountThreshold", "WinrateTypeUsed", "PlayerNamesVisibility", "OutputTextTemplateParticularPlayerStatistics" });
             output.Text = previousText;
         }
     }

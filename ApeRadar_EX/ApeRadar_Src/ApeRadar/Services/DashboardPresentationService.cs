@@ -49,7 +49,7 @@ namespace ApeRadar.Services
             bool loadCompleted,
             int sortMode)
         {
-            var baseRows = PlayerRosterRowComparer.Sorted(rosterPresentationService.CreateRows(players, options), sortMode);
+            var baseRows = RosterPresentationService.SortedRows(rosterPresentationService.CreateRows(players, options), sortMode);
             return baseRows.Select((row, index) => new DashboardPlayerRowViewModel(index + 1, row, context, loadCompleted)).ToArray();
         }
 
