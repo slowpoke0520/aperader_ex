@@ -62,12 +62,7 @@ internal static class PlayerDetailCardLayoutAssertions
             Width = 560, Padding = new Thickness(10), BorderThickness = new Thickness(1),
             Language = XmlLanguage.GetLanguage(language),
             Background = (Brush)Application.Current.FindResource("SurfaceBrush"),
-            Child = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = card
-            }
+            Child = card
         };
         TextOptions.SetTextFormattingMode(border, TextFormattingMode.Display);
         Border host = new() { Child = border };

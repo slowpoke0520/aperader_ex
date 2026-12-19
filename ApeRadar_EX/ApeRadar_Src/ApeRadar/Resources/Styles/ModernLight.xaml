@@ -83,6 +83,31 @@
 
     <CubicEase x:Key="EaseOut" EasingMode="EaseOut"/>
     <SolidColorBrush x:Key="ButtonInk" Color="#205CAD"/>
+    <!-- The cell already participates in grid keyboard navigation. Keep one tab stop per cell. -->
+    <Style x:Key="RosterDetailButton" TargetType="Button">
+        <Setter Property="Command" Value="{x:Static ApplicationCommands.Properties}"/>
+        <Setter Property="CommandParameter" Value="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}}"/>
+        <Setter Property="AutomationProperties.Name" Value="{DynamicResource DetailOpen}"/>
+        <Setter Property="AutomationProperties.HelpText" Value="{DynamicResource DetailPinHint}"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                        <Border x:Name="Underline" Height="1" VerticalAlignment="Bottom" Background="{StaticResource PrimaryBrush}" Visibility="Hidden"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Underline" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
         <Setter Property="FontSize" Value="13"/>

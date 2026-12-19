@@ -275,12 +275,16 @@ namespace ApeRadar.Utils
             return outputText;
         }
 
+        internal static string DisplayIdentity(string? value, bool visible) =>
+            string.IsNullOrEmpty(value) ? "" : visible ? value : "******";
+
         public static string GenerateParticularPlayerStatisticsOutputText(Player p)
         {
             string OutputText = Properties.Settings.Default.OutputTextTemplateParticularPlayerStatistics;
-            OutputText = OutputText.Replace("{PlayerName}", p.Name);
+            bool showNames = Properties.Settings.Default.PlayerNamesVisibility;
+            OutputText = OutputText.Replace("{PlayerName}", DisplayIdentity(p.Name, showNames));
             OutputText = OutputText.Replace("{ShipName}", p.ShipName);
-            OutputText = OutputText.Replace("{ClanTag}", p.ClanTag);
+            OutputText = OutputText.Replace("{ClanTag}", DisplayIdentity(p.ClanTag, showNames));
 
             OutputText = OutputText.Replace("{AccountBattles}", p.Battles < 0 ? " - " : p.Battles.ToString());
             OutputText = OutputText.Replace("{ShipBattles}", p.ShipBattles < 0 ? " - " : p.ShipBattles.ToString());

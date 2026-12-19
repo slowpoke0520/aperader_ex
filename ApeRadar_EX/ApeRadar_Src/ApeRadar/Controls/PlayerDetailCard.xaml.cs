@@ -1,4 +1,5 @@
 using ApeRadar.Models;
+using ApeRadar.Utils;
 using ApeRadar.ViewModels;
 using System;
 using System.Windows;
@@ -14,6 +15,13 @@ namespace ApeRadar.Controls
         }
 
         internal event Action<Player>? EncounterRequested;
+
+        private void CopySummary_Click(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is not PlayerDetailCardViewModel detail) return;
+            Clipboard.SetDataObject(TextUtils.GenerateParticularPlayerStatisticsOutputText(detail.Player));
+            NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessagePlayerDetailCopied") as string);
+        }
 
         private void EncounterButton_Click(object sender, RoutedEventArgs e)
         {

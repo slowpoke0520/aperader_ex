@@ -822,6 +822,10 @@
     <system:String x:Key="DetailOverall">Overall</system:String>
     <system:String x:Key="DetailContextTitle">Notes and recent encounters</system:String>
     <system:String x:Key="DetailNoContext">No notes or recent encounter records</system:String>
+    <system:String x:Key="RosterShowNames">Show names</system:String>
+    <system:String x:Key="RosterShowNamesHint">Show player and clan names in rosters, detail cards and player summaries. Notes remain visible.</system:String>
+    <system:String x:Key="DetailOpen">View player details</system:String>
+    <system:String x:Key="DetailPinHint">Click a name or press Enter to pin</system:String>
     <system:String x:Key="DetailHoverMode">Hover details · move away to close</system:String>
     <system:String x:Key="DetailPinnedMode">Pinned · press Esc or click again to close</system:String>
     <system:String x:Key="DetailClose">Close details</system:String>

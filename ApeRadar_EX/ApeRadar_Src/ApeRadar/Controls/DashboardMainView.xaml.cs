@@ -76,7 +76,7 @@ namespace ApeRadar.Controls
         {
             InitializeComponent();
             detailPopup = new PlayerDetailPopupController<DashboardPlayerRowViewModel>(
-                PlayerDetailPopup, PlayerDetailBorder, PlayerDetailCardContent, this, AlliesGrid,
+                PlayerDetailPopup, PlayerDetailBorder, PlayerDetailCardContent, this, AlliesGrid, EnemiesGrid,
                 row => new PlayerDetailCardViewModel(row.Player, row.StatusBadges), openIfTargetHovered: true);
             PlayerDetailCardContent.EncounterRequested += player =>
                 PlayerActionRequested?.Invoke(this, new DashboardPlayerActionEventArgs(DashboardPlayerAction.Encounter, player));
@@ -407,6 +407,8 @@ namespace ApeRadar.Controls
             ClosePlayerDetail();
         }
 
+        private void ShowPlayerNames_Click(object sender, RoutedEventArgs e) => Properties.Settings.Default.Save();
+
         private void SortCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (suppressSelectors || SortCombo.SelectedValue == null) return;
@@ -559,21 +561,7 @@ namespace ApeRadar.Controls
             PlayerActionRequested?.Invoke(this, new DashboardPlayerActionEventArgs(action, row.Player));
         }
 
-        private void RosterRow_MouseEnter(object sender, MouseEventArgs e)
-        {
-            if (sender is not DataGridRow { DataContext: DashboardPlayerRowViewModel row } target) return;
-            detailPopup.RowEntered(row, target);
-        }
-
-        private void RosterRow_MouseLeave(object sender, MouseEventArgs e) => detailPopup.RowLeft();
-
-        private void PlayerDetailPopup_MouseEnter(object sender, MouseEventArgs e) => detailPopup.PopupEntered();
-
-        private void PlayerDetailPopup_MouseLeave(object sender, MouseEventArgs e) => detailPopup.PopupLeft();
-
         private void ClosePlayerDetail() => detailPopup.Close();
-
-        private void RosterGrid_ScrollChanged(object sender, ScrollChangedEventArgs e) => ClosePlayerDetail();
 
         private void Root_PreviewKeyDown(object sender, KeyEventArgs e)
         {
@@ -586,7 +574,7 @@ namespace ApeRadar.Controls
             }
             else if (PlayerDetailPopup.IsOpen)
             {
-                ClosePlayerDetail();
+                detailPopup.Dismiss();
                 e.Handled = true;
             }
             else if (analysisOpen)

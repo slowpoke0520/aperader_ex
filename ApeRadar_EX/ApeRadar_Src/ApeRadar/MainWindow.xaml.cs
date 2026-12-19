@@ -338,7 +338,7 @@ namespace ApeRadar
             DashboardView.PlayerActionRequested += DashboardPlayerActionRequested;
             WinrateChart.Tooltip = new ShipAwareChartTooltip();
             detailPopup = new PlayerDetailPopupController<PlayerRosterRowViewModel>(
-                PlayerDetailPopup, PlayerDetailCardBorder, PlayerDetailCardContent, this, DataGridAlliesList,
+                PlayerDetailPopup, PlayerDetailCardBorder, PlayerDetailCardContent, this, DataGridAlliesList, DataGridEnemiesList,
                 row => row.Detail, keepOpenWhileOverRow: false);
             Deactivated += (_, _) =>
             {
@@ -523,7 +523,7 @@ namespace ApeRadar
             }
             else if (PlayerDetailPopup.IsOpen)
             {
-                ClosePlayerDetail();
+                detailPopup.Dismiss();
                 e.Handled = true;
             }
             else if (analysisDrawerOpen)
@@ -624,33 +624,7 @@ namespace ApeRadar
             }
         }
 
-        private void RosterRow_MouseEnter(object sender, MouseEventArgs e)
-        {
-            if (sender is not DataGridRow row || row.DataContext is not PlayerRosterRowViewModel rosterRow) return;
-            detailPopup.RowEntered(rosterRow, row);
-        }
-
-        private void RosterRow_MouseLeave(object sender, MouseEventArgs e) => detailPopup.RowLeft();
-
         private void ClosePlayerDetail() => detailPopup.Close();
-
-        private void PlayerDetailPopup_MouseEnter(object sender, MouseEventArgs e) => detailPopup.PopupEntered();
-
-        private void PlayerDetailPopup_MouseLeave(object sender, MouseEventArgs e) => detailPopup.PopupLeft();
-
-        private void RosterDataGrid_ScrollChanged(object sender, ScrollChangedEventArgs e)
-        {
-            if (e.HorizontalChange != 0 || e.VerticalChange != 0) ClosePlayerDetail();
-        }
-
-        private void BtnClosePlayerDetail_Click(object sender, RoutedEventArgs e) => ClosePlayerDetail();
-
-        private void BtnCopyPlayerDetail_Click(object sender, RoutedEventArgs e)
-        {
-            if (detailPopup.CurrentRow == null) return;
-            Clipboard.SetDataObject(TextUtils.GenerateParticularPlayerStatisticsOutputText(detailPopup.CurrentRow.Player));
-            NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessagePlayerDetailCopied") as string);
-        }
 
         private void BtnToggleNotifications_Click(object sender, RoutedEventArgs e)
         {
@@ -1336,8 +1310,6 @@ namespace ApeRadar
         {
             Properties.Settings.Default.PlayerNamesVisibility = Convert.ToBoolean(ComboBoxPlayerNamesVisibility.SelectedValue);
             Properties.Settings.Default.Save();
-
-            RefreshPlayerList();
         }
 
         protected override void OnClosed(EventArgs e)
