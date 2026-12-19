@@ -3,6 +3,7 @@ using ApeRadar.History;
 using ApeRadar.Models;
 using ApeRadar.Utils;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,6 +12,7 @@ namespace ApeRadar;
 
 partial class MainWindow
 {
+    private readonly EncounterHistoryStore? recentEncounters;
     internal string WatchListPath { get; init; } = WatchListUtils.DefaultPath;
 
     private bool WatchListAvailable => dashboard.WatchListAvailable;
@@ -37,6 +39,29 @@ partial class MainWindow
         RefreshPlayerList();
         if (!Analysis.HasEditedSummary) RefreshSummary();
         ShowFeedback("WatchReloaded", true);
+    }
+
+    private void SaveRecentBattle(IEnumerable<Player> players, bool markersAvailable)
+    {
+        if (recentEncounters == null) return;
+        bool saved = markersAvailable && recentEncounters.RecordBattle(players, currentBattleID, currentBattleStartTime);
+        RecentWarning.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+        RecentWarningText.SetResourceReference(TextBlock.TextProperty, "RecentFileUnavailable");
+    }
+
+    private void RetryRecent_Click(object sender, RoutedEventArgs e)
+    {
+        if (recentEncounters == null || DataContext is not Battlefield battle || currentBattleID == "") return;
+        var players = battle.Allies.Concat(battle.Enemies).ToList();
+        if (!recentEncounters.ApplyRecentEncounterMarkers(players, currentBattleID, currentBattleStartTime) ||
+            !recentEncounters.RecordBattle(players, currentBattleID, currentBattleStartTime))
+        {
+            RecentWarningText.SetResourceReference(TextBlock.TextProperty, "RecentFileRetryFailed");
+            return;
+        }
+        RecentWarning.Visibility = Visibility.Collapsed;
+        RefreshPlayerList();
+        ShowFeedback("RecentSaved", true);
     }
 
     private void InitializePlayerActions()
@@ -80,9 +105,14 @@ partial class MainWindow
             case PlayerAction.Refresh: RefreshPlayer(player); return;
             case PlayerAction.Encounter: OpenEncounters(player); return;
             case PlayerAction.FixedTeammate:
-                EncounterHistoryUtils.ToggleFixedTeammate(player);
+                if (recentEncounters?.ToggleFixedTeammate(player) != true)
+                {
+                    ShowFeedback("FixedTeammateSaveFailed", false);
+                    return;
+                }
+                ClearFeedback();
                 if (DataContext is Battlefield battle && currentBattleID != "")
-                    EncounterHistoryUtils.ApplyRecentEncounterMarkers(battle.Allies.Concat(battle.Enemies), currentBattleID, currentBattleStartTime);
+                    recentEncounters.ApplyRecentEncounterMarkers(battle.Allies.Concat(battle.Enemies), currentBattleID, currentBattleStartTime);
                 RefreshPlayerList();
                 return;
         }
@@ -96,7 +126,7 @@ partial class MainWindow
                 write(change, WatchListPath);
                 return true;
             }
-            catch (Exception ex) when (WatchListUtils.IsDataError(ex))
+            catch (Exception ex) when (JsonUtils.IsLocalDataError(ex))
             {
                 if (action != PlayerAction.EditNote) ShowFeedback("PlayerActionSaveFailed", false);
                 return false;

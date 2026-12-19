@@ -296,7 +296,8 @@ namespace ApeRadar
         }
 
         internal MainWindow(HistoryServices historyServices, bool initializeRuntime, bool ownsHistoryServices,
-            IRosterLoadUseCase? loader = null, ArenaFileSearch? files = null, Action<string>? clipboard = null)
+            IRosterLoadUseCase? loader = null, ArenaFileSearch? files = null, Action<string>? clipboard = null,
+            EncounterHistoryStore? encounters = null)
         {
             this.historyServices = historyServices ?? throw new ArgumentNullException(nameof(historyServices));
             this.ownsHistoryServices = ownsHistoryServices;
@@ -305,7 +306,8 @@ namespace ApeRadar
                 ? text => System.Windows.Forms.Clipboard.SetDataObject(text, copy: true, retryTimes: 1, retryDelay: 40)
                 : null);
             arenaFiles = files ?? new ArenaFileSearch();
-            rosterLoadUseCase = loader ?? new RosterLoadUseCase(new BattleRosterCoordinator());
+            recentEncounters = encounters ?? (initializeRuntime ? EncounterHistoryStore.Default : null);
+            rosterLoadUseCase = loader ?? new RosterLoadUseCase(new BattleRosterCoordinator(), recentEncounters);
             rosterHistoryCaptureService = new RosterHistoryCaptureService(() => this.historyServices.Coordinator);
             dashboard = new BattleDashboardViewModel(dashboardPresentationService);
             useDashboardInterface = ConfigWindow.NormalizeMainInterfaceStyle(Properties.Settings.Default.MainInterfaceStyle) == "Dashboard";
@@ -700,11 +702,11 @@ namespace ApeRadar
                 if (runtimeEnabled)
                 {
                     statsCache.Save();
-                    EncounterHistoryUtils.RecordBattle(playerList, execution.BattleId, execution.BattleStartTime);
                     if (execution.HistoryCapture != null) _ = CaptureHistoryAsync(execution.HistoryCapture);
                 }
                 currentBattleID = execution.BattleId;
                 currentBattleStartTime = execution.BattleStartTime;
+                SaveRecentBattle(playerList, execution.EncounterMarkersAvailable);
 
                 if (execution.BackgroundRefresh != null)
                 {
@@ -747,6 +749,7 @@ namespace ApeRadar
         {
             ClearFeedback();
             SetWatchAvailability(true);
+            RecentWarning.Visibility = Visibility.Collapsed;
             currentDashboardMetadata = new(
                 HistoryMapNameLocalizer.GetDisplayName(metadata.RawMapName),
                 FormatBattleMode(metadata.BattleType),
@@ -867,7 +870,7 @@ namespace ApeRadar
             }
             string? playerKey = target == null ? null : $"{target.Server}:{target.ID}";
 
-            EncounterWindow window = new(historyServices, self?.Server.ToString(), self?.ID, playerKey) { Owner = this };
+            EncounterWindow window = new(historyServices, self?.Server.ToString(), self?.ID, playerKey, recentEncounters, WatchListPath) { Owner = this };
             window.Show();
         }
 

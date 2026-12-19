@@ -374,7 +374,7 @@
     <system:String xml:space="preserve" x:Key="LabelAboutLine2Part1">Web: </system:String>
     <system:String xml:space="preserve" x:Key="LabelAboutLine2Part2">  QQ Group: 1012624096 / 272868560</system:String>
     <system:String x:Key="LabelWatchList">Watch List</system:String>
-    <system:String x:Key="LabelNote">Note: </system:String>
+    <system:String x:Key="LabelNote">Note  {0}</system:String>
     <system:String x:Key="LabelNoteOnly">Notes Only</system:String>
     <system:String x:Key="LabelPositive">Positive</system:String>
     <system:String x:Key="LabelNegtive">Negative</system:String>
@@ -766,6 +766,13 @@
     <system:String x:Key="EncounterUnknown">Unknown side</system:String>
     <system:String x:Key="EncounterTitle">Player encounters</system:String>
     <system:String x:Key="EncounterNav">Encounters</system:String>
+    <system:String x:Key="RecentFileUnavailable">Couldn’t save this battle to recent encounters. Stats and battle history remain available.</system:String>
+    <system:String x:Key="RecentFileRetryFailed">Check that EncounterHistory.json is available and valid, then try again.</system:String>
+    <system:String x:Key="RecentSaveAction">Retry saving battle</system:String>
+    <system:String x:Key="RecentSaved">Saved this battle to recent encounters.</system:String>
+    <system:String x:Key="FixedTeammateSaveFailed">Regular teammates are unchanged. Check that EncounterHistory.json can be read and written, then try again.</system:String>
+    <system:String x:Key="EncounterReadMarkersFailed">Can’t read {0}. Encounter history is still available.</system:String>
+    <system:String x:Key="EncounterReloadMarkers">Reload markers</system:String>
     <system:String x:Key="EncounterOpen">View encounters</system:String>
     <system:String x:Key="EncounterNoId">An account ID is missing. The player could not be verified.</system:String>
     <system:String x:Key="EncounterOwner">My account</system:String>
@@ -774,7 +781,7 @@
     <system:String x:Key="EncounterHideFixed">Hide regular teammates</system:String>
     <system:String x:Key="EncounterIncludeSingles">Include one-time encounters</system:String>
     <system:String x:Key="EncounterTotal">Met</system:String>
-    <system:String x:Key="EncounterCount">{0:N0} players</system:String>
+    <system:String x:Key="EncounterCount">Players  {0:N0}</system:String>
     <system:String x:Key="EncounterTogether">Allies</system:String>
     <system:String x:Key="EncounterAgainst">Opponents</system:String>
     <system:String x:Key="EncounterFirstLast">First {0:yyyy-MM-dd}    Last {1:yyyy-MM-dd}</system:String>

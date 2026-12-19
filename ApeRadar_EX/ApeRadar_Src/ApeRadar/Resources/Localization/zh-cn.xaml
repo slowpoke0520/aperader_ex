@@ -374,7 +374,7 @@
     <system:String x:Key="LabelAboutLine2Part1">网站：</system:String>
     <system:String xml:space="preserve" x:Key="LabelAboutLine2Part2">  QQ群：1012624096 / 272868560</system:String>
     <system:String x:Key="LabelWatchList">特别关注名单</system:String>
-    <system:String x:Key="LabelNote">备注：</system:String>
+    <system:String x:Key="LabelNote">备注　{0}</system:String>
     <system:String x:Key="LabelNoteOnly">备注（未标记）</system:String>
     <system:String x:Key="LabelPositive">正面</system:String>
     <system:String x:Key="LabelNegtive">负面</system:String>
@@ -766,6 +766,13 @@
     <system:String x:Key="EncounterUnknown">阵营未知</system:String>
     <system:String x:Key="EncounterTitle">常遇玩家档案</system:String>
     <system:String x:Key="EncounterNav">常遇玩家</system:String>
+    <system:String x:Key="RecentFileUnavailable">这场对局未能写入近期相遇记录。战绩和对局历史仍可查看。</system:String>
+    <system:String x:Key="RecentFileRetryFailed">请检查 EncounterHistory.json 是否被占用或损坏，再重试。</system:String>
+    <system:String x:Key="RecentSaveAction">重试记录本场</system:String>
+    <system:String x:Key="RecentSaved">已保存本场的近期相遇记录。</system:String>
+    <system:String x:Key="FixedTeammateSaveFailed">固定队友未更改。请检查 EncounterHistory.json 是否可读写，再重试。</system:String>
+    <system:String x:Key="EncounterReadMarkersFailed">无法读取 {0}。相遇记录仍可查看。</system:String>
+    <system:String x:Key="EncounterReloadMarkers">重新读取标记</system:String>
     <system:String x:Key="EncounterOpen">查看相遇记录</system:String>
     <system:String x:Key="EncounterNoId">缺少账号编号，无法确认身份。</system:String>
     <system:String x:Key="EncounterOwner">我的账号</system:String>

@@ -41,7 +41,8 @@ namespace ApeRadar.Services
         Server Server,
         IReadOnlyList<Player> Players);
 
-    internal sealed record RosterRefreshResult(BattleRosterLoadResult RosterResult, int UpdatedCount, bool WatchListUnavailable = false);
+    internal sealed record RosterRefreshResult(BattleRosterLoadResult RosterResult, int UpdatedCount,
+        bool WatchListUnavailable = false, bool? EncounterMarkersAvailable = null);
 
     internal sealed class RosterBackgroundRefreshOperation(Task<RosterRefreshResult?> completion, TaskCompletionSource signal)
     {
@@ -61,7 +62,8 @@ namespace ApeRadar.Services
         BattleRosterLoadResult RosterResult,
         RosterHistoryCaptureRequest? HistoryCapture,
         RosterBackgroundRefreshOperation? BackgroundRefresh,
-        bool WatchListUnavailable);
+        bool WatchListUnavailable,
+        bool EncounterMarkersAvailable);
 
     internal interface IRosterLoadUseCase : IDisposable
     {
@@ -85,16 +87,16 @@ namespace ApeRadar.Services
         private readonly Func<string, JObject> arenaReader;
         private readonly Func<string, JObject> watchListReader;
         private readonly Func<TimeSpan, CancellationToken, Task> delay;
-        private readonly Action<IEnumerable<Player>, string, DateTimeOffset> applyEncounterMarkers;
+        private readonly Func<IEnumerable<Player>, string, DateTimeOffset, bool> applyEncounterMarkers;
         private CancellationTokenSource? activeLoad;
         private long generation;
 
-        public RosterLoadUseCase(IBattleRosterCoordinator coordinator) : this(
+        public RosterLoadUseCase(IBattleRosterCoordinator coordinator, EncounterHistoryStore? recentEncounters) : this(
             coordinator,
             FileUtils.ReadTempArenaInfoFile,
             WatchListUtils.ReadWatchList,
             Task.Delay,
-            EncounterHistoryUtils.ApplyRecentEncounterMarkers)
+            (players, id, start) => recentEncounters?.ApplyRecentEncounterMarkers(players, id, start) ?? true)
         {
         }
 
@@ -103,7 +105,7 @@ namespace ApeRadar.Services
             Func<string, JObject> arenaReader,
             Func<string, JObject> watchListReader,
             Func<TimeSpan, CancellationToken, Task> delay,
-            Action<IEnumerable<Player>, string, DateTimeOffset> applyEncounterMarkers)
+            Func<IEnumerable<Player>, string, DateTimeOffset, bool> applyEncounterMarkers)
         {
             this.coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
             this.arenaReader = arenaReader ?? throw new ArgumentNullException(nameof(arenaReader));
@@ -123,12 +125,17 @@ namespace ApeRadar.Services
             var resolved = result.Players.Where(p => entries.Any(entry => !entry.HasAccountId && entry.MatchesResult(p.Identity))
                 && !p.Availability.IsUnavailable && !p.IsDataStale).ToArray();
             bool watchListUnavailable = false;
+            bool? encountersAvailable = null;
             if (resolved.Length > 0)
             {
                 watchListUnavailable = !WatchListUtils.TryApply(resolved, () => watchListReader(command.WatchListFilename));
-                applyEncounterMarkers(resolved, battleId, battle.BattleStartTime);
+                encountersAvailable = applyEncounterMarkers(resolved, battleId, battle.BattleStartTime);
             }
-            return MergeRefresh(battle.Allies.Concat(battle.Enemies), request, result) with { WatchListUnavailable = watchListUnavailable };
+            return MergeRefresh(battle.Allies.Concat(battle.Enemies), request, result) with
+            {
+                WatchListUnavailable = watchListUnavailable,
+                EncounterMarkersAvailable = encountersAvailable
+            };
         }
 
         private static RosterRefreshResult MergeRefresh(IEnumerable<Player> current, BattleRosterRequest request,
@@ -194,7 +201,7 @@ namespace ApeRadar.Services
                         var players = rosterResult.Players;
                         bool watchListAvailable = WatchListUtils.TryApply(players, () => watchListReader(command.WatchListFilename));
                         string battleId = CreateBattleId(prepared.Arena, prepared.Server, prepared.BattleStartTime);
-                        applyEncounterMarkers(players, battleId, prepared.BattleStartTime);
+                        bool encountersAvailable = applyEncounterMarkers(players, battleId, prepared.BattleStartTime);
                         RosterHistoryCaptureRequest? historyCapture = IsRandomBattle(prepared.BattleType)
                             ? new RosterHistoryCaptureRequest(
                                 battleId,
@@ -235,7 +242,8 @@ namespace ApeRadar.Services
                             rosterResult,
                             historyCapture,
                             backgroundRefresh,
-                            WatchListUnavailable: !watchListAvailable);
+                            WatchListUnavailable: !watchListAvailable,
+                            EncounterMarkersAvailable: encountersAvailable);
                     }
                     catch (OperationCanceledException) when (loadToken.IsCancellationRequested)
                     {

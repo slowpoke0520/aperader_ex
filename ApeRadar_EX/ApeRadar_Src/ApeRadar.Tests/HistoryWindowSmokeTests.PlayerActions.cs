@@ -15,10 +15,10 @@ namespace ApeRadar.Tests;
 
 public sealed partial class HistoryWindowSmokeTests
 {
-    private static ContextMenu OpenPlayerMenu(DataGrid grid)
+    private static ContextMenu OpenPlayerMenu(DataGrid grid, int index = 0)
     {
         grid.UpdateLayout();
-        var row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(0));
+        var row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(index));
         var menu = Assert.IsType<ContextMenu>(row.ContextMenu);
         menu.PlacementTarget = row;
         menu.IsOpen = true;
