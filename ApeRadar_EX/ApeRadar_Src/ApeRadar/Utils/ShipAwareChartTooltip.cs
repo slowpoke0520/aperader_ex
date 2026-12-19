@@ -68,7 +68,7 @@ namespace ApeRadar.Utils
 
             if (model is Player player)
             {
-                heading = $"{player.ClanTag} {player.Name}".Trim();
+                heading = TextUtils.PlayerHeading(player);
                 shipName = $"{new Converters.ShipTierConverter().Convert(player.ShipTier, null!, null!, CultureInfo.CurrentCulture)} {player.ShipName}".Trim();
                 shipType = player.ShipType;
                 value = point.PrimaryValue.ToString("P2", CultureInfo.CurrentCulture);

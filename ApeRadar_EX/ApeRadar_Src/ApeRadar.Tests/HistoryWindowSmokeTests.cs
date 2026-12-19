@@ -611,6 +611,8 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.True(window.PlayerDetailPopup.IsOpen);
             PumpDispatcher(TimeSpan.FromMilliseconds(250));
             Assert.False(window.PlayerDetailPopup.IsOpen);
+            ValidatePinnedDetails(window.DataGridAlliesList, window.PlayerDetailPopup, window.PlayerDetailCardContent, language);
+            ValidateRosterOutput(window, window.TxtOutputText);
         }
         finally
         {
@@ -889,6 +891,9 @@ public sealed partial class HistoryWindowSmokeTests
             PumpDispatcher(TimeSpan.FromMilliseconds(300));
             Assert.False(window.DashboardView.PlayerDetailPopup.IsOpen,
                 HoverExitDiagnostic(dashboardFirstRow, window.DashboardView.PlayerDetailPopup));
+            ValidatePinnedDetails(window.DashboardView.AlliesGrid, window.DashboardView.PlayerDetailPopup,
+                window.DashboardView.PlayerDetailCardContent, language);
+            ValidateRosterOutput(window, window.DashboardView.DashboardOutputText);
 
             double widthBeforeDrawer = window.DashboardView.AlliesGrid.ActualWidth;
             Button analysisButton = Assert.IsType<Button>(FindVisualParent<Button>(window.DashboardView.NavAnalysisText));
@@ -1210,6 +1215,16 @@ public sealed partial class HistoryWindowSmokeTests
                 if (Matches(enemy, red, green, blue)) enemyPixels++;
             }
         return (allyPixels, enemyPixels);
+    }
+
+    private static void PressKey(FrameworkElement target, System.Windows.Input.Key key)
+    {
+        var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(target));
+        System.Windows.Input.KeyEventArgs args = new(System.Windows.Input.Keyboard.PrimaryDevice, source,
+            Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
+        target.RaiseEvent(args);
+        Assert.True(args.Handled);
+        target.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     private static void OpenHoverPopup(MainWindow window, DataGridRow row, System.Windows.Controls.Primitives.Popup popup, string scenario)
@@ -2068,15 +2083,7 @@ public sealed partial class HistoryWindowSmokeTests
         var results = Part<ListBox>("SettingsMatches");
         var categories = Part<ScrollViewer>("CategoryScroll");
         var empty = Part<TextBlock>("SettingsSearchEmpty");
-        var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(search));
-        void Press(System.Windows.Input.Key key)
-        {
-            System.Windows.Input.KeyEventArgs args = new(System.Windows.Input.Keyboard.PrimaryDevice, source,
-                Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
-            search.RaiseEvent(args);
-            Assert.True(args.Handled);
-            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        }
+        void Press(System.Windows.Input.Key key) => PressKey(search, key);
 
         Assert.True(search.Focus());
         search.Text = language == "zh-cn" ? "更新" : "UPDATE";
@@ -2322,7 +2329,10 @@ public sealed partial class HistoryWindowSmokeTests
             Rect bounds = new(0, 0, bitmapWidth, bitmapHeight);
             drawing.DrawRectangle(control is Window ? control.Background ?? Brushes.White : Brushes.White, null, bounds);
             if (control is not Window)
-                drawing.DrawRectangle(new VisualBrush(control) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds }, null, bounds);
+            {
+                Rect viewbox = new((Point)VisualTreeHelper.GetOffset(control), bounds.Size);
+                drawing.DrawRectangle(new VisualBrush(control) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = viewbox }, null, bounds);
+            }
         }
         bitmap.Render(background);
         if (control is Window) bitmap.Render(control);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -325,6 +326,8 @@ namespace ApeRadar
             DashboardView.Visibility = useDashboardInterface ? Visibility.Visible : Visibility.Collapsed;
             DashboardView.Status = RosterStatus;
             DashboardView.SetDashboard(dashboard);
+            PropertyChangedEventManager.AddHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
+                nameof(Properties.Settings.PlayerNamesVisibility));
             DashboardView.RefreshRequested += (_, _) => BtnRefresh_Click(DashboardView, new RoutedEventArgs());
             DashboardView.OpenReplayRequested += (_, _) => BtnOpen_Click(DashboardView, new RoutedEventArgs());
             DashboardView.HistoryRequested += (_, _) => BtnHistory_Click(DashboardView, new RoutedEventArgs());
@@ -338,7 +341,7 @@ namespace ApeRadar
             DashboardView.PlayerActionRequested += DashboardPlayerActionRequested;
             WinrateChart.Tooltip = new ShipAwareChartTooltip();
             detailPopup = new PlayerDetailPopupController<PlayerRosterRowViewModel>(
-                PlayerDetailPopup, PlayerDetailCardBorder, PlayerDetailCardContent, this, DataGridAlliesList,
+                PlayerDetailPopup, PlayerDetailCardBorder, PlayerDetailCardContent, this, DataGridAlliesList, DataGridEnemiesList,
                 row => row.Detail, keepOpenWhileOverRow: false);
             Deactivated += (_, _) =>
             {
@@ -523,7 +526,7 @@ namespace ApeRadar
             }
             else if (PlayerDetailPopup.IsOpen)
             {
-                ClosePlayerDetail();
+                detailPopup.Dismiss();
                 e.Handled = true;
             }
             else if (analysisDrawerOpen)
@@ -624,33 +627,7 @@ namespace ApeRadar
             }
         }
 
-        private void RosterRow_MouseEnter(object sender, MouseEventArgs e)
-        {
-            if (sender is not DataGridRow row || row.DataContext is not PlayerRosterRowViewModel rosterRow) return;
-            detailPopup.RowEntered(rosterRow, row);
-        }
-
-        private void RosterRow_MouseLeave(object sender, MouseEventArgs e) => detailPopup.RowLeft();
-
         private void ClosePlayerDetail() => detailPopup.Close();
-
-        private void PlayerDetailPopup_MouseEnter(object sender, MouseEventArgs e) => detailPopup.PopupEntered();
-
-        private void PlayerDetailPopup_MouseLeave(object sender, MouseEventArgs e) => detailPopup.PopupLeft();
-
-        private void RosterDataGrid_ScrollChanged(object sender, ScrollChangedEventArgs e)
-        {
-            if (e.HorizontalChange != 0 || e.VerticalChange != 0) ClosePlayerDetail();
-        }
-
-        private void BtnClosePlayerDetail_Click(object sender, RoutedEventArgs e) => ClosePlayerDetail();
-
-        private void BtnCopyPlayerDetail_Click(object sender, RoutedEventArgs e)
-        {
-            if (detailPopup.CurrentRow == null) return;
-            Clipboard.SetDataObject(TextUtils.GenerateParticularPlayerStatisticsOutputText(detailPopup.CurrentRow.Player));
-            NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessagePlayerDetailCopied") as string);
-        }
 
         private void BtnToggleNotifications_Click(object sender, RoutedEventArgs e)
         {
@@ -1332,16 +1309,25 @@ namespace ApeRadar
                 SwitchSorting(Properties.Settings.Default.PlayerListSortBy, alliesRosterRows, enemiesRosterRows);
         }
 
+        private void PlayerNamesVisibilityChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (DataContext is not Battlefield battlefield) return;
+            // Refresh the on-screen text without reloading statistics or writing to the clipboard.
+            string output = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);
+            if (useDashboardInterface) DashboardView.DashboardOutputText.Text = output;
+            else TxtOutputText.Text = output;
+        }
+
         private void ComboBoxPlayerNamesVisibility_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             Properties.Settings.Default.PlayerNamesVisibility = Convert.ToBoolean(ComboBoxPlayerNamesVisibility.SelectedValue);
             Properties.Settings.Default.Save();
-
-            RefreshPlayerList();
         }
 
         protected override void OnClosed(EventArgs e)
         {
+            PropertyChangedEventManager.RemoveHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
+                nameof(Properties.Settings.PlayerNamesVisibility));
             if (rosterTimer != null)
             {
                 rosterTimer.Stop();

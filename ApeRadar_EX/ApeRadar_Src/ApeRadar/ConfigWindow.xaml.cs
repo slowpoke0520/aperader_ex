@@ -839,8 +839,7 @@ namespace ApeRadar
                         .Replace(prefix + "Count}", players.Length.ToString());
                 }
             }
-            for (int i = summary.Length / 140; i > 0; i--) summary = summary.Insert(i * 140, "\n\n");
-            GeneralStatisticsPreview.Text = summary;
+            GeneralStatisticsPreview.Text = TextUtils.SplitOutputText(summary);
             ParticularPlayerStatisticsPreview.Text = TxtOutputTextTemplateParticularPlayerStatistics.Text
                 .Replace("{PlayerName}", "Sora").Replace("{ClanTag}", "[SEA]").Replace("{ShipName}", "Yamato")
                 .Replace("{AccountBattles}", "5200").Replace("{ShipBattles}", "165")

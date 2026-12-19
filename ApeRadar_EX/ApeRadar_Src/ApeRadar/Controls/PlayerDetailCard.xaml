@@ -52,12 +52,22 @@
             </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
+    <DockPanel KeyboardNavigation.TabNavigation="Cycle">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
+            <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="×" Width="30" Height="28" Padding="0" Margin="4,0,0,0"
+                    ToolTip="{DynamicResource DetailClose}" AutomationProperties.Name="{DynamicResource DetailClose}"/>
+            <Button DockPanel.Dock="Right" Content="{DynamicResource DetailCopySummary}" MinWidth="88" Height="28" Padding="8,2"
+                    Margin="4,0,0,0" Click="CopySummary_Click"/>
+            <TextBlock x:Name="ModeLabel" Text="{DynamicResource DetailPinHint}"
+                       TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>
+        </DockPanel>
+        <ScrollViewer x:Name="DetailScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel>
         <Grid Margin="2,1,2,8">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                <TextBlock Style="{StaticResource PageTitleStyle}" FontSize="17" TextTrimming="CharacterEllipsis" ToolTip="{Binding Player.Name}">
-                    <Run Text="{Binding Player.ClanTag}" Foreground="{StaticResource TextSecondaryBrush}"/><Run Text=" "/><Run Text="{Binding Player.Name}"/>
+                <TextBlock x:Name="PlayerIdentity" Style="{StaticResource PageTitleStyle}" FontSize="17" TextTrimming="CharacterEllipsis" ToolTip="{cvt:PlayerNameBinding Player.Name}">
+                    <Run Text="{cvt:PlayerNameBinding Player.ClanTag}" Foreground="{StaticResource TextSecondaryBrush}"/><Run Text=" "/><Run Text="{cvt:PlayerNameBinding Player.Name}"/>
                 </TextBlock>
                 <DockPanel Margin="0,4,0,0">
                     <utils:ShipTypeIconBadge ShipType="{Binding Player.ShipType}" TintBrush="{Binding Player.Relation, Converter={StaticResource ShipRelationBrush}}" Width="19" Height="19" Margin="0,0,5,0"/>
@@ -210,4 +220,6 @@
             </StackPanel>
         </Border>
     </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>

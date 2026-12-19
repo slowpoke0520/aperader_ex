@@ -10,7 +10,6 @@
     <UserControl.Resources>
         <cvt:ShipTierConverter x:Key="ShipTier"/>
         <cvt:BattleDataAvailabilityConverter x:Key="BattleData"/>
-        <cvt:PlayerNamesVisibilityConverter x:Key="PlayerNames"/>
         <cvt:WatchStatusColorConverter x:Key="WatchColor"/>
         <cvt:NoteVisibilityConverter x:Key="TextVisibility"/>
         <cvt:RosterBadgeBrushConverter x:Key="BadgeBrush"/>
@@ -39,14 +38,16 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Style="{StaticResource IdentityLine}"
-                       MaxWidth="{Binding ActualWidth, ElementName=IdentityLineContainer, Converter={StaticResource WidthReduction}, ConverterParameter=96}"
-                       FontSize="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectivePlayerFontSize}"
-                       Foreground="{Binding Player.WatchStatus, Converter={StaticResource WatchColor}}"
-                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Player.Name}">
-                <Run Text="{Binding Player.ClanTag, Converter={StaticResource PlayerNames}}"/>
-                <Run Text=" "/><Run Text="{Binding Player.Name, Converter={StaticResource PlayerNames}}"/>
-            </TextBlock>
+            <Button x:Name="OpenPlayerDetail" Style="{StaticResource RosterDetailButton}">
+                <TextBlock x:Name="PlayerName" Style="{StaticResource IdentityLine}"
+                           MaxWidth="{Binding ActualWidth, ElementName=IdentityLineContainer, Converter={StaticResource WidthReduction}, ConverterParameter=96}"
+                           FontSize="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectivePlayerFontSize}"
+                           Foreground="{Binding Player.WatchStatus, Converter={StaticResource WatchColor}}"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{cvt:PlayerNameBinding Player.Name}">
+                    <Run Text="{cvt:PlayerNameBinding Player.ClanTag}"/>
+                    <Run Text=" "/><Run Text="{cvt:PlayerNameBinding Player.Name}"/>
+                </TextBlock>
+            </Button>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0" ToolTip="{Binding AllStatusToolTip}">
                 <ItemsControl ItemsSource="{Binding VisibleStatusBadges}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

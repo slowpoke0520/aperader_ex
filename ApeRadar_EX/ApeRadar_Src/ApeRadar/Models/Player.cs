@@ -18,7 +18,6 @@ namespace ApeRadar.Models
         public string ShipName { get; set; }
         public string ShipType { get; set; }
         public int ShipTier { get; set; }
-        public string TierSampleMarker => IsTierSampleSmall && TierBattles >= 0 ? " ⚠" : "";
         public bool HasRecognizedTierData => MostPlayedTier > 0;
         public double LowTierBattles { get; set; }
         public double HighTierBattles { get; set; }

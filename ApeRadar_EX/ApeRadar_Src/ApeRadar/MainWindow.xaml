@@ -147,8 +147,6 @@
         <Style x:Key="DataGridPlayerListRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
             <Setter Property="ContextMenu" Value="{StaticResource RowMenu}"/>
             <Setter Property="Focusable" Value="True"/>
-            <EventSetter Event="MouseEnter" Handler="RosterRow_MouseEnter"/>
-            <EventSetter Event="MouseLeave" Handler="RosterRow_MouseLeave"/>
         </Style>
     </Window.Resources>
 
@@ -224,13 +222,11 @@
                 <DataGrid x:Name="DataGridAlliesList" Grid.Column="0" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single"
                           ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=AlliesRosterRows}" CanUserReorderColumns="False" CanUserSortColumns="False"
                           GridLinesVisibility="None"
-                          RowStyle="{StaticResource DataGridPlayerListRowStyle}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ColumnHeaderHeight="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectiveColumnHeaderHeight}" AlternationCount="2"
-                          ScrollViewer.ScrollChanged="RosterDataGrid_ScrollChanged"/>
+                          RowStyle="{StaticResource DataGridPlayerListRowStyle}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ColumnHeaderHeight="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectiveColumnHeaderHeight}" AlternationCount="2"/>
                 <DataGrid x:Name="DataGridEnemiesList" Grid.Column="2" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single"
                           ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EnemiesRosterRows}" CanUserReorderColumns="False" CanUserSortColumns="False"
                           GridLinesVisibility="None"
-                          RowStyle="{StaticResource DataGridPlayerListRowStyle}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ColumnHeaderHeight="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectiveColumnHeaderHeight}" AlternationCount="2"
-                          ScrollViewer.ScrollChanged="RosterDataGrid_ScrollChanged"/>
+                          RowStyle="{StaticResource DataGridPlayerListRowStyle}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ColumnHeaderHeight="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectiveColumnHeaderHeight}" AlternationCount="2"/>
             </Grid>
         </Grid>
 
@@ -319,21 +315,10 @@
             </Border></Grid>
         </Popup>
 
-        <Popup x:Name="PlayerDetailPopup" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade"
-               MouseEnter="PlayerDetailPopup_MouseEnter" MouseLeave="PlayerDetailPopup_MouseLeave">
+        <Popup x:Name="PlayerDetailPopup" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
             <Border x:Name="PlayerDetailCardBorder" Width="560" MaxWidth="560" MaxHeight="720" Style="{StaticResource SurfaceCardStyle}" Padding="10" Margin="6">
                 <Border.Effect><DropShadowEffect Color="#29415F" BlurRadius="18" ShadowDepth="3" Opacity="0.24"/></Border.Effect>
-                <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" Margin="0,0,0,7">
-                        <Button x:Name="BtnClosePlayerDetail" DockPanel.Dock="Right" Content="×" Width="30" Height="28" Padding="0" Margin="4,0,0,0" Click="BtnClosePlayerDetail_Click" ToolTip="{DynamicResource DetailClose}"/>
-                        <Button x:Name="BtnCopyPlayerDetail" DockPanel.Dock="Right" Content="{DynamicResource DetailCopySummary}" MinWidth="88" Height="28" Padding="8,2" Margin="4,0,0,0" Click="BtnCopyPlayerDetail_Click"/>
-                        <TextBlock Text="{DynamicResource DetailHoverMode}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                        <controls:PlayerDetailCard x:Name="PlayerDetailCardContent"/>
-                    </ScrollViewer>
-                </Grid>
+                <controls:PlayerDetailCard x:Name="PlayerDetailCardContent"/>
             </Border>
         </Popup>
     </Grid>

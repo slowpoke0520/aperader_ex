@@ -23,7 +23,6 @@
         <SolidColorBrush x:Key="DashboardText" Color="{StaticResource TextPrimaryColor}"/>
         <SolidColorBrush x:Key="DashboardMuted" Color="{StaticResource TextSecondaryColor}"/>
         <SolidColorBrush x:Key="RosterVerticalDivider" Color="#D7E0EA"/>
-        <SolidColorBrush x:Key="RosterHeaderDivider" Color="#D7E0EA"/>
         <SolidColorBrush x:Key="RosterCellDivider" Color="#F4F7FA"/>
         <SolidColorBrush x:Key="DashboardAllySurface" Color="#F6FAFF"/>
         <SolidColorBrush x:Key="DashboardEnemySurface" Color="#FFFAFB"/>
@@ -179,11 +178,8 @@
             <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
             <Setter Property="EnableRowVirtualization" Value="True"/>
             <Setter Property="EnableColumnVirtualization" Value="True"/>
-            <EventSetter Event="ScrollViewer.ScrollChanged" Handler="RosterGrid_ScrollChanged"/>
         </Style>
         <Style x:Key="RosterRowStyle" TargetType="DataGridRow">
-            <EventSetter Event="MouseEnter" Handler="RosterRow_MouseEnter"/>
-            <EventSetter Event="MouseLeave" Handler="RosterRow_MouseLeave"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="#EDF5FF"/>
@@ -290,10 +286,12 @@
                     </ColumnDefinition>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                <TextBlock x:Name="PlayerName" Style="{StaticResource PlayerNameText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PlayerIdentityToolTip}">
-                    <Run Text="{Binding PlayerDisplayName, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding KarmaText, Mode=OneWay}" BaselineAlignment="Superscript" FontSize="11" FontWeight="Normal" Foreground="{StaticResource QuietInk}"/>
-                    <Run Text="{Binding Player.CustomMarkerIcon, Mode=OneWay}" Foreground="#996600" FontWeight="Normal"/>
-                </TextBlock>
+                <Button x:Name="OpenPlayerDetail" Style="{StaticResource RosterDetailButton}">
+                    <TextBlock x:Name="PlayerName" Style="{StaticResource PlayerNameText}" TextTrimming="CharacterEllipsis" ToolTip="{cvt:PlayerNameBinding PlayerIdentityToolTip}">
+                        <Run Text="{cvt:PlayerNameBinding PlayerDisplayName}"/><Run Text=" "/><Run Text="{Binding KarmaText, Mode=OneWay}" BaselineAlignment="Superscript" FontSize="11" FontWeight="Normal" Foreground="{StaticResource QuietInk}"/>
+                        <Run Text="{Binding Player.CustomMarkerIcon, Mode=OneWay}" Foreground="#996600" FontWeight="Normal"/>
+                    </TextBlock>
+                </Button>
                 <Grid Grid.Row="1" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBlock x:Name="PlayerShipTier" Text="{Binding Player.ShipTier, Converter={StaticResource ShipTier}}" Style="{StaticResource PlayerShipText}"/>
@@ -600,12 +598,18 @@
                 </Border>
 
                 <Grid x:Name="RosterToolbar" Grid.Row="2" Margin="0,4,0,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource DashboardDataContext}" Foreground="{StaticResource DashboardMuted}" FontSize="12" VerticalAlignment="Center" Margin="2,0,5,0"/>
                         <Border Background="#E4EBF4" BorderBrush="Transparent" BorderThickness="0" CornerRadius="7" Padding="2"><StackPanel Orientation="Horizontal"><Button x:Name="AccountContext" Content="{DynamicResource DashboardContextAccount}" Tag="Account" Style="{StaticResource SegmentActive}" Click="Context_Click"/><Button x:Name="TierContext" Content="{DynamicResource DashboardContextTier}" Tag="Tier" Style="{StaticResource SegmentButton}" Click="Context_Click"/></StackPanel></Border>
+                        <CheckBox x:Name="ShowPlayerNames" Content="{DynamicResource RosterShowNames}" Margin="16,0,0,0" FontSize="12"
+                                  VerticalAlignment="Center" ToolTip="{DynamicResource RosterShowNamesHint}"
+                                  IsChecked="{Binding Source={x:Static p:Settings.Default}, Path=PlayerNamesVisibility, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  Click="ShowPlayerNames_Click"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Grid.Column="1" Text="{DynamicResource DetailPinHint}" TextTrimming="CharacterEllipsis"
+                               Foreground="{StaticResource DashboardMuted}" FontSize="12" VerticalAlignment="Center" Margin="20,0,8,0"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource DashboardSortBy}" Foreground="{StaticResource DashboardMuted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0"/>
                         <ComboBox x:Name="SortCombo" Width="190" Height="30" SelectionChanged="SortCombo_SelectionChanged"/>
                         <Button x:Name="RosterSettingsButton" Style="{StaticResource FilterButton}" MinWidth="30" Content="⚙" Margin="8,0,0,0" Tag="RosterAppearance" Click="SettingsShortcut_Click" ToolTip="{DynamicResource DashboardOpenRosterSettings}" AutomationProperties.Name="{DynamicResource DashboardOpenRosterSettings}"/>
@@ -753,8 +757,10 @@
         <Popup x:Name="NotificationPopup" PlacementTarget="{Binding ElementName=StatusButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
             <Grid Style="{StaticResource PageContent}"><Border Width="560" Height="170" Style="{StaticResource Card}" Padding="6" Margin="0,5,0,0" PreviewKeyDown="Root_PreviewKeyDown"><DataGrid x:Name="NotificationList" HeadersVisibility="Column" RowHeight="27" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" ItemsSource="{Binding Source={x:Static utils:NotificationMessageUtils.NotificationMessageCollection}}"><DataGrid.Columns><DataGridTextColumn Header="{DynamicResource DataGridHeaderTime}" Binding="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}" Width="78"/><DataGridTextColumn Header="{DynamicResource DataGridHeaderMessage}" Binding="{Binding Message}" Width="*"/></DataGrid.Columns></DataGrid></Border></Grid>
         </Popup>
-        <Popup x:Name="PlayerDetailPopup" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade" MouseEnter="PlayerDetailPopup_MouseEnter" MouseLeave="PlayerDetailPopup_MouseLeave">
-            <Border x:Name="PlayerDetailBorder" Width="560" MaxHeight="720" Style="{StaticResource Card}" Padding="10" Margin="6"><ScrollViewer VerticalScrollBarVisibility="Auto"><controls:PlayerDetailCard x:Name="PlayerDetailCardContent"/></ScrollViewer></Border>
+        <Popup x:Name="PlayerDetailPopup" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
+            <Border x:Name="PlayerDetailBorder" Width="560" MaxHeight="720" Style="{StaticResource Card}" Padding="10" Margin="6">
+                <controls:PlayerDetailCard x:Name="PlayerDetailCardContent"/>
+            </Border>
         </Popup>
     </Grid>
 </UserControl>
