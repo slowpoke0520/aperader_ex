@@ -172,6 +172,8 @@ public sealed partial class HistoryWindowSmokeTests
     {
         internal int Initializations;
         internal bool FailQuery;
+        internal TaskCompletionSource<int>? HoldNextCount;
+        internal HistoryQuery? LastQuery;
         public override Task InitializeAsync(CancellationToken cancellationToken = default) =>
             ++Initializations == 1 ? Task.FromException(new IOException("History temporarily unavailable")) : Task.CompletedTask;
         public override Task<IReadOnlyList<HistoryFilterOption>> GetServersAsync(CancellationToken cancellationToken = default) =>
@@ -179,11 +181,15 @@ public sealed partial class HistoryWindowSmokeTests
         public override Task<IReadOnlyList<HistoryFilterOption>> GetAccountsAsync(string? server, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<HistoryFilterOption>>([new() { Value = "1", Display = "Tester" }]);
         public override Task<IReadOnlyList<HistoryFilterOption>> GetShipsAsync(string? server, string? accountId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<HistoryFilterOption>>([]);
+            Task.FromResult<IReadOnlyList<HistoryFilterOption>>([new() { Value = "101", Display = "Sample ship", ShipType = "Cruiser" }]);
         public override Task<IReadOnlyList<BattleSession>> GetSessionsAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<BattleSession>>([]);
-        public override Task<int> CountBattlesAsync(HistoryQuery query, CancellationToken cancellationToken = default) =>
-            FailQuery ? Task.FromException<int>(new IOException("Database busy")) : base.CountBattlesAsync(query, cancellationToken);
+        public override Task<int> CountBattlesAsync(HistoryQuery query, CancellationToken cancellationToken = default)
+        {
+            LastQuery = query;
+            if (Interlocked.Exchange(ref HoldNextCount, null) is { } hold) return hold.Task;
+            return FailQuery ? Task.FromException<int>(new IOException("Database busy")) : base.CountBattlesAsync(query, cancellationToken);
+        }
     }
 
     private static void ValidateHistoryRecovery(string language)
@@ -206,6 +212,7 @@ public sealed partial class HistoryWindowSmokeTests
         {
             window.Show();
             Wait(() => vm.RecordsLoadFailed && !vm.IsBusy);
+            Assert.False(window.ClearHistoryFilters.IsEnabled);
             Assert.Equal(language == "zh-cn" ? "重新加载" : "Retry", window.EmptyRecordsButton.Content);
             Assert.False(window.HistoryGamePathButton.IsVisible);
             Assert.Contains("temporarily unavailable", vm.StatusText);
@@ -236,6 +243,57 @@ public sealed partial class HistoryWindowSmokeTests
             window.EmptyRecordsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(() => !vm.FavoritesOnly && !vm.IsBusy);
             Assert.True(window.HistoryGamePathButton.IsVisible);
+            Assert.True(window.ClearHistoryFilters.IsEnabled);
+            window.HistoryDateRange.SelectedItem = vm.DateRanges.Single(x => x.Value == "custom");
+            Wait(() => window.HistoryFrom.IsVisible && !vm.IsBusy);
+            var first = new DateTime(2026, 2, 3);
+            var last = new DateTime(2026, 3, 4);
+            window.HistoryTo.SelectedDate = first;
+            window.HistoryFrom.SelectedDate = last;
+            Wait(() => window.InvalidDates.IsVisible && !vm.IsBusy);
+            Assert.False(window.HistoryTabs.IsVisible);
+            Assert.False(window.TrendSummaryCards.IsVisible);
+            Assert.Equal(last, vm.FromDate);
+            Assert.Equal(first, vm.ToDate);
+            SaveWindowSnapshot(window, $"history-{language}-date-order.png");
+            window.SwapHistoryDates.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => window.HistoryTabs.IsVisible && !vm.IsBusy);
+            Assert.Equal(first, vm.FromDate);
+            Assert.Equal(last, vm.ToDate);
+            Assert.Equal("custom", vm.SelectedDateRange?.Value);
+            vm.FavoritesOnly = true;
+            vm.SelectedShip = vm.Ships.Single(s => s.Value == "101");
+            window.HistoryFrom.SelectedDate = last.AddDays(1);
+            Wait(() => window.InvalidDates.IsVisible && !vm.IsBusy);
+            window.AllHistoryDates.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => window.HistoryTabs.IsVisible && !vm.IsBusy && vm.SelectedDateRange?.Value == "all");
+            Assert.True(vm.FavoritesOnly);
+            Assert.Equal("101", vm.SelectedShip?.Value);
+            window.ClearHistoryFilters.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => !vm.IsBusy && vm.SelectedDateRange?.Value == "all");
+            Assert.Null(vm.FromDate);
+            Assert.Null(vm.ToDate);
+            Assert.False(vm.FavoritesOnly);
+            Assert.True(string.IsNullOrWhiteSpace(vm.SelectedShip?.Value));
+            Assert.Equal("ASIA", vm.SelectedServer?.Value);
+            Assert.Equal("1", vm.SelectedAccount?.Value);
+            Assert.False(window.HistoryFrom.IsVisible);
+            AssertChildrenDoNotOverlap(window, window.HistoryFooterButtons);
+            var delayed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            repository.HoldNextCount = delayed;
+            try
+            {
+                window.HistoryDateRange.SelectedItem = vm.DateRanges.Single(x => x.Value == "month");
+                Wait(() => Volatile.Read(ref repository.HoldNextCount) == null);
+                Assert.NotNull(repository.LastQuery?.From);
+                window.HistoryDateRange.SelectedItem = vm.DateRanges.Single(x => x.Value == "all");
+                Wait(() => !vm.IsBusy && repository.LastQuery?.From == null);
+                Assert.Null(repository.LastQuery?.To);
+            }
+            finally { delayed.TrySetResult(999); }
+            PumpDispatcher(TimeSpan.FromMilliseconds(50));
+            Assert.Equal(1, vm.TotalPages);
+            Assert.False(vm.RecordsLoadFailed);
         }
         finally
         {
@@ -382,7 +440,6 @@ public sealed partial class HistoryWindowSmokeTests
         Grid body = Assert.IsType<Grid>(window.FindName("BattleDetailBody"));
         Assert.False(body.IsVisible);
         double collapsedListHeight = records.ActualHeight;
-        var originalSelection = records.SelectedItem;
         vm.SelectedBattle = vm.Rows[2];
         Assert.True(vm.BattleDetailLoadTask.IsCompletedSuccessfully);
         window.UpdateLayout();
@@ -446,6 +503,94 @@ public sealed partial class HistoryWindowSmokeTests
         Assert.True(records.Columns.Sum(x => x.ActualWidth) <= records.ActualWidth + 1,
             "Record columns must fit the minimum window width.");
         vm.SelectedBattle = null;
+        if (window.Width == 860) ValidateRecordNavigation(window, vm, language);
+    }
+
+    private static void ValidateRecordNavigation(HistoryWindow window, HistoryViewModel vm, string language)
+    {
+        DataGrid records = window.RecordsGrid;
+        void Layout()
+        {
+            window.UpdateLayout();
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+        Layout();
+        records.Items.SortDescriptions.Add(new System.ComponentModel.SortDescription(
+            "Battle.Damage", System.ComponentModel.ListSortDirection.Descending));
+        Layout();
+        var order = records.Items.Cast<HistoryRowViewModel>().ToArray();
+        Assert.Same(vm.Rows[^1], order[0]);
+        records.ScrollIntoView(order[0]);
+        records.CurrentCell = new DataGridCellInfo(order[0], window.RecordTimeColumn);
+        records.SetCurrentValue(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, order[0]);
+        Layout();
+        Assert.False(vm.IsBattleDetailOpen);
+        Assert.Null(vm.SelectedBattle);
+        DataGridRow row = Assert.IsType<DataGridRow>(records.ItemContainerGenerator.ContainerFromItem(order[0]));
+        Button star = Assert.Single(FindVisualChildren<Button>(row));
+        bool favorite = order[0].IsFavorite;
+        star.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(!favorite, order[0].IsFavorite);
+        Assert.False(vm.IsBattleDetailOpen);
+        star.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        PressKey(row, System.Windows.Input.Key.Enter);
+        Assert.True(vm.IsBattleDetailOpen);
+        Assert.Same(order[0], vm.SelectedBattle);
+        Assert.False(window.PreviousBattleButton.IsEnabled);
+        Assert.True(window.NextBattleButton.IsEnabled);
+        Assert.True(window.BackToRecordsButton.IsKeyboardFocused);
+        window.NextBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Same(order[1], vm.SelectedBattle);
+        Assert.True(window.PreviousBattleButton.IsEnabled);
+        Assert.Contains($"2 / {order.Length}", window.BattlePosition.Text);
+        window.PreviousBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Same(order[0], vm.SelectedBattle);
+        for (int i = 1; i < order.Length; i++)
+        {
+            window.NextBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(order[i], vm.SelectedBattle);
+        }
+        Assert.False(window.NextBattleButton.IsEnabled);
+        window.BackToRecordsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout();
+        Assert.True(records.IsVisible);
+        Assert.Same(order[^1], records.CurrentItem);
+        Assert.Same(order[^1], records.SelectedItem);
+        var lastRow = Assert.IsType<DataGridRow>(records.ItemContainerGenerator.ContainerFromItem(order[^1]));
+        Assert.True(lastRow.IsKeyboardFocusWithin);
+        var time = Assert.IsType<TextBlock>(window.RecordTimeColumn.GetCellContent(order[^1]));
+        Assert.Same(window.FindResource("TextPrimaryBrush"), time.Foreground);
+        SaveWindowSnapshot(window, $"history-{language}-sorted-return.png");
+        void Arrow(System.Windows.Input.Key key)
+        {
+            var focused = Assert.IsAssignableFrom<UIElement>(System.Windows.Input.Keyboard.FocusedElement);
+            var args = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(focused), Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
+            focused.RaiseEvent(args);
+            Layout();
+            Assert.False(vm.IsBattleDetailOpen);
+        }
+        Arrow(System.Windows.Input.Key.Up);
+        Assert.Same(order[^2], records.CurrentItem);
+        Arrow(System.Windows.Input.Key.Down);
+        Assert.Same(order[^1], records.CurrentItem);
+        var click = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+            Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseDownEvent };
+        time.RaiseEvent(click);
+        Layout();
+        Assert.True(click.Handled);
+        Assert.True(vm.IsBattleDetailOpen);
+        Assert.Same(order[^1], vm.SelectedBattle);
+        vm.SelectedBattle = new HistoryRowViewModel(HistoryPagingTests.Record(500), null, null, null);
+        Assert.False(window.NextBattleButton.IsEnabled || window.PreviousBattleButton.IsEnabled);
+        Assert.Empty(window.BattlePosition.Text);
+        window.NextBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(500, vm.SelectedBattle!.Battle.Id);
+        vm.SelectedBattle = null;
+        records.Items.SortDescriptions.Clear();
+        records.ScrollIntoView(vm.Rows[0]);
+        Layout();
     }
 
     private static void ValidateMainWindowLayout(string language, HistoryServices historyServices)

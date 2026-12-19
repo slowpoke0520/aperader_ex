@@ -7,11 +7,14 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Data;
+using System.Windows.Threading;
 using System.ComponentModel;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace ApeRadar
 {
@@ -57,6 +60,7 @@ namespace ApeRadar
                 historyServices.Coordinator,
                 chartFontFamily);
             DataContext = viewModel;
+            viewModel.PropertyChanged += BattleSelectionChanged;
             HistoryChart.DataPointerDown += async (_, points) =>
             {
                 if (points.FirstOrDefault()?.Context.DataSource is History.HistoryTrendPoint point)
@@ -105,6 +109,7 @@ namespace ApeRadar
 
         private async void HistoryWindow_Closed(object? sender, EventArgs e)
         {
+            viewModel.PropertyChanged -= BattleSelectionChanged;
             viewModel.Dispose();
             await RunSafeAsync(viewModel.FlushReviewDraftsAsync);
             if (ownsHistoryServices) historyServices.DisposeAsync().AsTask().GetAwaiter().GetResult();
@@ -115,10 +120,10 @@ namespace ApeRadar
             await InitializeHistoryAsync();
         }
 
-        private async System.Threading.Tasks.Task InitializeHistoryAsync()
+        private async Task InitializeHistoryAsync()
         {
             if (viewModel.IsBusy) return;
-            await RunSafeAsync(async () =>
+            await RefreshOptionsAsync(async () =>
             {
                 await viewModel.InitializeAsync();
                 if (!IsLoaded) return;
@@ -132,22 +137,31 @@ namespace ApeRadar
             });
         }
 
-        private async void Server_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async Task RefreshOptionsAsync(Func<Task> refresh)
         {
-            if (!ready || filterRefreshInProgress) return;
-            viewModel.ResetPage();
+            if (filterRefreshInProgress) return;
             filterRefreshInProgress = true;
-            try { await RunSafeAsync(() => viewModel.RefreshDependentFiltersAsync(true, false)); }
-            finally { filterRefreshInProgress = false; }
+            HistoryFilters.IsEnabled = false;
+            try { await RunSafeAsync(refresh); }
+            finally
+            {
+                filterRefreshInProgress = false;
+                HistoryFilters.IsEnabled = ready;
+            }
         }
 
-        private async void Account_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void Server_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            await ChangeAccountScopeAsync(serverChanged: true);
+
+        private async void Account_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            await ChangeAccountScopeAsync(serverChanged: false);
+
+        private async Task ChangeAccountScopeAsync(bool serverChanged)
         {
             if (!ready || filterRefreshInProgress) return;
+            recordsShip = null;
             viewModel.ResetPage();
-            filterRefreshInProgress = true;
-            try { await RunSafeAsync(() => viewModel.RefreshDependentFiltersAsync(false, true)); }
-            finally { filterRefreshInProgress = false; }
+            await RefreshOptionsAsync(() => viewModel.RefreshDependentFiltersAsync(serverChanged));
         }
 
         private async void Filter_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -163,32 +177,48 @@ namespace ApeRadar
         {
             if (!ready) { await InitializeHistoryAsync(); return; }
             if (filterRefreshInProgress || viewModel.IsBusy) return;
-            filterRefreshInProgress = true;
-            try
-            {
-                viewModel.RelaxEmptyFilter();
-                await RunSafeAsync(() => viewModel.ReloadAsync());
-            }
-            finally { filterRefreshInProgress = false; }
+            if (viewModel.RecordsLoadFailed) await RunSafeAsync(() => viewModel.ReloadAsync());
+            else await ChangeFiltersAsync(viewModel.RelaxEmptyFilter);
         }
 
         private void GamePath_Click(object sender, RoutedEventArgs e) =>
             SettingsRequested?.Invoke(SettingsDestination.GamePath);
 
-        private async void ResetFilters_Click(object sender, RoutedEventArgs e)
+        private async Task ChangeFiltersAsync(Action change)
         {
             if (!ready || filterRefreshInProgress) return;
+            // Suppress only the synchronous selection events from updating related controls.
+            // A later user action can supersede a pending query through ReloadAsync.
             filterRefreshInProgress = true;
             try
             {
-                viewModel.ApplyDateRange("week");
+                change();
+                viewModel.ResetPage();
+            }
+            finally { filterRefreshInProgress = false; }
+            await RunSafeAsync(() => viewModel.ReloadAsync());
+        }
+
+        private async void ResetFilters_Click(object sender, RoutedEventArgs e) =>
+            await ChangeFiltersAsync(() =>
+            {
+                viewModel.ApplyDateRange("all");
                 viewModel.FavoritesOnly = false;
                 recordsShip = null;
                 viewModel.ResetShipFilters();
-                viewModel.ResetPage();
-                await RunSafeAsync(() => viewModel.ReloadAsync());
-            }
-            finally { filterRefreshInProgress = false; }
+            });
+
+        private async void SwapDates_Click(object sender, RoutedEventArgs e)
+        {
+            if (viewModel.DateRangeValid) return;
+            HistoryFrom.Focus();
+            await ChangeFiltersAsync(() => (viewModel.FromDate, viewModel.ToDate) = (viewModel.ToDate, viewModel.FromDate));
+        }
+
+        private async void AllDates_Click(object sender, RoutedEventArgs e)
+        {
+            HistoryDateRange.Focus();
+            await ChangeFiltersAsync(() => viewModel.ApplyDateRange("all"));
         }
 
         private void More_Click(object sender, RoutedEventArgs e)
@@ -200,22 +230,12 @@ namespace ApeRadar
             }
         }
 
-        private async void Range_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!ready || filterRefreshInProgress) return;
-            filterRefreshInProgress = true;
-            try
-            {
-                viewModel.ApplyDateRange(viewModel.SelectedDateRange?.Value ?? "week");
-                viewModel.ResetPage();
-                await RunSafeAsync(() => viewModel.ReloadAsync());
-            }
-            finally { filterRefreshInProgress = false; }
-        }
+        private async void Range_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            await ChangeFiltersAsync(() => viewModel.ApplyDateRange(viewModel.SelectedDateRange?.Value ?? "week"));
 
         private async void FavoritesFilter_Click(object sender, RoutedEventArgs e)
         {
-            if (!ready) return;
+            if (!ready || filterRefreshInProgress) return;
             viewModel.ResetPage();
             await RunSafeAsync(() => viewModel.ReloadAsync());
         }
@@ -257,12 +277,56 @@ namespace ApeRadar
         private void BackToRecords_Click(object sender, RoutedEventArgs e)
         {
             viewModel.IsBattleDetailOpen = false;
-            if (HistoryTabs.SelectedIndex == 1) HistoryChart.Focus();
-            else RecordsGrid.Focus();
+            if (HistoryTabs.SelectedIndex == 1)
+            {
+                HistoryChart.Focus();
+                return;
+            }
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (!IsLoaded || !RecordsGrid.IsVisible || viewModel.IsBattleDetailOpen) return;
+                if (viewModel.SelectedBattle is not { } row || !RecordsGrid.Items.Contains(row))
+                {
+                    RecordsGrid.Focus();
+                    return;
+                }
+                RecordsGrid.SetCurrentValue(Selector.SelectedItemProperty, row);
+                RecordsGrid.ScrollIntoView(row, RecordTimeColumn);
+                RecordsGrid.CurrentCell = new DataGridCellInfo(row, RecordTimeColumn);
+                RecordsGrid.UpdateLayout();
+                if (RecordTimeColumn.GetCellContent(row)?.Parent is DataGridCell cell) cell.Focus();
+                else RecordsGrid.Focus();
+            }, DispatcherPriority.Loaded);
         }
 
-        private void PreviousBattle_Click(object sender, RoutedEventArgs e) => viewModel.NavigateBattle(-1);
-        private void NextBattle_Click(object sender, RoutedEventArgs e) => viewModel.NavigateBattle(1);
+        // Items follows WPF sorting and date groups. Rows retains the database order.
+        private int BattleIndex => viewModel.SelectedBattle is { } row ? RecordsGrid.Items.IndexOf(row) : -1;
+
+        private void BattleSelectionChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (!viewModel.IsBattleDetailOpen ||
+                e.PropertyName is not (nameof(HistoryViewModel.SelectedBattle) or nameof(HistoryViewModel.IsBattleDetailOpen))) return;
+            int index = BattleIndex;
+            int count = RecordsGrid.Items.Count;
+            PreviousBattleButton.IsEnabled = index > 0;
+            NextBattleButton.IsEnabled = index >= 0 && index + 1 < count;
+            BattlePosition.Text = index < 0 ? "" : string.Format((string)FindResource("HistoryBattlePosition"), index + 1, count);
+            if (e.PropertyName == nameof(HistoryViewModel.IsBattleDetailOpen))
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (IsLoaded && BattleDetailBody.IsVisible && !BattleDetailBody.IsKeyboardFocusWithin)
+                        BackToRecordsButton.Focus();
+                }, DispatcherPriority.Loaded);
+        }
+
+        private void PreviousBattle_Click(object sender, RoutedEventArgs e) => NavigateBattle(-1);
+        private void NextBattle_Click(object sender, RoutedEventArgs e) => NavigateBattle(1);
+        private void NavigateBattle(int step)
+        {
+            int index = BattleIndex;
+            if (index >= 0 && index + step >= 0 && index + step < RecordsGrid.Items.Count)
+                viewModel.SelectedBattle = (HistoryRowViewModel)RecordsGrid.Items[index + step];
+        }
         private async void DetailFavorite_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(() => viewModel.ToggleFavoriteAsync());
         private async void RowFavorite_Click(object sender, RoutedEventArgs e)
         {
@@ -302,6 +366,14 @@ namespace ApeRadar
             }
         }
 
+        private void RecordsGrid_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || e.OriginalSource is ButtonBase) return;
+            if ((RecordsGrid.CurrentItem ?? RecordsGrid.SelectedItem) is not HistoryRowViewModel row) return;
+            e.Handled = true;
+            if (!e.IsRepeat) viewModel.SelectedBattle = row;
+        }
+
         private void RecordsGrid_MouseDown(object sender, MouseButtonEventArgs e)
         {
             DependencyObject? item = e.OriginalSource as DependencyObject;
@@ -313,7 +385,6 @@ namespace ApeRadar
             if (item is DataGridRow { Item: HistoryRowViewModel row })
             {
                 viewModel.SelectedBattle = row;
-                viewModel.IsBattleDetailOpen = true;
                 e.Handled = true;
             }
         }
@@ -325,9 +396,7 @@ namespace ApeRadar
         {
             if (!ready) { await InitializeHistoryAsync(); return; }
             if (filterRefreshInProgress || viewModel.IsBusy) return;
-            filterRefreshInProgress = true;
-            try { await RunSafeAsync(viewModel.RefreshAllAsync); }
-            finally { filterRefreshInProgress = false; }
+            await RefreshOptionsAsync(viewModel.RefreshAllAsync);
         }
         private async void RetryReplay_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RetryFailedReplaysAsync);
         private void CancelImport_Click(object sender, RoutedEventArgs e) => viewModel.CancelReplayImport();

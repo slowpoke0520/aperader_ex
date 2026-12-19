@@ -38,8 +38,6 @@ namespace ApeRadar.ViewModels
         public string DetailSpottingDamage { get; private set; } = "—";
         public string DetailSource { get; private set; } = "";
         public string DetailAvailability { get; private set; } = "";
-        public bool CanGoPreviousBattle => SelectedBattle != null && Rows.IndexOf(SelectedBattle) > 0;
-        public bool CanGoNextBattle => SelectedBattle != null && Rows.IndexOf(SelectedBattle) >= 0 && Rows.IndexOf(SelectedBattle) < Rows.Count - 1;
 
         public async Task OpenBattleAsync(long id)
         {
@@ -51,7 +49,6 @@ namespace ApeRadar.ViewModels
                 row=new HistoryRowViewModel(battle,analysis.CalculateBattlePr(battle),analysis.CalculateBattleDamageRating(battle),analysis.CalculateBattleFragsRating(battle));
             }
             SelectedBattle=row;
-            IsBattleDetailOpen=true;
         }
 
         private void InitializeHistoryCenterOptions()
@@ -120,14 +117,6 @@ namespace ApeRadar.ViewModels
             ToDate=key=="all" ? null : day;
         }
 
-        public void NavigateBattle(int step)
-        {
-            if (SelectedBattle==null) return;
-            int index=Rows.IndexOf(SelectedBattle)+step;
-            if (index>=0 && index<Rows.Count) SelectedBattle=Rows[index];
-            OnPropertyChanged(nameof(CanGoPreviousBattle)); OnPropertyChanged(nameof(CanGoNextBattle));
-        }
-
         private void ApplyMetricSamples(HistorySummary summary)
         {
             string Format(int count)=>string.Format(Resource("HistoryMetricSample", "{0} valid battles"),count);
@@ -162,7 +151,7 @@ namespace ApeRadar.ViewModels
             DetailAvailability=string.IsNullOrWhiteSpace(row.Battle.ReplayHash) ? Resource("HistoryNoReplayNotice","No parsed replay is available; replay details cannot be shown.") : "";
             if (row.Battle.Completeness!=BattleCompleteness.Complete)
                 DetailAvailability=Resource("HistoryPartialBattleNotice","Some metrics are unavailable. Missing values are excluded from their statistics.") + " " + DetailAvailability;
-            foreach (string name in new[] { nameof(DetailSurvival),nameof(DetailSurvivalTime),nameof(DetailPotentialDamage),nameof(DetailSpottingDamage),nameof(DetailSource),nameof(DetailAvailability),nameof(CanGoPreviousBattle),nameof(CanGoNextBattle) }) OnPropertyChanged(name);
+            foreach (string name in new[] { nameof(DetailSurvival),nameof(DetailSurvivalTime),nameof(DetailPotentialDamage),nameof(DetailSpottingDamage),nameof(DetailSource),nameof(DetailAvailability) }) OnPropertyChanged(name);
         }
 
         public async Task ToggleFavoriteAsync(HistoryRowViewModel? row = null)

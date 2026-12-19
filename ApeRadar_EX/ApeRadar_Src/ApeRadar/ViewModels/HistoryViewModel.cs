@@ -140,8 +140,17 @@ namespace ApeRadar.ViewModels
                 if (Set(ref selectedRollingWindow, value)) OnPropertyChanged(nameof(TrendCalculationHint));
             }
         }
-        public DateTime? FromDate { get => fromDate; set => Set(ref fromDate, value); }
-        public DateTime? ToDate { get => toDate; set => Set(ref toDate, value); }
+        public DateTime? FromDate
+        {
+            get => fromDate;
+            set { if (Set(ref fromDate, value)) OnPropertyChanged(nameof(DateRangeValid)); }
+        }
+        public DateTime? ToDate
+        {
+            get => toDate;
+            set { if (Set(ref toDate, value)) OnPropertyChanged(nameof(DateRangeValid)); }
+        }
+        public bool DateRangeValid => !FromDate.HasValue || !ToDate.HasValue || FromDate.Value.Date <= ToDate.Value.Date;
         public string StatusText { get => statusText; private set => Set(ref statusText, value); }
         public bool IsBusy { get => isBusy; private set => Set(ref isBusy, value); }
         public ISeries[] ChartSeries { get => chartSeries; private set => Set(ref chartSeries, value); }
@@ -153,20 +162,27 @@ namespace ApeRadar.ViewModels
         public HistoryRowViewModel? SelectedBattle
         {
             get => selectedBattle;
-            set
+            set => SelectBattle(value, open: true);
+        }
+
+        private void SelectBattle(HistoryRowViewModel? row, bool open)
+        {
+            if (ReferenceEquals(selectedBattle, row))
             {
-                KeepReviewDraft();
-                if (!Set(ref selectedBattle, value)) return;
-                OnPropertyChanged(nameof(HasSelectedBattle));
-                IsBattleDetailOpen = value != null;
-                IsBattleDetailLoading = value != null;
-                ClearBattleDetails();
-                OnPropertyChanged(nameof(CanEditBattleReview));
-                BattleDetailLoadTask = LoadBattleDetailsAsync(value, ++battleDetailLoadVersion);
+                IsBattleDetailOpen = open && row != null;
+                return;
             }
+            KeepReviewDraft();
+            Set(ref selectedBattle, row, nameof(SelectedBattle));
+            OnPropertyChanged(nameof(HasSelectedBattle));
+            IsBattleDetailOpen = open && row != null;
+            IsBattleDetailLoading = row != null;
+            ClearBattleDetails();
+            OnPropertyChanged(nameof(CanEditBattleReview));
+            BattleDetailLoadTask = LoadBattleDetailsAsync(row, ++battleDetailLoadVersion);
         }
         public bool HasSelectedBattle => SelectedBattle != null;
-        public bool IsBattleDetailOpen { get => isBattleDetailOpen; set { if (Set(ref isBattleDetailOpen, value)) { OnPropertyChanged(nameof(CanGoPreviousBattle)); OnPropertyChanged(nameof(CanGoNextBattle)); } } }
+        public bool IsBattleDetailOpen { get => isBattleDetailOpen; set => Set(ref isBattleDetailOpen, value); }
         public bool IsBattleDetailLoading
         {
             get => isBattleDetailLoading;
@@ -231,17 +247,14 @@ namespace ApeRadar.ViewModels
             await LoadSessionsAsync();
         }
 
-        public async Task RefreshDependentFiltersAsync(bool serverChanged, bool accountChanged)
+        public async Task RefreshDependentFiltersAsync(bool serverChanged)
         {
             if (serverChanged)
             {
                 await LoadOptionsAsync(Accounts, await repository.GetAccountsAsync(SelectedServer?.Value), Resource("HistoryAllAccounts", "All accounts"));
                 SelectedAccount = Accounts.FirstOrDefault();
             }
-            if (serverChanged || accountChanged)
-            {
-                await LoadShipFiltersAsync(keepShip: false);
-            }
+            await LoadShipFiltersAsync(keepShip: false);
             await ReloadAsync();
             await LoadSessionsAsync();
         }
@@ -262,6 +275,11 @@ namespace ApeRadar.ViewModels
             IsBusy = true;
             try
             {
+                if (!DateRangeValid)
+                {
+                    StatusText = "";
+                    return;
+                }
                 if (debounce) await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
                 HistoryQuery query = new()
                 {
@@ -270,7 +288,8 @@ namespace ApeRadar.ViewModels
                     ShipId = EmptyToNull(SelectedShip?.Value),
                     MatchingShipIds = matchingShipIds,
                     From = FromDate.HasValue ? new DateTimeOffset(FromDate.Value.Date) : null,
-                    To = ToDate.HasValue ? new DateTimeOffset(ToDate.Value.Date.AddDays(1)) : null,
+                    To = ToDate.HasValue && ToDate.Value.Date < DateTime.MaxValue.Date
+                        ? new DateTimeOffset(ToDate.Value.Date.AddDays(1)) : null,
                     SingleBattlesOnly = true,
                     FavoritesOnly = FavoritesOnly
                 };
@@ -322,8 +341,7 @@ namespace ApeRadar.ViewModels
                 IReadOnlyDictionary<long,BattleReview> reviews = await repository.GetReviewSummariesAsync(page.Select(x=>x.Id),cancellationToken);
                 if (version != reloadVersion) return;
                 foreach (HistoryRowViewModel row in Rows) row.ApplyReview(reviews.GetValueOrDefault(row.Battle.Id));
-                SelectedBattle = selectedId.HasValue ? Rows.FirstOrDefault(x => x.Battle.Id == selectedId.Value) : null;
-                if (SelectedBattle != null) IsBattleDetailOpen = detailWasOpen;
+                SelectBattle(selectedId.HasValue ? Rows.FirstOrDefault(x => x.Battle.Id == selectedId.Value) : null, detailWasOpen);
                 StatusText = string.Format(Resource("HistoryLoadedStatus", "Loaded {0} records"), recordCount)
                     + (TotalPages > 1 ? $" · {PageText}" : "");
                 if (analysisChanged)

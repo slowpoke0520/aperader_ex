@@ -62,7 +62,6 @@
     <system:String x:Key="RosterStateHidden">Hidden stats</system:String>
     <system:String x:Key="RosterStateLoading">Waiting for statistics</system:String>
     <system:String x:Key="HistoryWindowTitle">Battle History</system:String>
-    <system:String x:Key="HistoryTabCurrentSession">Current session</system:String>
     <system:String x:Key="HistoryTabShipTrends">Ship trends</system:String>
     <system:String x:Key="HistoryTabBattles">Battle records</system:String>
     <system:String x:Key="HistoryTabSessions">Sessions</system:String>
@@ -76,8 +75,6 @@
     <system:String x:Key="HistoryRecordedBattles">Recorded battles</system:String>
     <system:String x:Key="HistoryWinrate">Win rate</system:String>
     <system:String x:Key="HistoryAverageDamage">Average damage</system:String>
-    <system:String x:Key="HistoryAverageFrags">Average frags</system:String>
-    <system:String x:Key="HistoryAveragePr">Average PR</system:String>
     <system:String x:Key="HistoryCompleteness">Completeness</system:String>
     <system:String x:Key="HistoryPrDataVersion">PR data:</system:String>
     <system:String x:Key="HistoryColumnTime">Time</system:String>
@@ -91,14 +88,14 @@
     <system:String x:Key="HistoryColumnStatus">Status</system:String>
     <system:String x:Key="HistoryColumnQuality">Quality</system:String>
     <system:String x:Key="HistoryMore">More ▾</system:String>
+    <system:String x:Key="HistoryResetFiltersHint">Keep the server and account. Show all dates, ships and battles, including non-favorites.</system:String>
+    <system:String x:Key="HistoryInvalidDates">The start date is later than the end date.</system:String>
+    <system:String x:Key="HistorySwapDates">Swap dates</system:String>
     <system:String x:Key="HistoryResetFilters">Clear filters</system:String>
-    <system:String x:Key="HistorySelectBattleHint">Select a battle to view its details and review</system:String>
-    <system:String x:Key="HistoryBattleDetails">Battle details and review</system:String>
     <system:String x:Key="HistoryReview">Review</system:String>
     <system:String x:Key="HistoryReviewNoteHint">Record decisions, mistakes, or moments to revisit…</system:String>
     <system:String x:Key="HistoryNoDamageDetails">No damage breakdown was saved for this battle. Some replays cannot provide this data.</system:String>
     <system:String x:Key="HistoryDamageDetailsHidden">This battle's damage breakdown is experimental and currently hidden. Enable experimental replay metrics in Settings → Advanced to view it.</system:String>
-    <system:String x:Key="HistoryExperimentalDetailsHint">Experimental metrics may change with parser updates. Missing values are excluded rather than counted as zero.</system:String>
     <system:String x:Key="HistoryNoRoster">No roster snapshot was saved for this battle.</system:String>
     <system:String x:Key="HistorySourceCombined">API + Replay</system:String>
     <system:String x:Key="HistorySourceReplayShort">Replay</system:String>
@@ -129,7 +126,6 @@
     <system:String x:Key="HistoryMetricDamagePerMinute">Damage per minute</system:String>
     <system:String x:Key="HistoryMetricDamageTakenExperimental">Damage taken (experimental)</system:String>
     <system:String x:Key="HistoryMetricTradeRatioExperimental">Trade ratio (experimental)</system:String>
-    <system:String x:Key="HistoryPendingBattles">Pending</system:String>
     <system:String x:Key="HistorySessionSmallResultFormat">{0} wins · {1} non-wins · {2} pending</system:String>
     <system:String x:Key="HistorySessionObservedResults">Observed results</system:String>
     <system:String x:Key="HistorySampleNone">No current-session data</system:String>
@@ -146,7 +142,6 @@
     <system:String x:Key="HistorySunk">Sunk</system:String>
     <system:String x:Key="HistorySurvivalTime">Survival time</system:String>
     <system:String x:Key="HistoryAdvancedUnavailable">Advanced Replay metrics are unavailable for this battle.</system:String>
-    <system:String x:Key="HistoryExperimentalWarning">Experimental metrics are hidden by default and can be enabled under Settings → Advanced. Missing values never count as zero.</system:String>
     <system:String x:Key="HistoryDamageBreakdown">Damage breakdown</system:String>
     <system:String x:Key="HistoryDirection">Direction</system:String>
     <system:String x:Key="HistoryDamageType">Damage type</system:String>
@@ -718,8 +713,6 @@
     <system:String x:Key="EncounterCount">{0:N0} players</system:String>
     <system:String x:Key="EncounterTogether">Allies</system:String>
     <system:String x:Key="EncounterAgainst">Opponents</system:String>
-    <system:String x:Key="EncounterWinRate">My win rate  {0:P1}  ·  {1}/{2} wins</system:String>
-    <system:String x:Key="EncounterNoResult">Win rate  —</system:String>
     <system:String x:Key="EncounterFirstLast">First {0:yyyy-MM-dd}    Last {1:yyyy-MM-dd}</system:String>
     <system:String x:Key="EncounterFormer">Also seen as  {0}</system:String>
     <system:String x:Key="EncounterMyShip">My ship</system:String>
@@ -937,13 +930,14 @@
     <system:String x:Key="HistoryOnlyFavorites">Favorites only</system:String>
     <system:String x:Key="HistoryAggregatePr">Aggregate PR</system:String>
     <system:String x:Key="HistoryNoRecordsInRange">No battles in this date range.</system:String>
-    <system:String x:Key="HistoryOpenBattleHint">Select a battle for details. Esc to return.</system:String>
+    <system:String x:Key="HistoryOpenBattleHint">Click a battle or press Enter for details. Esc returns to the row.</system:String>
     <system:String x:Key="HistoryRecordManagement">Manage records</system:String>
     <system:String x:Key="HistoryApiIntervals">API intervals</system:String>
     <system:String x:Key="HistoryApiIntervalsHint">API capture periods can overlap recorded battles. Their totals are preserved separately, excluded from battle statistics, and never split into invented results.</system:String>
     <system:String x:Key="HistoryIntervalPeriod">Capture period</system:String>
     <system:String x:Key="HistoryIntervalDamage">Total damage</system:String>
     <system:String x:Key="HistoryBackToRecords">← Back to list</system:String>
+    <system:String x:Key="HistoryBattlePosition">{0} / {1} on page</system:String>
     <system:String x:Key="HistoryPreviousBattle">Previous battle</system:String>
     <system:String x:Key="HistoryNextBattle">Next battle</system:String>
     <system:String x:Key="HistoryDataDetails">Source and additional data</system:String>
