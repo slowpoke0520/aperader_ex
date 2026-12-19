@@ -2167,8 +2167,23 @@ public sealed partial class HistoryWindowSmokeTests
         Layout();
         Assert.Equal(40, enemies.HorizontalOffset, 1);
 
-        window.Width = 1366;
+        // If the grid still overflows, keep the user's position as it resizes.
+        window.Width = 960;
         Layout();
+        Assert.True(enemies.ScrollableWidth > 41);
+        Assert.Equal(40, enemies.HorizontalOffset, 1);
+        window.Width = 800;
+        Layout();
+        Assert.Equal(40, enemies.HorizontalOffset, 1);
+
+        // Hosted desktops can cap window tracking below 1366. Verify that the
+        // grid actually fits before testing whether the mirrored edge follows.
+        double minimum = window.MinWidth;
+        window.MinWidth = window.Width = 1366;
+        Layout();
+        Assert.Equal(1366, window.ActualWidth, 1);
+        Assert.InRange(enemies.ScrollableWidth, 0, 1);
+        window.MinWidth = minimum;
         window.Width = 960;
         Layout();
         window.Width = 800;
