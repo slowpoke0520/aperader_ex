@@ -59,11 +59,9 @@ namespace ApeRadar.Controls
             set => SetValue(StatusProperty, value);
         }
 
-        public string SessionToolTip { get; private set; } = "";
-
         internal event EventHandler? RefreshRequested;
         internal event EventHandler? OpenReplayRequested;
-        internal event EventHandler? HistoryRequested;
+        internal event Action<bool>? HistoryRequested;
         internal event EventHandler? EncountersRequested;
         internal event Action<SettingsDestination>? SettingsRequested;
         internal event EventHandler? UpdateRequested;
@@ -124,7 +122,6 @@ namespace ApeRadar.Controls
         internal void UpdateSessionSummary(string text, string tooltip)
         {
             SessionText.Text = text;
-            SessionToolTip = tooltip;
             SessionCard.ToolTip = tooltip;
             CompactSessionButton.ToolTip = tooltip;
         }
@@ -470,7 +467,7 @@ namespace ApeRadar.Controls
         }
         private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         private void OpenReplay_Click(object sender, RoutedEventArgs e) => OpenReplayRequested?.Invoke(this, EventArgs.Empty);
-        private void History_Click(object sender, RoutedEventArgs e) => HistoryRequested?.Invoke(this, EventArgs.Empty);
+        private void History_Click(object sender, RoutedEventArgs e) => HistoryRequested?.Invoke(sender == SessionCard || sender == CompactSessionButton);
         private void Encounters_Click(object sender, RoutedEventArgs e) => EncountersRequested?.Invoke(this, EventArgs.Empty);
         private void Settings_Click(object sender, RoutedEventArgs e) => RequestSettings(SettingsDestination.General);
         private void Update_Click(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke(this, EventArgs.Empty);

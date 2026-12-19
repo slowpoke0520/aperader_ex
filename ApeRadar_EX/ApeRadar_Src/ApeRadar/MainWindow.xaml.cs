@@ -42,6 +42,7 @@ namespace ApeRadar
         private readonly ArenaFileSearch arenaFiles = new();
         private int sessionSummaryTicks;
         private bool sessionSummaryRefreshing;
+        private BattleSession? displayedSession;
         private long rosterUiGeneration;
         private bool analysisDrawerOpen;
         private string[] rosterColumnKeys = Array.Empty<string>();
@@ -330,7 +331,7 @@ namespace ApeRadar
                 nameof(Properties.Settings.PlayerNamesVisibility));
             DashboardView.RefreshRequested += (_, _) => BtnRefresh_Click(DashboardView, new RoutedEventArgs());
             DashboardView.OpenReplayRequested += (_, _) => BtnOpen_Click(DashboardView, new RoutedEventArgs());
-            DashboardView.HistoryRequested += (_, _) => BtnHistory_Click(DashboardView, new RoutedEventArgs());
+            DashboardView.HistoryRequested += OpenHistory;
             DashboardView.EncountersRequested += (_, _) => OpenEncounters();
             PlayerDetailCardContent.EncounterRequested += OpenEncounters;
             DashboardView.SettingsRequested += OpenSettings;
@@ -920,11 +921,14 @@ namespace ApeRadar
             }
         }
 
-        private void BtnHistory_Click(object sender, RoutedEventArgs e)
+        private void BtnHistory_Click(object sender, RoutedEventArgs e) => OpenHistory(sender == CurrentSessionSummaryCard);
+
+        private void OpenHistory(bool showSessions)
         {
             HistoryWindow window = new(historyServices, initializeOnLoaded: true) { Owner = this, SettingsRequested = OpenSettings };
             if (DataContext is Battlefield battlefield && battlefield.Allies.FirstOrDefault(x => x.Relation == "0") is Player self)
                 window.SetAccountContext(ServerExt.GetNameByServer(self.Server), self.ID);
+            if (showSessions) window.SelectSession(displayedSession);
             window.Show();
         }
 
@@ -961,8 +965,6 @@ namespace ApeRadar
             if (sender is MenuItem { DataContext: Player player }) OpenEncounters(player);
         }
 
-        private void CurrentSessionSummaryCard_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => BtnHistory_Click(sender, e);
-
         private async Task InitializeHistoryAsync()
         {
             try
@@ -992,40 +994,34 @@ namespace ApeRadar
             catch (Exception ex) { LogUtils.WriteError("Unable to save the pre-battle history snapshot.", ex); }
         }
 
-        private async Task RefreshSessionSummaryAsync()
+        internal async Task RefreshSessionSummaryAsync()
         {
             if (sessionSummaryRefreshing) return;
             sessionSummaryRefreshing = true;
             try
             {
-                BattleSession? session = await historyServices.Repository.GetLatestSessionAsync();
-                if (session == null)
+                var (session, battles) = await Task.Run(async () =>
+                {
+                    var latest = await historyServices.Repository.GetLatestSessionAsync();
+                    return (latest, latest == null ? null : await historyServices.Repository.GetSessionBattlesAsync(latest.Id));
+                });
+                displayedSession = session;
+                if (session == null || battles == null)
                 {
                     TxtMainSessionBattles.Text = TxtMainSessionWinrate.Text = TxtMainSessionDamage.Text = TxtMainSessionPr.Text = "-";
                     TxtMainSessionResultLabel.Text = FindResource("HistorySessionObservedResults") as string ?? "Observed results";
                     DashboardView.UpdateSessionSummary("—", FindResource("MainSessionOpenHint") as string ?? "Open battle history");
                     return;
                 }
-                IReadOnlyList<BattleRecord> battles = await historyServices.Repository.GetSessionBattlesAsync(session.Id);
-                IReadOnlyDictionary<long, BattleAdvancedMetrics> advanced = await historyServices.Repository.GetAdvancedMetricsAsync(battles.Select(x => x.Id));
-                SessionSummary summary = historyServices.SessionAnalysis.CalculateSession(session, battles, advanced);
-                int total = summary.Metrics.RecordedBattles;
-                int resolved = battles.Where(x => x.WinCount.HasValue).Sum(x => Math.Max(1, x.BattleCount));
-                int wins = (int)Math.Round(battles.Where(x => x.WinCount.HasValue).Sum(x => x.WinCount ?? 0), MidpointRounding.AwayFromZero);
-                int nonWins = Math.Max(0, resolved - wins);
-                int pending = Math.Max(0, total - resolved);
-                TxtMainSessionBattles.Text = total.ToString(CultureInfo.CurrentCulture);
-                TxtMainSessionResultLabel.Text = total is > 0 and < 5
-                    ? FindResource("HistorySessionObservedResults") as string ?? "Observed results"
-                    : FindResource("HistoryWinrate") as string ?? "Win rate";
-                TxtMainSessionWinrate.Text = total is > 0 and < 5
-                    ? string.Format(FindResource("HistorySessionSmallResultFormat") as string ?? "{0} wins · {1} non-wins · {2} pending", wins, nonWins, pending)
-                    : summary.Metrics.Winrate?.ToString("P1") ?? "-";
-                TxtMainSessionDamage.Text = summary.Metrics.AverageDamage?.ToString("0") ?? "-";
-                TxtMainSessionPr.Text = summary.Metrics.AveragePr?.ToString("0") ?? "-";
-                string dashboardSessionText = $"{total} {FindResource("MainSessionBattles") ?? "battles"} · {TxtMainSessionWinrate.Text}";
+                var overview = new SessionOverview(historyServices.Analysis.CalculateSummary(battles));
+                TxtMainSessionBattles.Text = overview.Battles;
+                TxtMainSessionResultLabel.Text = overview.ResultLabel;
+                TxtMainSessionWinrate.Text = overview.Result;
+                TxtMainSessionDamage.Text = overview.Damage;
+                TxtMainSessionPr.Text = overview.Pr;
+                string dashboardSessionText = $"{overview.Battles} {FindResource("MainSessionBattles") ?? "battles"} · {overview.Result}";
                 string dashboardSessionTip = $"{dashboardSessionText}{Environment.NewLine}{FindResource("HistoryAverageDamage") ?? "Average damage"} {TxtMainSessionDamage.Text} · PR {TxtMainSessionPr.Text}";
-                DashboardView.UpdateSessionSummary(dashboardSessionText, dashboardSessionTip);
+                DashboardView.UpdateSessionSummary(dashboardSessionText, dashboardSessionTip + Environment.NewLine + FindResource("MainSessionOpenHint"));
             }
             catch (Exception ex) { LogUtils.WriteError("Unable to refresh the current session summary.", ex); }
             finally { sessionSummaryRefreshing = false; }

@@ -26,6 +26,9 @@ namespace ApeRadar.History
             {
                 RecordedBattles = basic.RecordedBattles,
                 EffectiveBattles = basic.EffectiveBattles,
+                ResultSampleCount = basic.ResultSampleCount,
+                DamageSampleCount = basic.DamageSampleCount,
+                PrSampleCount = basic.PrSampleCount,
                 Winrate = basic.Winrate,
                 AverageDamage = basic.AverageDamage,
                 AverageDamageRating = basic.AverageDamageRating,
@@ -150,6 +153,13 @@ namespace ApeRadar.History
 
         public ImprovementInsightService(IHistoryAnalysisService historyAnalysis) => this.historyAnalysis = historyAnalysis;
 
+        internal static string[] ComparisonShips(IEnumerable<BattleRecord> battles) =>
+            battles.Where(IsSingleBattle).GroupBy(x => x.ShipId).Where(group => group.Count() >= CurrentMinimum)
+                .Select(group => group.Key).ToArray();
+
+        private static bool IsSingleBattle(BattleRecord row) => !string.IsNullOrWhiteSpace(row.ShipId)
+            && row.BattleCount == 1 && row.Source != BattleMetricSource.ApiMerged;
+
         public IReadOnlyList<ImprovementInsight> CreateInsights(
             IReadOnlyList<BattleRecord> currentBattles,
             IReadOnlyDictionary<long, BattleAdvancedMetrics> currentAdvanced,
@@ -158,21 +168,23 @@ namespace ApeRadar.History
             bool includeExperimental)
         {
             List<ImprovementInsight> result = new();
-            foreach (IGrouping<string, BattleRecord> shipGroup in currentBattles.Where(x => !string.IsNullOrWhiteSpace(x.ShipId)).GroupBy(x => x.ShipId))
+            var currentIds = currentBattles.Select(x => x.Id).ToHashSet();
+            var previousShips = baselineBattles.Where(x => IsSingleBattle(x) && !currentIds.Contains(x.Id)).ToLookup(x => x.ShipId);
+            foreach (var shipGroup in currentBattles.Where(IsSingleBattle).GroupBy(x => x.ShipId))
             {
-                List<BattleRecord> current = shipGroup.Where(x => x.BattleCount == 1).ToList();
-                List<BattleRecord> baseline = baselineBattles.Where(x => x.ShipId == shipGroup.Key && x.BattleCount == 1 && current.All(c => c.Id != x.Id)).ToList();
+                List<BattleRecord> current = shipGroup.ToList();
+                List<BattleRecord> baseline = previousShips[shipGroup.Key].ToList();
                 if (current.Count < CurrentMinimum || baseline.Count < BaselineMinimum) continue;
 
-                Add(result, shipGroup.First().ShipName, "Damage", AverageDamage(current), AverageDamage(baseline), current.Count, baseline.Count);
-                Add(result, shipGroup.First().ShipName, "PR", historyAnalysis.CalculateSummary(current).AveragePr, historyAnalysis.CalculateSummary(baseline).AveragePr, current.Count, baseline.Count);
+                HistorySummary now = historyAnalysis.CalculateSummary(current);
+                HistorySummary earlier = historyAnalysis.CalculateSummary(baseline);
+                Add(result, current[0].ShipName, "Damage", now.AverageDamage, earlier.AverageDamage, now.DamageSampleCount, earlier.DamageSampleCount);
+                Add(result, current[0].ShipName, "PR", now.AveragePr, earlier.AveragePr, now.PrSampleCount, earlier.PrSampleCount);
                 AddAdvanced(result, shipGroup.First().ShipName, "Survival", current, currentAdvanced, baseline, baselineAdvanced, includeExperimental);
                 AddAdvanced(result, shipGroup.First().ShipName, "PotentialDamage", current, currentAdvanced, baseline, baselineAdvanced, includeExperimental);
                 AddAdvanced(result, shipGroup.First().ShipName, "DamagePerMinute", current, currentAdvanced, baseline, baselineAdvanced, includeExperimental);
                 AddAdvanced(result, shipGroup.First().ShipName, "TradeRatio", current, currentAdvanced, baseline, baselineAdvanced, includeExperimental);
             }
-            if (result.Count == 0)
-                result.Add(new ImprovementInsight { Kind = ImprovementInsightKind.Information, Metric = "CollectingData", Message = "CollectingData" });
             return result;
         }
 
@@ -190,21 +202,14 @@ namespace ApeRadar.History
             battles.Where(x => metrics.ContainsKey(x.Id)).Select(x => SessionAnalysisService.MetricValue(x, metrics[x.Id], metric, includeExperimental))
                 .Where(x => x.HasValue).Select(x => x!.Value).ToArray();
 
-        private static double? AverageDamage(IEnumerable<BattleRecord> battles)
-        {
-            long[] values = battles.Where(x => x.Damage.HasValue).Select(x => x.Damage!.Value).ToArray();
-            return values.Length == 0 ? null : values.Average();
-        }
-
         private static void Add(List<ImprovementInsight> target, string shipName, string metric, double? current, double? baseline, int currentCount, int baselineCount)
         {
-            if (!current.HasValue || !baseline.HasValue || Math.Abs(baseline.Value) < double.Epsilon) return;
-            double change = (current.Value - baseline.Value) / Math.Abs(baseline.Value);
+            if (currentCount < CurrentMinimum || baselineCount < BaselineMinimum ||
+                current is not double a || baseline is not double b || !double.IsFinite(a) || !double.IsFinite(b)) return;
             target.Add(new ImprovementInsight
             {
-                Kind = change >= .05 ? ImprovementInsightKind.Positive : change <= -.05 ? ImprovementInsightKind.Attention : ImprovementInsightKind.Information,
-                Metric = $"{shipName}|{metric}", CurrentValue = current.Value, BaselineValue = baseline.Value,
-                CurrentSampleCount = currentCount, BaselineSampleCount = baselineCount, Message = metric
+                ShipName = shipName, Metric = metric, CurrentValue = a, BaselineValue = b,
+                CurrentSampleCount = currentCount, BaselineSampleCount = baselineCount
             });
         }
     }

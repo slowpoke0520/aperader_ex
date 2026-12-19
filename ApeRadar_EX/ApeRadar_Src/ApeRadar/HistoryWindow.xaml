@@ -35,6 +35,10 @@
             <EventSetter Event="Loaded" Handler="HistoryTable_Loaded"/>
             <EventSetter Event="SizeChanged" Handler="HistoryTable_SizeChanged"/>
         </Style>
+        <Style x:Key="SessionTable" TargetType="DataGrid" BasedOn="{StaticResource Table}">
+            <Setter Property="RowHeight" Value="30"/>
+            <Setter Property="ColumnHeaderHeight" Value="28"/>
+        </Style>
         <Style x:Key="Cell" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="9,0"/>
@@ -153,13 +157,13 @@
                 <ComboBox Width="170" IsEnabled="{Binding IsEnabled, ElementName=HistoryFilters}" ToolTip="{DynamicResource HistoryAccount}" ItemsSource="{Binding Accounts}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedAccount}" SelectionChanged="Account_SelectionChanged" Margin="0,0,10,0"/>
                 <Button x:Name="EncounterButton" Content="{DynamicResource EncounterNav}" Click="OpenEncounters" Height="32" Margin="0,0,6,0"/>
                 <Button x:Name="ClearHistoryFilters" Content="{DynamicResource HistoryResetFilters}" ToolTip="{DynamicResource HistoryResetFiltersHint}"
-                        Click="ResetFilters_Click" Height="32" Margin="0,0,6,0" Visibility="{Binding Visibility, ElementName=HistoryOverview}"
+                        Click="ResetFilters_Click" Height="32" Margin="0,0,6,0" Visibility="{Binding IsVisible, ElementName=HistoryFilters, Converter={StaticResource WhenTrue}}"
                         IsEnabled="{Binding IsEnabled, ElementName=HistoryFilters}"/>
                 <Button Content="{DynamicResource HistoryRefresh}" Style="{StaticResource PrimaryButtonStyle}" Click="Refresh_Click" Height="32" Margin="0,0,6,0"/>
                 <Button Content="{DynamicResource HistoryMore}" Click="More_Click" Height="32" Margin="0">
                     <Button.ContextMenu>
                         <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                            <MenuItem Header="{DynamicResource HistoryRecordManagement}" Click="ShowManagement_Click"/>
+                            <MenuItem Header="{DynamicResource HistoryApiIntervals}" Click="ShowManagement_Click"/>
                             <Separator/>
                             <MenuItem x:Name="RescanReplaysItem" Header="{Binding ReplayRetryLabel}" IsEnabled="{Binding CanScanReplays}" Click="RetryReplay_Click"/>
                             <MenuItem x:Name="RetryAllPending" Header="{DynamicResource HistoryRetryApi}" Click="RetryApi_Click" IsEnabled="{Binding CanRetryPending}"/>
@@ -190,6 +194,15 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <WrapPanel x:Name="HistoryFilters" Margin="0,0,0,12">
+                    <WrapPanel.Style>
+                        <Style TargetType="WrapPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected, ElementName=SessionsTab}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </WrapPanel.Style>
                         <ComboBox x:Name="HistoryDateRange" Width="115" ItemsSource="{Binding DateRanges}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedDateRange}" SelectionChanged="Range_SelectionChanged" Margin="0,0,10,0"/>
                     <ComboBox Width="114" ToolTip="{DynamicResource HistoryShipClass}" AutomationProperties.Name="{DynamicResource HistoryShipClass}"
                               ItemsSource="{Binding ShipTypes}" DisplayMemberPath="Display" SelectedValuePath="Value" SelectedValue="{Binding SelectedType}"
@@ -238,7 +251,15 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Grid Grid.Row="1" Visibility="{Binding DateRangeValid, Converter={StaticResource WhenTrue}}">
+                    <Grid Grid.Row="1">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DateRangeValid}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSelected, ElementName=SessionsTab}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
                     <Border Style="{StaticResource MetricsStrip}">
                         <Grid x:Name="TrendSummaryCards">
                             <Grid.ColumnDefinitions>
@@ -452,86 +473,181 @@
                             </TextBlock>
                         </Grid>
                     </TabItem>
-                    <TabItem x:Name="ManagementTab" Header="{DynamicResource HistoryRecordManagement}" Visibility="Collapsed">
-                        <TabControl Margin="0,8,0,0" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource ManagementSegment}">
-                            <TabItem Header="{DynamicResource HistoryApiIntervals}">
-                                <Grid Style="{StaticResource PageContent}" Margin="0,10,0,0">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="*"/>
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Text="{DynamicResource HistoryApiIntervalsHint}" Style="{StaticResource Notice}"/>
-                                    <DataGrid Grid.Row="1" ItemsSource="{Binding ApiIntervals}" Style="{StaticResource Table}">
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryIntervalPeriod}" Binding="{Binding Period}" ElementStyle="{StaticResource Cell}" Width="220" MinWidth="220"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryColumnShip}" Binding="{Binding Ship}" ElementStyle="{StaticResource Cell}" Width="*"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryRecordedBattles}" Binding="{Binding Count}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="68" MinWidth="68"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryWins}" Binding="{Binding Wins}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="68" MinWidth="68"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryIntervalDamage}" Binding="{Binding Damage}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="108" MinWidth="108"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryColumnFrags}" Binding="{Binding Frags}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="60" MinWidth="60"/>
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                    <TextBlock Grid.Row="1" Text="{DynamicResource HistoryNoIntervals}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Empty}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding ApiIntervals.Count}" Value="0">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </Grid>
-                            </TabItem>
-                            <TabItem Header="{DynamicResource HistoryTabSessions}">
-                                <Grid Style="{StaticResource PageContent}" Margin="0,10,0,0">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="*"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="*"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <DataGrid x:Name="SessionGrid" SelectionChanged="SessionSelection_Changed" Style="{StaticResource Table}" ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}" SelectionMode="Extended">
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryColumnTime}" Binding="{Binding StartedAt}" ElementStyle="{StaticResource Cell}" Width="145" MinWidth="145"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistorySessionEnd}" Binding="{Binding EndedAt}" ElementStyle="{StaticResource Cell}" Width="75" MinWidth="75"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryAccount}" Binding="{Binding Account}" ElementStyle="{StaticResource Cell}" Width="*"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryServer}" Binding="{Binding Server}" ElementStyle="{StaticResource Cell}" Width="80" MinWidth="80"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistorySessionType}" Binding="{Binding Type}" ElementStyle="{StaticResource Cell}" Width="100" MinWidth="100"/>
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                    <TextBlock Text="{DynamicResource HistoryNoSessions}" VerticalAlignment="Bottom" Margin="8,2">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Empty}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Sessions.Count}" Value="0">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <DockPanel Grid.Row="1" Margin="0,6,0,8">
-                                        <Button x:Name="MergeSessionsButton" Content="{DynamicResource HistoryMergeSessions}" Click="MergeSessions_Click" IsEnabled="False" Margin="0"/>
-                                        <TextBlock Text="{DynamicResource HistoryMergeHint}" Style="{StaticResource Notice}" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                    </DockPanel>
-                                    <DataGrid Grid.Row="2" x:Name="SessionBattleGrid" SelectionChanged="SessionSelection_Changed" Style="{StaticResource Table}" ItemsSource="{Binding SessionBattles}" SelectedItem="{Binding SelectedSessionBattle}">
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryColumnTime}" Binding="{Binding StartedAt}" ElementStyle="{StaticResource Cell}" Width="145" MinWidth="145"/>
-                                            <DataGridTextColumn Header="{DynamicResource HistoryColumnShip}" Binding="{Binding ShipName}" ElementStyle="{StaticResource Cell}" Width="*"/>
-                                            <DataGridTemplateColumn Header="{DynamicResource HistoryColumnResult}" CellTemplate="{StaticResource ResultCell}" Width="85" MinWidth="85"/>
-                                            <DataGridTemplateColumn Header="{DynamicResource HistoryColumnDamage}" CellTemplate="{StaticResource DamageCell}" Width="100" MinWidth="100"/>
-                                            <DataGridTemplateColumn Header="PR" CellTemplate="{StaticResource PrCell}" Width="75" MinWidth="75"/>
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                    <DockPanel Grid.Row="3" Margin="0,6,0,0">
-                                        <Button x:Name="SplitSessionButton" Content="{DynamicResource HistorySplitBeforeBattle}" Click="SplitSession_Click" IsEnabled="False" Margin="0"/>
-                                        <TextBlock Text="{DynamicResource HistorySplitHint}" Style="{StaticResource Notice}" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                    </DockPanel>
-                                </Grid>
-                            </TabItem>
-                        </TabControl>
+                    <TabItem x:Name="SessionsTab" Header="{DynamicResource HistoryTabSessions}">
+                        <Grid Style="{StaticResource PageContent}" Margin="0,8,0,0">
+                            <StackPanel x:Name="SessionEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Sessions.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="{Binding SessionsMessage}" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Center"
+                                           MaxWidth="540" TextWrapping="Wrap" Margin="4,0,4,12"/>
+                                <Button x:Name="ReloadSessionsButton" Content="{DynamicResource HistoryRefresh}" HorizontalAlignment="Center"
+                                        IsEnabled="{Binding CanRefreshSessions}" Click="Refresh_Click" Margin="0"/>
+                            </StackPanel>
+                            <Grid Visibility="{Binding HasItems, ElementName=SessionGrid, Converter={StaticResource WhenTrue}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="0.8*"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="1.2*"/>
+                                </Grid.RowDefinitions>
+                                <DataGrid x:Name="SessionGrid" SelectionChanged="SessionSelection_Changed" Style="{StaticResource SessionTable}" ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}" SelectionMode="Extended">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="{DynamicResource HistorySessionStart}" SortMemberPath="Session.StartedAt" Binding="{Binding StartedAt}" ElementStyle="{StaticResource Cell}" Width="145" MinWidth="145"/>
+                                        <DataGridTextColumn Header="{DynamicResource HistorySessionEnd}" SortMemberPath="Session.EndedAt" Binding="{Binding EndedAt}" ElementStyle="{StaticResource Cell}" Width="75" MinWidth="75"/>
+                                        <DataGridTextColumn Header="{DynamicResource HistoryAccount}" Binding="{Binding Account}" ElementStyle="{StaticResource Cell}" Width="*"/>
+                                        <DataGridTextColumn Header="{DynamicResource HistoryServer}" Binding="{Binding Server}" ElementStyle="{StaticResource Cell}" Width="80" MinWidth="80"/>
+                                    <DataGridTextColumn Header="{DynamicResource HistorySessionCount}" SortMemberPath="Session.BattleCount" Binding="{Binding Battles}" ElementStyle="{StaticResource NumberCell}" Width="87" MinWidth="87"/>
+                                        <DataGridTextColumn Header="{DynamicResource HistorySessionType}" Binding="{Binding Type}" ElementStyle="{StaticResource Cell}" Width="114" MinWidth="114"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <DockPanel Grid.Row="1" Margin="0,4,0,4">
+                                    <Button x:Name="MergeSessionsButton" Content="{DynamicResource HistoryMergeSessions}" Click="MergeSessions_Click" IsEnabled="False" Margin="0"/>
+                                    <TextBlock Text="{DynamicResource HistoryMergeHint}" Style="{StaticResource Notice}" FontWeight="Normal" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                </DockPanel>
+                                <Border Grid.Row="2" Background="{StaticResource SurfaceMutedBrush}" CornerRadius="6" Padding="0,8" Margin="0,0,0,8" DataContext="{Binding SessionStats}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Grid x:Name="SessionMetricCells">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.9*"/><ColumnDefinition Width="1.08*"/><ColumnDefinition Width="0.66*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.3*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Style="{StaticResource MetricCell}" Padding="10,0">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ResultLabel}" Style="{StaticResource MetricLabel}"/>
+                                                <TextBlock Style="{StaticResource MetricValue}" FontSize="15" TextWrapping="Wrap" Text="{Binding Result}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="1" Style="{StaticResource MetricCell}" Padding="10,0">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{DynamicResource HistoryAverageDamage}" Style="{StaticResource MetricLabel}"/>
+                                                <TextBlock Style="{StaticResource MetricValue}" FontSize="17" Text="{Binding Damage}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="2" Style="{StaticResource MetricCell}" Padding="10,0">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="PR" Style="{StaticResource MetricLabel}"/>
+                                                <TextBlock Style="{StaticResource MetricValue}" FontSize="17" Text="{Binding Pr}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="3" Style="{StaticResource MetricCell}" Padding="10,0">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{DynamicResource HistoryMetricSurvival}" Style="{StaticResource MetricLabel}"/>
+                                                <WrapPanel>
+                                                    <TextBlock Style="{StaticResource MetricValue}" FontSize="17" Text="{Binding Survival}"/>
+                                                    <TextBlock Style="{StaticResource MetricLabel}" FontSize="11" Margin="6,0,0,1" VerticalAlignment="Bottom" Text="{Binding SurvivalCount}"/>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="4" Style="{StaticResource MetricCell}" Padding="10,0" BorderThickness="0">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{DynamicResource HistoryMetricPotentialDamage}" Style="{StaticResource MetricLabel}"/>
+                                                <WrapPanel>
+                                                    <TextBlock Style="{StaticResource MetricValue}" FontSize="17" Text="{Binding Potential}"/>
+                                                    <TextBlock Style="{StaticResource MetricLabel}" FontSize="11" Margin="6,0,0,1" VerticalAlignment="Bottom" Text="{Binding PotentialCount}"/>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TabControl Grid.Row="3" x:Name="SessionViews" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource ManagementSegment}"
+                                            SelectionChanged="SessionViews_SelectionChanged">
+                                    <TabItem Header="{DynamicResource HistorySessionRecords}">
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                            <DataGrid x:Name="SessionBattleGrid" PreviewKeyDown="RecordsGrid_PreviewKeyDown" SelectionChanged="SessionSelection_Changed" Style="{StaticResource SessionTable}" ItemsSource="{Binding SessionBattles}" SelectedItem="{Binding SelectedSessionBattle}">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn x:Name="SessionTimeColumn" SortMemberPath="Battle.StartedAt" Header="{DynamicResource HistoryColumnTime}" Binding="{Binding StartedAt}" ElementStyle="{StaticResource Cell}" Width="145" MinWidth="145"/>
+                                                    <DataGridTextColumn Header="{DynamicResource HistoryColumnShip}" Binding="{Binding ShipName}" ElementStyle="{StaticResource Cell}" Width="*"/>
+                                                    <DataGridTemplateColumn Header="{DynamicResource HistoryColumnResult}" CellTemplate="{StaticResource ResultCell}" Width="85" MinWidth="85"/>
+                                                    <DataGridTemplateColumn Header="{DynamicResource HistoryColumnDamage}" CellTemplate="{StaticResource DamageCell}" Width="100" MinWidth="100"/>
+                                                    <DataGridTemplateColumn Header="PR" CellTemplate="{StaticResource PrCell}" Width="75" MinWidth="75"/>
+                                                    <DataGridTemplateColumn Width="78" CanUserSort="False">
+                                                        <DataGridTemplateColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <Button Content="{DynamicResource HistorySessionDetails}" Click="SessionDetail_Click"
+                                                                        Style="{StaticResource PlainButton}" Foreground="{StaticResource PrimaryBrush}" Height="26" MinHeight="24" FontSize="12"
+                                                                        Margin="3,1" Padding="5,1" ToolTip="{DynamicResource HistorySessionDetailsHint}"/>
+                                                            </DataTemplate>
+                                                        </DataGridTemplateColumn.CellTemplate>
+                                                    </DataGridTemplateColumn>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <DockPanel Grid.Row="1" Margin="0,4,0,0">
+                                                <Button x:Name="SplitSessionButton" Content="{DynamicResource HistorySplitBeforeBattle}" Click="SplitSession_Click" IsEnabled="False" Margin="0"/>
+                                                <TextBlock Text="{DynamicResource HistorySplitHint}" Style="{StaticResource Notice}" FontWeight="Normal" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                            </DockPanel>
+                                        </Grid>
+                                    </TabItem>
+                                    <TabItem x:Name="SessionComparisonTab" Header="{DynamicResource HistorySessionCompare}">
+                                        <DockPanel Margin="0,8,0,0">
+                                            <TextBlock DockPanel.Dock="Top" Text="{Binding ComparisonStatus}" Style="{StaticResource Notice}" FontWeight="Normal" TextWrapping="Wrap"/>
+                                            <DataGrid x:Name="SessionComparisonGrid" ItemsSource="{Binding Insights}" Style="{StaticResource SessionTable}" Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource WhenTrue}}">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="{DynamicResource HistoryColumnShip}" Binding="{Binding Ship}" ElementStyle="{StaticResource Cell}" Width="1.25*" MinWidth="108"/>
+                                                    <DataGridTextColumn Header="{DynamicResource HistoryCompareMetric}" Binding="{Binding Metric}" ElementStyle="{StaticResource Cell}" Width="1.35*" MinWidth="136"/>
+                                                    <DataGridTextColumn Header="{DynamicResource HistoryCompareCurrent}" Binding="{Binding Current}" ElementStyle="{StaticResource NumberCell}" Width="110"/>
+                                                    <DataGridTextColumn Header="{DynamicResource HistoryCompareEarlier}" Binding="{Binding Previous}" ElementStyle="{StaticResource NumberCell}" Width="110"/>
+                                                    <DataGridTextColumn Header="{DynamicResource HistoryCompareChange}" Binding="{Binding Change}" Width="98">
+                                                        <DataGridTextColumn.ElementStyle>
+                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Kind}" Value="Positive"><Setter Property="Foreground" Value="#12703B"/></DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Kind}" Value="Attention"><Setter Property="Foreground" Value="{StaticResource ErrorBrush}"/></DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </DataGridTextColumn.ElementStyle>
+                                                    </DataGridTextColumn>
+                                                    <DataGridTextColumn Header="{DynamicResource HistoryCompareSamples}" Binding="{Binding Samples}" ElementStyle="{StaticResource NumberCell}" Width="99"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </DockPanel>
+                                    </TabItem>
+                                </TabControl>
+                                <TextBlock Grid.Row="3" Text="{Binding SessionStats.Sample}" ToolTip="{Binding SessionStats.Hint}" Margin="0,4,6,0"
+                                           VerticalAlignment="Top" HorizontalAlignment="Right" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </Grid>
+                        </Grid>
+                    </TabItem>
+                    <TabItem x:Name="ManagementTab" Header="{DynamicResource HistoryApiIntervals}" Visibility="Collapsed">
+                        <Grid Style="{StaticResource PageContent}" Margin="0,10,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{DynamicResource HistoryApiIntervalsHint}" Style="{StaticResource Notice}"/>
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding ApiIntervals}" Style="{StaticResource Table}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="{DynamicResource HistoryIntervalPeriod}" Binding="{Binding Period}" ElementStyle="{StaticResource Cell}" Width="220" MinWidth="220"/>
+                                    <DataGridTextColumn Header="{DynamicResource HistoryColumnShip}" Binding="{Binding Ship}" ElementStyle="{StaticResource Cell}" Width="*"/>
+                                    <DataGridTextColumn Header="{DynamicResource HistoryRecordedBattles}" Binding="{Binding Count}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="68" MinWidth="68"/>
+                                    <DataGridTextColumn Header="{DynamicResource HistoryWins}" Binding="{Binding Wins}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="68" MinWidth="68"/>
+                                    <DataGridTextColumn Header="{DynamicResource HistoryIntervalDamage}" Binding="{Binding Damage}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="108" MinWidth="108"/>
+                                    <DataGridTextColumn Header="{DynamicResource HistoryColumnFrags}" Binding="{Binding Frags}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="60" MinWidth="60"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Grid.Row="1" Text="{DynamicResource HistoryNoIntervals}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Empty}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ApiIntervals.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
                     </TabItem>
                 </TabControl>
             </Grid>
@@ -553,7 +669,21 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <DockPanel Margin="0,0,0,6">
-                    <Button x:Name="BackToRecordsButton" Click="BackToRecords_Click" DockPanel.Dock="Left"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource PlainButton}"><Setter Property="Content" Value="{DynamicResource HistoryBackToRecords}"/><Style.Triggers><DataTrigger Binding="{Binding SelectedIndex, ElementName=HistoryTabs}" Value="1"><Setter Property="Content" Value="{DynamicResource HistoryBackToTrends}"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
+                    <Button x:Name="BackToRecordsButton" Click="BackToRecords_Click" DockPanel.Dock="Left">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PlainButton}">
+                                <Setter Property="Content" Value="{DynamicResource HistoryBackToRecords}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedIndex, ElementName=HistoryTabs}" Value="1">
+                                        <Setter Property="Content" Value="{DynamicResource HistoryBackToTrends}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSelected, ElementName=SessionsTab}" Value="True">
+                                        <Setter Property="Content" Value="{DynamicResource HistoryBackToSessions}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="PreviousBattleButton" Content="{DynamicResource HistoryPreviousBattle}" Click="PreviousBattle_Click" Margin="0,0,8,0"/>
                         <TextBlock x:Name="BattlePosition" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,0,12,0"/>
@@ -657,7 +787,7 @@
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Notice}">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding BattlePlayers.Count}" Value="0">
+                                            <DataTrigger Binding="{Binding HasBattlePlayers}" Value="False">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -668,7 +798,7 @@
                                 <Grid.Style>
                                     <Style TargetType="Grid">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding BattlePlayers.Count}" Value="0">
+                                            <DataTrigger Binding="{Binding HasBattlePlayers}" Value="False">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -730,7 +860,7 @@
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Empty}">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding BattlePlayers.Count}" Value="0">
+                                            <DataTrigger Binding="{Binding HasBattlePlayers}" Value="False">
                                                 <Setter Property="Visibility" Value="Visible"/>
                                             </DataTrigger>
                                         </Style.Triggers>
