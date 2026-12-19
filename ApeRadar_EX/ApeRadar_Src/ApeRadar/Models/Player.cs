@@ -73,14 +73,13 @@ namespace ApeRadar.Models
         public string RecentEncounterIcon => !IsFixedTeammate && RecentEncounterCount > 0 ? $" 🔁{RecentEncounterCount}" : "";
         internal PlayerIdentity Identity => new(Name, ID, Server, Relation, ShipID);
         internal PlayerAvailability Availability => new(Identity.HasAccountId, IsHidden, IsDataStale, IsDataFetchFailed);
-        public bool CanRefreshData => Identity.HasAccountId ||
-            (IsDataFetchFailed && !string.IsNullOrWhiteSpace(Name) && !Name.StartsWith(':'));
-        public bool CanManageWatchList =>
-            !string.IsNullOrWhiteSpace(Name) && !Name.StartsWith(':') &&
+        public bool CanCopySummary => !string.IsNullOrWhiteSpace(Name) && !Name.StartsWith(':');
+        public bool CanRefreshData => CanManageWatchList || (CanCopySummary && !Identity.HasAccountId && IsDataFetchFailed);
+        public bool CanManageWatchList => CanCopySummary && Server != Server.AUTO && System.Enum.IsDefined(Server) &&
             ulong.TryParse(ID, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out ulong accountId) &&
             accountId > 0;
         public bool IsOtherPlayer => Relation is "1" or "2";
-        public bool CanBeFixedTeammate => Identity.HasAccountId && (Relation == "1" || IsFixedTeammate);
+        public bool CanBeFixedTeammate => CanManageWatchList && (Relation == "1" || IsFixedTeammate);
 
         private WatchStatus watchStatus;
         public WatchStatus WatchStatus

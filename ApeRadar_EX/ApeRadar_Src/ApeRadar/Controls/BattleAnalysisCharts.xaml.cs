@@ -72,11 +72,15 @@ namespace ApeRadar.Controls
 
         private static int DefaultMetric => Properties.Settings.Default.WinrateTypeUsed == 0 ? 0 : 1;
 
+        private string generatedSummary = "";
+        internal bool HasEditedSummary => !Summary.IsReadOnly && Summary.Text != generatedSummary;
+
         internal void SetSummary(string? text)
         {
             bool unlocked = Properties.Settings.Default.OutputTextUnlock;
             SummaryPanel.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
             Summary.Text = text ?? "";
+            generatedSummary = Summary.Text;
             Summary.IsEnabled = Summary.IsReadOnly || unlocked;
             SummaryAction.SetResourceReference(ContentControl.ContentProperty, unlocked ? "SummaryCopy" : "SummaryUnlock");
             if (unlocked) SummaryAction.ClearValue(ToolTipProperty);

@@ -736,10 +736,24 @@
 
     <system:String x:Key="BtnUpdatePRData">Update PR Data</system:String>
 
-    <system:String x:Key="ContextMenuCopyPlayerStatistics">Copy Player Statistics</system:String>
-    <system:String x:Key="ContextMenuRefreshPlayer">Update This Player</system:String>
-    <system:String x:Key="ContextMenuFixedTeammate">Regular Teammate (exclude recent marker)</system:String>
-    <system:String x:Key="ContextMenuCustomMarker">Custom marker (★)</system:String>
+    <system:String x:Key="PlayerActionNoAccount">A valid player account is required.</system:String>
+    <system:String x:Key="PlayerNotWatched">This player has no watch status.</system:String>
+    <system:String x:Key="PlayerAlreadyWatched">This status is already set.</system:String>
+    <system:String x:Key="NumbersUnavailable">WoWS Numbers is available for Asia, Europe and North America.</system:String>
+    <system:String x:Key="FixedTeammateAllyOnly">Only allied players can be added as fixed teammates.</system:String>
+    <system:String x:Key="PlayerNoteEmpty">This player has no note to clear.</system:String>
+    <system:String x:Key="PlayerRefreshBusy">A lookup is in progress. Try again when it finishes.</system:String>
+    <system:String x:Key="PlayerProfileFailed">Couldn’t open the profile. Check your default browser.</system:String>
+    <system:String x:Key="PlayerActionSaveFailed">Couldn’t save. Your previous tags and notes are unchanged. Check that the watch list file is writable.</system:String>
+    <system:String x:Key="PlayerActionRetrySave">Retry save</system:String>
+    <system:String x:Key="ContextMenuUnsetFixedTeammate">Remove regular teammate</system:String>
+    <system:String x:Key="ContextMenuUnsetCustomMarker">Remove star</system:String>
+    <system:String x:Key="PlayerFixedHint">Regular teammates don’t show recent encounter alerts.</system:String>
+    <system:String x:Key="PlayerClearStatusHint">Stars and notes are kept.</system:String>
+    <system:String x:Key="ContextMenuCopyPlayerStatistics">Copy player stats</system:String>
+    <system:String x:Key="ContextMenuRefreshPlayer">Refresh player stats</system:String>
+    <system:String x:Key="ContextMenuFixedTeammate">Set as regular teammate</system:String>
+    <system:String x:Key="ContextMenuCustomMarker">Add star</system:String>
     <system:String x:Key="EncounterAlly">Ally</system:String>
     <system:String x:Key="EncounterEnemy">Enemy</system:String>
     <system:String x:Key="EncounterUnknown">Unknown side</system:String>
@@ -774,14 +788,14 @@
     <system:String x:Key="EncounterSearchAll">Search includes players met only once</system:String>
     <system:String x:Key="EncounterClear">Clear search</system:String>
     <system:String x:Key="EncounterLegacyDetails">Legacy record (side and ship unavailable)</system:String>
-    <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">Check Details on WoWS Official Site</system:String>
-    <system:String x:Key="ContextMenuCheckOnWoWSNumbers">Check Details on WoWS Numbers</system:String>
-    <system:String x:Key="ContextMenuAddToWatchListPositive">Add to Watch List (Positive)</system:String>
-    <system:String x:Key="ContextMenuAddToWatchListNegtive">Add to Watch List (Negtive)</system:String>
-    <system:String x:Key="ContextMenuAddToWatchListCheater">Add to Watch List (Cheater / Bot)</system:String>
-    <system:String x:Key="ContextMenuRemoveFromWatchList">Remove from Watch List</system:String>
-    <system:String x:Key="ContextMenuEditNote">Edit Note…</system:String>
-    <system:String x:Key="ContextMenuClearNote">Clear Note</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">Open official profile</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSNumbers">Open in WoWS Numbers</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListPositive">Mark as positive</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListNegtive">Mark as negative</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListCheater">Flag suspected cheating</system:String>
+    <system:String x:Key="ContextMenuRemoveFromWatchList">Clear watch status</system:String>
+    <system:String x:Key="ContextMenuEditNote">Edit note…</system:String>
+    <system:String x:Key="ContextMenuClearNote">Clear note…</system:String>
 
     <system:String x:Key="NoteEditWindowTitle">Edit Note</system:String>
     <system:String x:Key="NoteEditWindowPlayerName" xml:space="preserve">Player: </system:String>

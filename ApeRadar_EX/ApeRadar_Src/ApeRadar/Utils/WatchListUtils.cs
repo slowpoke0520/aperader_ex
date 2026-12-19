@@ -8,6 +8,8 @@ namespace ApeRadar.Utils
 {
     static internal class WatchListUtils
     {
+        internal const string DefaultPath = @".\WatchList.json";
+
         public static void CreateNewWatchList(string filename)
         {
             JObject JObjectWatchList = JsonUtils.Parse("{\"RU\":{},\"EU\":{},\"NA\":{},\"ASIA\":{},\"CN\":{}}");

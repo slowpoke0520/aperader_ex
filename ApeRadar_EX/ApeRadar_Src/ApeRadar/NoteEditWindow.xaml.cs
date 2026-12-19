@@ -15,6 +15,7 @@ namespace ApeRadar
         private readonly string playerName;
         private string originalNote = "";
         private bool editingList;
+        internal Func<string, bool>? TrySaveNote { get; init; }
         internal string QuickOptionsValue { get; private set; } = Properties.Settings.Default.NoteQuickOptions;
         internal WatchStatus SelectedWatchStatus => (WatchStatus)WatchCategoryBox.SelectedValue;
         internal bool IsMarked => WatchMarkedBox.IsChecked == true;
@@ -37,6 +38,7 @@ namespace ApeRadar
         internal void BeginWatchEdit(Player player, string quickOptionsValue)
         {
             editingList = true;
+            SaveNoteButton.SetResourceReference(ContentControl.ContentProperty, "BtnOK");
             WatchFields.Visibility = Visibility.Visible;
             WatchCategoryBox.SelectedValue = player.WatchStatus;
             WatchMarkedBox.IsChecked = player.IsCustomMarked;
@@ -140,6 +142,15 @@ namespace ApeRadar
                     EditHint.Visibility = Visibility.Visible;
                     return;
                 }
+            }
+            if (TrySaveNote?.Invoke(NoteText) == false)
+            {
+                SaveNoteButton.SetResourceReference(ContentControl.ContentProperty, "PlayerActionRetrySave");
+                EditHint.SetResourceReference(TextBlock.ForegroundProperty, "ErrorBrush");
+                EditHint.SetResourceReference(TextBlock.TextProperty, "PlayerActionSaveFailed");
+                EditHint.Visibility = Visibility.Visible;
+                TxtNote.Focus();
+                return;
             }
             DialogResult = true;
         }

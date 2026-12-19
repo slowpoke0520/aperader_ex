@@ -736,10 +736,24 @@
 
     <system:String x:Key="BtnUpdatePRData">更新PR数据</system:String>
 
+    <system:String x:Key="PlayerActionNoAccount">暂无可用的玩家账号。</system:String>
+    <system:String x:Key="PlayerNotWatched">该玩家还没有关注标记。</system:String>
+    <system:String x:Key="PlayerAlreadyWatched">已使用这个标记。</system:String>
+    <system:String x:Key="NumbersUnavailable">WoWS Numbers 仅支持亚服、欧服和美服。</system:String>
+    <system:String x:Key="FixedTeammateAllyOnly">只能将友方玩家设为固定队友。</system:String>
+    <system:String x:Key="PlayerNoteEmpty">这名玩家还没有备注。</system:String>
+    <system:String x:Key="PlayerRefreshBusy">正在查询战绩，请稍后重试。</system:String>
+    <system:String x:Key="PlayerProfileFailed">无法打开个人资料，请检查系统的默认浏览器。</system:String>
+    <system:String x:Key="PlayerActionSaveFailed">保存失败。原标记和备注已保留，请检查名单文件是否可写。</system:String>
+    <system:String x:Key="PlayerActionRetrySave">重试保存</system:String>
+    <system:String x:Key="ContextMenuUnsetFixedTeammate">取消固定队友</system:String>
+    <system:String x:Key="ContextMenuUnsetCustomMarker">移除星标</system:String>
+    <system:String x:Key="PlayerFixedHint">固定队友不显示近期相遇提醒。</system:String>
+    <system:String x:Key="PlayerClearStatusHint">星标和备注会保留。</system:String>
     <system:String x:Key="ContextMenuCopyPlayerStatistics">复制玩家战绩</system:String>
-    <system:String x:Key="ContextMenuRefreshPlayer">更新此玩家数据</system:String>
-    <system:String x:Key="ContextMenuFixedTeammate">固定队友（不标记近期遇到）</system:String>
-    <system:String x:Key="ContextMenuCustomMarker">自定义标记（★）</system:String>
+    <system:String x:Key="ContextMenuRefreshPlayer">更新玩家战绩</system:String>
+    <system:String x:Key="ContextMenuFixedTeammate">设为固定队友</system:String>
+    <system:String x:Key="ContextMenuCustomMarker">添加星标</system:String>
     <system:String x:Key="EncounterAlly">己方</system:String>
     <system:String x:Key="EncounterEnemy">敌方</system:String>
     <system:String x:Key="EncounterUnknown">阵营未知</system:String>
@@ -774,14 +788,14 @@
     <system:String x:Key="EncounterSearchAll">搜索包含只遇到一次的玩家</system:String>
     <system:String x:Key="EncounterClear">清除搜索</system:String>
     <system:String x:Key="EncounterLegacyDetails">旧记录（无阵营和舰船详情）</system:String>
-    <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">在战舰世界官方网站上查看详细信息</system:String>
-    <system:String x:Key="ContextMenuCheckOnWoWSNumbers">在WoWS Numbers上查看详细信息</system:String>
-    <system:String x:Key="ContextMenuAddToWatchListPositive">添加到特别关注名单（正面）</system:String>
-    <system:String x:Key="ContextMenuAddToWatchListNegtive">添加到特别关注名单（负面）</system:String>
-    <system:String x:Key="ContextMenuAddToWatchListCheater">添加到特别关注名单（外挂 / 脚本）</system:String>
-    <system:String x:Key="ContextMenuRemoveFromWatchList">从特别关注名单中移除</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">查看官网资料</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSNumbers">在 WoWS Numbers 查看</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListPositive">标为正面关注</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListNegtive">标为负面关注</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListCheater">标为疑似外挂或脚本</system:String>
+    <system:String x:Key="ContextMenuRemoveFromWatchList">清除关注状态</system:String>
     <system:String x:Key="ContextMenuEditNote">编辑备注…</system:String>
-    <system:String x:Key="ContextMenuClearNote">清除备注</system:String>
+    <system:String x:Key="ContextMenuClearNote">清除备注…</system:String>
 
     <system:String x:Key="NoteEditWindowTitle">编辑备注</system:String>
     <system:String x:Key="NoteEditWindowPlayerName">玩家：</system:String>

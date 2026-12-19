@@ -135,7 +135,7 @@ namespace ApeRadar
                 watchList = null;
                 try
                 {
-                    if (File.Exists("WatchList.json")) watchList = WatchListUtils.ReadWatchList("WatchList.json");
+                    if (File.Exists(WatchListUtils.DefaultPath)) watchList = WatchListUtils.ReadWatchList(WatchListUtils.DefaultPath);
                 }
                 catch (Exception ex) { LogUtils.WriteError("Cannot read player notes for encounters.", ex); }
 

@@ -57,7 +57,7 @@
             <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="×" Width="30" Height="28" Padding="0" Margin="4,0,0,0"
                     ToolTip="{DynamicResource DetailClose}" AutomationProperties.Name="{DynamicResource DetailClose}"/>
             <Button x:Name="CopySummaryButton" DockPanel.Dock="Right" Content="{DynamicResource DetailCopySummary}" MinWidth="88" Height="28" Padding="8,2"
-                    Margin="4,0,0,0" Click="CopySummary_Click"/>
+                    Margin="4,0,0,0" IsEnabled="{Binding Player.CanCopySummary}" Click="CopySummary_Click"/>
             <Grid VerticalAlignment="Center">
                 <TextBlock x:Name="ModeLabel" Text="{DynamicResource DetailPinHint}" TextWrapping="Wrap"
                            VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>

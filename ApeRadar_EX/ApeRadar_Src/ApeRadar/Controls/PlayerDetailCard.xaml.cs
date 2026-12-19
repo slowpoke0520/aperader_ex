@@ -26,7 +26,7 @@ namespace ApeRadar.Controls
 
         private void CopySummary_Click(object sender, RoutedEventArgs e)
         {
-            if (DataContext is PlayerDetailCardViewModel detail) CopyRequested?.Invoke(detail.Player);
+            if (DataContext is PlayerDetailCardViewModel { Player.CanCopySummary: true } detail) CopyRequested?.Invoke(detail.Player);
         }
 
         private void EncounterButton_Click(object sender, RoutedEventArgs e)

@@ -1012,9 +1012,9 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.True(dashboardRowMenu.IsOpen);
             Assert.Same(window.FindResource("ActiveRowBrush"), dashboardFirstRow.Background);
             Assert.NotSame(window.FindResource("ActiveRowBrush"), dashboardEnemyFirstRow.Background);
-            Assert.False(dashboardRowMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "FixedTeammate")).IsEnabled);
+            Assert.False(dashboardRowMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, PlayerAction.FixedTeammate)).IsEnabled);
             var menuPlayer = ((DashboardPlayerRowViewModel)dashboardFirstRow.Item).Player;
-            Assert.Equal(menuPlayer.CanManageWatchList, dashboardRowMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "EditNote")).IsEnabled);
+            Assert.Equal(menuPlayer.CanManageWatchList, dashboardRowMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, PlayerAction.EditNote)).IsEnabled);
             MenuItem action = dashboardRowMenu.Items.OfType<MenuItem>().First(item => item.IsVisible && item.IsEnabled);
             Assert.True(action.Focus());
             Assert.True(action.IsHighlighted);
@@ -2343,6 +2343,7 @@ public sealed partial class HistoryWindowSmokeTests
                 window.UpdateLayout();
                 Assert.True(watch.Columns.Sum(c => c.ActualWidth) <= watch.ActualWidth);
                 Assert.Contains(FindVisualChildren<TextBlock>(watch), t => t.Text == "BlueHarbor" && t.IsVisible);
+                ValidateWatchMenu(window);
             }
             if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APERADAR_UI_SNAPSHOT_DIR")))
                 PumpDispatcher(TimeSpan.FromMilliseconds(160));

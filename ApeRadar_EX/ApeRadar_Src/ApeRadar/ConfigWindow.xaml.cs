@@ -9,6 +9,7 @@ using System.Windows.Automation;
 using System.Windows.Input;
 using FolderBrowserDialog = System.Windows.Forms.FolderBrowserDialog;
 using WpfTextBox = System.Windows.Controls.TextBox;
+using ApeRadar.Controls;
 using ApeRadar.Models;
 using ApeRadar.Services;
 using ApeRadar.Utils;
@@ -273,7 +274,7 @@ namespace ApeRadar
                         pendingQuickOptions ?? Properties.Settings.Default.NoteQuickOptions);
                     try
                     {
-                        settingsDraft.Commit(() => watchDraft.Save(WatchListPath, Properties.Settings.Default.Save));
+                        settingsDraft.Commit(() => watchDraft.Save(WatchListUtils.DefaultPath, Properties.Settings.Default.Save));
                     }
                     catch (Exception ex) when (watchDraft.Changes.Any())
                     {
@@ -307,7 +308,6 @@ namespace ApeRadar
             }
         }
 
-        private const string WatchListPath = @".\WatchList.json";
         private WatchListDraft watchDraft = new(Array.Empty<Player>());
         private string? pendingQuickOptions;
 
@@ -426,6 +426,7 @@ namespace ApeRadar
             initialMainInterfaceStyle = NormalizeMainInterfaceStyle(Properties.Settings.Default.MainInterfaceStyle);
             settingsDraft = new SettingsDraft(Properties.Settings.Default);
             InitializeComponent();
+            PlayerMenu.Attach(WatchListGrid, ApplyWatchAction);
             InitializePreviews();
             Loaded += (_, _) => QueueNavigationFocus();
             if (!initializeRuntime)
@@ -435,7 +436,7 @@ namespace ApeRadar
             }
             LoadSettings();
             AutoDetectGamePath();
-            SetWatchListPlayers(WatchListDraft.ReadPlayers(WatchListUtils.ReadWatchList(WatchListPath)));
+            SetWatchListPlayers(WatchListDraft.ReadPlayers(WatchListUtils.ReadWatchList(WatchListUtils.DefaultPath)));
         }
 
         private sealed record SettingMatch(TabItem Page, Control Target, Expander? Group, string Caption, string Section);
@@ -850,52 +851,37 @@ namespace ApeRadar
                 .Replace("{PR}", "1920").Replace("{Note}", (string)FindResource("SamplePlayerNote"));
         }
 
-        private void ChangeWatchStatus(object sender, WatchStatus status)
+        private void WatchEdit_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not FrameworkElement { DataContext: Player player }) return;
-            player.WatchStatus = status;
+            if (sender is FrameworkElement { DataContext: Player player } && PlayerMenu.DisabledReason(player, PlayerAction.EditNote) == null)
+                ApplyWatchAction(player, PlayerAction.EditNote);
+        }
+
+        private void ApplyWatchAction(Player player, PlayerAction action)
+        {
+            if (PlayerMenu.WatchValue(action) is WatchStatus status)
+                player.WatchStatus = status;
+            else if (action == PlayerAction.CustomMarker)
+                player.IsCustomMarked = !player.IsCustomMarked;
+            else if (action == PlayerAction.EditNote)
+            {
+                NoteEditWindow editor = new(player.Name) { Owner = this, NoteText = player.Note };
+                editor.BeginWatchEdit(player, pendingQuickOptions ?? Properties.Settings.Default.NoteQuickOptions);
+                if (editor.ShowDialog() != true) return;
+                player.Note = editor.NoteText;
+                player.WatchStatus = editor.SelectedWatchStatus;
+                player.IsCustomMarked = editor.IsMarked;
+                pendingQuickOptions = editor.QuickOptionsValue == Properties.Settings.Default.NoteQuickOptions
+                    ? null : editor.QuickOptionsValue;
+            }
+            else if (action == PlayerAction.ClearNote)
+            {
+                if (!NoteEditWindow.ConfirmClear(this, player.Name)) return;
+                player.Note = "";
+            }
+            else return;
+
             RefreshWatchList();
-        }
-
-        private void ContextMenuAddToWatchListPositive_Click(object sender, RoutedEventArgs e) => ChangeWatchStatus(sender, WatchStatus.POSITIVE);
-        private void ContextMenuAddToWatchListNegtive_Click(object sender, RoutedEventArgs e) => ChangeWatchStatus(sender, WatchStatus.NEGTIVE);
-        private void ContextMenuAddToWatchListCheater_Click(object sender, RoutedEventArgs e) => ChangeWatchStatus(sender, WatchStatus.CHEATER);
-        private void ContextMenuRemoveFromWatchList_Click(object sender, RoutedEventArgs e) => ChangeWatchStatus(sender, WatchStatus.NONE);
-
-        private void ContextMenuEditNote_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is not FrameworkElement { DataContext: Player player }) return;
-            NoteEditWindow editor = new(player.Name) { Owner = this, NoteText = player.Note };
-            editor.BeginWatchEdit(player, pendingQuickOptions ?? Properties.Settings.Default.NoteQuickOptions);
-            if (editor.ShowDialog() != true) return;
-            player.Note = editor.NoteText;
-            player.WatchStatus = editor.SelectedWatchStatus;
-            player.IsCustomMarked = editor.IsMarked;
-            pendingQuickOptions = editor.QuickOptionsValue == Properties.Settings.Default.NoteQuickOptions
-                ? null : editor.QuickOptionsValue;
-            RefreshWatchList();
-        }
-
-        private void ContextMenuClearNote_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is not FrameworkElement { DataContext: Player player } ||
-                !NoteEditWindow.ConfirmClear(this, player.Name)) return;
-            player.Note = "";
-            RefreshWatchList();
-        }
-
-        private void ContextMenuCheckOnWoWSNumbers_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            Process.Start("explorer.exe", $"{ServerExt.GetWoWSNumbersUrlStringByServer(p!.Server)}/player/{p.ID}%2C{p.Name}/");
-        }
-
-        private void ContextMenuCheckOnWoWSOfficialSite_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            Process.Start("explorer.exe", $"https://profile.{ServerExt.GetFullUrlStringByServer(p!.Server)}/statistics/{p.ID}/");
         }
 
         private async void BtnCheckForUpdates_Click(object sender, RoutedEventArgs e)
