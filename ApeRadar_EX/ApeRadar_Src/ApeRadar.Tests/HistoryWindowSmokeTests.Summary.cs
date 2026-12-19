@@ -1,3 +1,4 @@
+using ApeRadar.Controls;
 using ApeRadar.History;
 using ApeRadar.Models;
 using ApeRadar.Services;
@@ -165,8 +166,20 @@ public sealed partial class HistoryWindowSmokeTests
             ValidateRosterCommands(window, grid, writes, style, language);
             Assert.Equal(6, requests.Requests.Count);
             settings.OutputTextAutoCopy = false;
-            if (dashboard) Click(view.EnemyMarked);
-            guest.IsCustomMarked = false;
+            if (dashboard)
+            {
+                Click(view.EnemyMarked);
+                Assert.Single(grid.Items.Cast<object>());
+                grid.SelectedIndex = 0;
+                InvokeCommand(OpenPlayerMenu(grid), PlayerAction.CustomMarker);
+                Assert.Empty(grid.Items);
+                Assert.Null(grid.SelectedItem);
+                Assert.False(grid.CurrentCell.IsValid);
+                Assert.Contains("0", view.EnemyMarked.Content.ToString());
+                Assert.True(window.Dashboard.EnemyHint?.CanShowAll);
+                Assert.Single(window.Dashboard.Allies);
+            }
+            else guest.IsCustomMarked = false;
             guest.Note = "";
             File.WriteAllText(window.WatchListPath, "{broken");
             Load("watch");

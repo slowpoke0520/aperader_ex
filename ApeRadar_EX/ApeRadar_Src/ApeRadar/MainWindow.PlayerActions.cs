@@ -1,7 +1,9 @@
 using ApeRadar.Controls;
 using ApeRadar.History;
 using ApeRadar.Models;
+using ApeRadar.Services;
 using ApeRadar.Utils;
+using ApeRadar.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -64,6 +66,34 @@ partial class MainWindow
         ShowFeedback("RecentSaved", true);
     }
 
+    private DataGrid AllyRoster => useDashboardInterface ? DashboardView.AlliesGrid : DataGridAlliesList;
+    private DataGrid EnemyRoster => useDashboardInterface ? DashboardView.EnemiesGrid : DataGridEnemiesList;
+
+    private void RefreshMarkers(Player player)
+    {
+        if (DataContext is not Battlefield battle) return;
+        bool ally = player.Relation is "0" or "1";
+        if (!(ally ? battle.Allies : battle.Enemies).Contains(player)) return;
+
+        var replacement = RosterPresentationService.CreateRow(player, RosterPresentationOptions.FromCurrentSettings());
+        RosterSelection.Preserve(() =>
+        {
+            if (useDashboardInterface)
+            {
+                dashboard.RefreshMarkers(replacement);
+                return;
+            }
+            ClosePlayerDetail();
+            var rows = ally ? alliesRosterRows : enemiesRosterRows;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (!ReferenceEquals(rows[i].Player, player)) continue;
+                rows[i] = replacement;
+                break;
+            }
+        }, ally ? AllyRoster : EnemyRoster);
+    }
+
     private void InitializePlayerActions()
     {
         foreach (var card in new[] { PlayerDetailCardContent, DashboardView.PlayerDetailCardContent })
@@ -72,8 +102,8 @@ partial class MainWindow
             card.EncounterRequested += OpenEncounters;
             card.CopyRequested += player => CopyPlayerSummary(player, card.CopyFeedback);
         }
-        PlayerMenu.Attach(useDashboardInterface ? DashboardView.AlliesGrid : DataGridAlliesList, ApplyPlayerAction, RosterActionReason);
-        PlayerMenu.Attach(useDashboardInterface ? DashboardView.EnemiesGrid : DataGridEnemiesList, ApplyPlayerAction, RosterActionReason);
+        PlayerMenu.Attach(AllyRoster, ApplyPlayerAction, RosterActionReason);
+        PlayerMenu.Attach(EnemyRoster, ApplyPlayerAction, RosterActionReason);
     }
 
     private Player? EncounterAccount()
@@ -170,7 +200,7 @@ partial class MainWindow
         else return;
 
         ClearFeedback();
-        RefreshPlayerList();
+        RefreshMarkers(player);
         if (!Analysis.HasEditedSummary) RefreshSummary();
     }
 }

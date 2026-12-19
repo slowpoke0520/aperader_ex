@@ -650,10 +650,9 @@ public sealed partial class HistoryWindowSmokeTests
                 ShowInTaskbar = false
             };
             window.RefreshDataGridColumns(mirrored: false);
-            RosterPresentationService presentation = new();
             RosterPresentationOptions options = RosterPresentationOptions.FromCurrentSettings();
-            window.DataGridAlliesList.ItemsSource = presentation.CreateRows(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Allied sample {i}", i == 1 ? "0" : "1", 100 + i)), options);
-            window.DataGridEnemiesList.ItemsSource = presentation.CreateRows(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Enemy sample {i}", "2", 200 + i)), options);
+            window.DataGridAlliesList.ItemsSource = RosterPresentationService.CreateRows(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Allied sample {i}", i == 1 ? "0" : "1", 100 + i)), options);
+            window.DataGridEnemiesList.ItemsSource = RosterPresentationService.CreateRows(Enumerable.Range(1, 12).Select(i => CreateTierPerformancePlayer($"Enemy sample {i}", "2", 200 + i)), options);
             window.Show();
             window.UpdateLayout();
             window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -2472,7 +2471,7 @@ public sealed partial class HistoryWindowSmokeTests
 
     private static void ValidateDashboardSettingsNavigation(ConfigWindow settings, string language)
     {
-        DashboardMainView view = new() { DataContext = new BattleDashboardViewModel(new DashboardPresentationService()) };
+        DashboardMainView view = new() { DataContext = new BattleDashboardViewModel() };
         view.RefreshLanguage();
         Window host = new() { Content = view, Width = 1040, Height = 680, ShowInTaskbar = false };
         string originalPath = ApeRadar.Properties.Settings.Default.GamePath;

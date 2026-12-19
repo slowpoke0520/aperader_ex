@@ -115,13 +115,12 @@ namespace ApeRadar.Controls
         {
             if (e.PropertyName is nameof(BattleDashboardViewModel.Context) or nameof(BattleDashboardViewModel.ContextHeader))
                 UpdateContextHeader();
-            // Rebuild publishes one new summary after replacing both unfiltered teams.
-            if (e.PropertyName is nameof(BattleDashboardViewModel.Summary) or nameof(BattleDashboardViewModel.WatchListAvailable))
+            if (e.PropertyName is nameof(BattleDashboardViewModel.Allies) or nameof(BattleDashboardViewModel.Enemies))
             {
                 ClosePlayerDetail();
-                UpdateFilterLabels();
+                UpdateFilterLabels(e.PropertyName == nameof(BattleDashboardViewModel.Allies));
             }
-            if (e.PropertyName is nameof(BattleDashboardViewModel.AllyFilter) or nameof(BattleDashboardViewModel.EnemyFilter))
+            if (e.PropertyName == nameof(BattleDashboardViewModel.WatchListAvailable))
                 UpdateFilterLabels();
         }
 
@@ -154,15 +153,15 @@ namespace ApeRadar.Controls
             TierContext.Style = (Style)FindResource(dashboard.Context == DashboardRosterContext.Tier ? "SegmentActive" : "SegmentButton");
         }
 
-        private void UpdateFilterLabels()
+        private void UpdateFilterLabels(bool? allyOnly = null)
         {
             if (DataContext is not BattleDashboardViewModel dashboard) return;
 
             void Pair(Button ally, Button enemy, DashboardRosterFilter filter, string labelKey, string glyph)
             {
                 string label = (string)FindResource(labelKey);
-                Configure(ally, true, filter, label, glyph);
-                Configure(enemy, false, filter, label, glyph);
+                if (allyOnly != false) Configure(ally, true, filter, label, glyph);
+                if (allyOnly != true) Configure(enemy, false, filter, label, glyph);
             }
 
             void Configure(Button button, bool ally, DashboardRosterFilter filter, string label, string glyph)
@@ -278,7 +277,8 @@ namespace ApeRadar.Controls
             if (DataContext is not BattleDashboardViewModel dashboard ||
                 sender is not Button { Tag: DashboardRosterFilter filter } button) return;
             ClosePlayerDetail();
-            dashboard.SetFilter(AllyTeam.IsAncestorOf(button), filter);
+            bool ally = AllyTeam.IsAncestorOf(button);
+            RosterSelection.Preserve(() => dashboard.SetFilter(ally, filter), ally ? AlliesGrid : EnemiesGrid);
         }
 
         private void ShowTeam_Click(object sender, RoutedEventArgs e)
@@ -290,14 +290,14 @@ namespace ApeRadar.Controls
         private void ShowAll(BattleDashboardViewModel dashboard, bool ally)
         {
             ClosePlayerDetail();
-            dashboard.SetFilter(ally, DashboardRosterFilter.All);
+            RosterSelection.Preserve(() => dashboard.SetFilter(ally, DashboardRosterFilter.All), ally ? AlliesGrid : EnemiesGrid);
             (ally ? AllyAll : EnemyAll).Focus();
         }
 
         private void Context_Click(object sender, RoutedEventArgs e)
         {
             if (DataContext is not BattleDashboardViewModel dashboard || sender is not Button { Tag: string tag } || !Enum.TryParse(tag, out DashboardRosterContext context)) return;
-            dashboard.SetContext(context);
+            RosterSelection.Preserve(() => dashboard.SetContext(context), AlliesGrid, EnemiesGrid);
             ClosePlayerDetail();
         }
 

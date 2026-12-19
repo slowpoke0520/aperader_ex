@@ -280,7 +280,7 @@ public sealed class RosterPresentationServiceTests
             Make("C", "Destroyer", 8, .55, 400),
             Make("D", "Destroyer", 9, .60, 200)
         };
-        var rows = new RosterPresentationService().CreateRows(players, new(0, 0, 0, 0, 0, 0, 0, true));
+        var rows = RosterPresentationService.CreateRows(players, new(0, 0, 0, 0, 0, 0, 0, true));
         var sorted = RosterPresentationService.SortedRows(rows, mode);
         Assert.Equal(expected, string.Concat(sorted.Select(row => row.Player.Name)));
         Assert.Equal("ABCD", string.Concat(rows.Select(row => row.Player.Name)));
@@ -296,13 +296,13 @@ public sealed class RosterPresentationServiceTests
         var players = Enumerable.Range(0, 24).Select(i => CreatePlayer(i.ToString(), 100)).ToArray();
         players[0].AccountWinrate = players[0].WeightedWinrate = players[0].Battles = -1;
         players[2].IsHidden = true;
-        var rows = new RosterPresentationService().CreateRows(players, new(0, 0, 0, 0, 0, 0, 0, true));
+        var rows = RosterPresentationService.CreateRows(players, new(0, 0, 0, 0, 0, 0, 0, true));
         var sorted = RosterPresentationService.SortedRows(rows, mode);
         Assert.Equal(rows.Where((_, i) => i is not (0 or 2)).Concat(new[] { rows[0], rows[2] }), sorted);
     }
 
     private static PlayerRosterRowViewModel CreateRow(Player player, RosterPresentationOptions options) =>
-        Assert.Single(new RosterPresentationService().CreateRows(new[] { player }, options));
+        Assert.Single(RosterPresentationService.CreateRows(new[] { player }, options));
 
     private static Player CreatePlayer(string name, double battles) => new(name, "1", Server.ASIA, WatchStatus.NONE)
     {

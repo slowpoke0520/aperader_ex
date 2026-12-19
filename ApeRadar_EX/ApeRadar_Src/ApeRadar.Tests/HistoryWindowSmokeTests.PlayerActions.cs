@@ -174,8 +174,17 @@ public sealed partial class HistoryWindowSmokeTests
         Assert.Equal($"****** | {0.67:p2}", writes[4]);
 
         Properties.Settings.Default.OutputTextTemplateGeneralStatistics = "Marked {EnemyPositiveWatchCount}";
+        var team = window.DashboardView.IsVisible ? window.DashboardView.AlliesGrid : window.DataGridAlliesList;
+        var ally = team.Items[0];
+        grid.SelectedIndex = 0;
+        grid.CurrentCell = new DataGridCellInfo(grid.SelectedItem, grid.Columns[0]);
         InvokeCommand(OpenPlayerMenu(grid), PlayerAction.WatchPositive);
         Assert.Equal(WatchStatus.POSITIVE, guest.WatchStatus);
+        Assert.Same(ally, team.Items[0]);
+        Assert.Same(grid.Items[0], grid.SelectedItem);
+        Assert.Same(grid.Items[0], grid.CurrentCell.Item);
+        if (window.DashboardView.IsVisible)
+            Assert.Contains("1", window.DashboardView.EnemyMarked.Content.ToString());
         Assert.Equal("Positive", (string?)WatchListUtils.ReadWatchList(path)["ASIA"]!["20"]!["status"]);
         Assert.Equal("Marked 1", window.Analysis.Summary.Text);
         var badges = grid.Items[0] is DashboardPlayerRowViewModel dashboard

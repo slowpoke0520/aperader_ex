@@ -176,6 +176,7 @@ public sealed partial class HistoryWindowSmokeTests
             SaveWindowSnapshot(window, $"roster-{style}-{language}-timeout.png");
 
             var grid = dashboard ? view.EnemiesGrid : window.DataGridEnemiesList;
+            grid.SelectedIndex = 0;
             var card = dashboard ? view.PlayerDetailCardContent : window.PlayerDetailCardContent;
             var row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(0));
             Click(Assert.Single(FindVisualChildren<Button>(row), b => b.Name == "OpenPlayerDetail"));
@@ -200,6 +201,8 @@ public sealed partial class HistoryWindowSmokeTests
             Click(action);
             Wait(() => status.State == RosterLoadState.Complete);
             Assert.Equal(587, target.Battles);
+            Assert.Same(grid.Items[0], grid.SelectedItem);
+            Assert.Same(grid.SelectedItem, grid.CurrentCell.Item);
             Assert.Equal("keep me", target.Note);
             Assert.Equal("tracked", self.Note);
             Assert.False(action.IsVisible);
@@ -253,11 +256,15 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.All(requests.Requests.Skip(8), request => Assert.Equal(cached.Identity, Assert.Single(request.Entries)));
 
             Load("unknown.wowsreplay");
+            Assert.Null(grid.SelectedItem);
+            grid.SelectedIndex = 0;
             row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(0));
             Click(Assert.Single(FindVisualChildren<Button>(row), b => b.Name == "OpenPlayerDetail"));
             Click(card.RetryPlayerButton);
             Wait(() => status.State == RosterLoadState.Complete);
             Assert.Equal(unknown.Identity, Assert.Single(requests.Requests[^1].Entries));
+            Assert.Same(grid.Items[0], grid.SelectedItem);
+            Assert.Same(grid.SelectedItem, grid.CurrentCell.Item);
             Assert.Same(updated, Assert.Single(Assert.IsType<Battlefield>(window.DataContext).Enemies));
             Assert.Equal(8, files.Count);
             Assert.Single(writes);

@@ -43,7 +43,7 @@ public sealed class NoteTagPresentationTests
             player.IsDataStale = true;
         }
 
-        DashboardPlayerRowViewModel dashboard = new(1, CreateRow(player), DashboardRosterContext.Account, loadCompleted: true);
+        DashboardPlayerRowViewModel dashboard = new(CreateRow(player), DashboardRosterContext.Account, loadCompleted: true);
 
         Assert.Equal(additionalBadges ? new[] { RosterBadgeKind.RecentEncounter, RosterBadgeKind.Note } : new[] { RosterBadgeKind.Note },
             dashboard.VisibleStatusBadges.Select(badge => badge.Kind));
@@ -67,7 +67,7 @@ public sealed class NoteTagPresentationTests
         Player player = CreatePlayer("One Two Three");
         player.IsCustomMarked = customMarker;
 
-        DashboardPlayerRowViewModel dashboard = new(1, CreateRow(player), DashboardRosterContext.Account, loadCompleted: true);
+        DashboardPlayerRowViewModel dashboard = new(CreateRow(player), DashboardRosterContext.Account, loadCompleted: true);
 
         Assert.Equal(RosterBadgeKind.Note, Assert.Single(dashboard.VisibleStatusBadges).Kind);
         Assert.Single(dashboard.StatusBadges, badge => badge.Kind == RosterBadgeKind.Note);
@@ -141,7 +141,7 @@ public sealed class NoteTagPresentationTests
         Assert.IsType<string>(new DashboardBadgeOverflowConverter().Convert(values, typeof(string), null!, CultureInfo.InvariantCulture));
 
     private static PlayerRosterRowViewModel CreateRow(Player player) =>
-        Assert.Single(new RosterPresentationService().CreateRows(new[] { player }, new RosterPresentationOptions(0, 0, 0, 0, 0, 0, 0, false)));
+        Assert.Single(RosterPresentationService.CreateRows(new[] { player }, new RosterPresentationOptions(0, 0, 0, 0, 0, 0, 0, false)));
 
     private static Player CreatePlayer(string note) => new("Note test player", "12345", Server.ASIA, WatchStatus.NONE)
     {

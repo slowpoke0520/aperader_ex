@@ -1,3 +1,4 @@
+using ApeRadar.Controls;
 using ApeRadar.Models;
 using ApeRadar.Services;
 using ApeRadar.Utils;
@@ -213,7 +214,8 @@ partial class MainWindow
             UpdatedAt = DateTimeOffset.Now,
             Source = result.Provider == currentDashboardMetadata.Source ? result.Provider : null
         };
-        ApplyBattlefieldToUI(new Battlefield(battle.BattleType, battle.BattleStartTime, result.Players.ToList()));
+        var updated = new Battlefield(battle.BattleType, battle.BattleStartTime, result.Players.ToList());
+        RosterSelection.Preserve(() => ApplyBattlefieldToUI(updated), AllyRoster, EnemyRoster);
         if (runtimeEnabled) statsCache.Save();
         SetRosterStatus(result, successKey);
     }

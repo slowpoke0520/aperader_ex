@@ -1,5 +1,4 @@
 using ApeRadar.Models;
-using ApeRadar.ViewModels;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -37,20 +36,12 @@ internal static class PlayerMenu
             row.DataContextChanged += (_, _) => Invalidate();
             row.Unloaded += (_, _) => Invalidate();
 
-            Player? Current() => row.Item switch
-            {
-                DashboardPlayerRowViewModel item => item.Player,
-                PlayerRosterRowViewModel item => item.Player,
-                Player player => player,
-                _ => null
-            };
-
             string? Reason(Player p, PlayerAction action) =>
                 rosterCheck?.Invoke(p, action) ?? DisabledReason(p, action);
 
             menu.Opened += (_, _) =>
             {
-                selected = Current();
+                selected = RosterSelection.PlayerFor(row.Item);
                 if (selected == null || !row.IsLoaded)
                 {
                     menu.IsOpen = false;
@@ -90,7 +81,7 @@ internal static class PlayerMenu
             menu.AddHandler(MenuItem.ClickEvent, new RoutedEventHandler((_, args) =>
             {
                 if (args.OriginalSource is not MenuItem { Tag: PlayerAction action } ||
-                    selected == null || !ReferenceEquals(selected, Current()) || Reason(selected, action) != null) return;
+                    selected == null || !ReferenceEquals(selected, RosterSelection.PlayerFor(row.Item)) || Reason(selected, action) != null) return;
                 if (action is PlayerAction.Official or PlayerAction.Numbers) OpenProfile(row, selected, action);
                 else execute(selected, action);
             }));
