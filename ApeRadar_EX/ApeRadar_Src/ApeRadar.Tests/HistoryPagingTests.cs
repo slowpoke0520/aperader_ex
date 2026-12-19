@@ -158,7 +158,7 @@ public sealed class HistoryPagingTests(ITestOutputHelper output)
         vm.SelectedBattle = vm.Rows[0];
         await vm.BattleDetailLoadTask;
         vm.ReviewNote = "Unsaved notes";
-        vm.IsFavorite = true;
+        await vm.ToggleFavoriteAsync();
         vm.ReviewTags[0].IsSelected = true;
         vm.SelectedBattle = vm.Rows[1];
         await vm.BattleDetailLoadTask;
@@ -185,6 +185,141 @@ public sealed class HistoryPagingTests(ITestOutputHelper output)
         Assert.False(vm.CanEditBattleReview);
         await vm.SaveReviewAsync();
         Assert.Equal(0, repository.ReviewWrites);
+        Assert.Contains("Review read failed", vm.BattleDetailError);
+        repository.FailReviewRead = false;
+        await vm.RetryBattleDetailAsync();
+        Assert.True(vm.CanEditBattleReview);
+        Assert.Equal("Review 240", vm.ReviewNote);
+        Assert.Empty(vm.BattleDetailError);
+        Assert.Equal(1, repository.PageReads);
+    }
+
+    [Fact]
+    public async Task ReturningToAFailedBattleRetriesOnlyThatRow()
+    {
+        var repository = new ReadRepository { FailReviewRead = true };
+        using var vm = CreateViewModel(repository);
+        await vm.ReloadAsync();
+        vm.SelectedBattle = vm.Rows[0];
+        await vm.BattleDetailLoadTask;
+        Assert.False(vm.CanEditBattleReview);
+        vm.IsBattleDetailOpen = false;
+        repository.FailReviewRead = false;
+        vm.SelectedBattle = vm.Rows[0];
+        await vm.BattleDetailLoadTask;
+        Assert.True(vm.IsBattleDetailOpen);
+        Assert.True(vm.CanEditBattleReview);
+        Assert.Equal("Review 240", vm.ReviewNote);
+        Assert.Equal(1, repository.PageReads);
+    }
+
+    private sealed class ReviewRepository : ReadRepository
+    {
+        public List<BattleReview> Drafts { get; } = [];
+        public TaskCompletionSource Saving { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource DraftDuringSave { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool FailDraft;
+        public override Task SaveReviewDraftAsync(BattleReview draft, CancellationToken cancellationToken = default)
+        {
+            if (FailDraft) throw new IOException("Draft write failed");
+            Drafts.Add(draft);
+            if (Saving.Task.IsCompleted && !Resume.Task.IsCompleted) DraftDuringSave.TrySetResult();
+            return Task.CompletedTask;
+        }
+        public override async Task SaveBattleReviewAsync(BattleReview review, CancellationToken cancellationToken = default)
+        {
+            ReviewWrites++;
+            Saving.TrySetResult();
+            await Resume.Task;
+            // Like SQLite, a committed review clears this battle's draft.
+            Drafts.RemoveAll(draft => draft.BattleId == review.BattleId);
+        }
+    }
+
+    [Fact]
+    public async Task RapidEditsKeepOnlyTheLatestDraftForEachBattleAndFlushOnClose()
+    {
+        var repository = new ReviewRepository();
+        var vm = CreateViewModel(repository);
+        await vm.ReloadAsync();
+        vm.SelectedBattle = vm.Rows[0];
+        await vm.BattleDetailLoadTask;
+        for (int i = 0; i < 100; i++) vm.ReviewNote = $"Note {i}";
+        vm.CustomReviewTag = "unfinished";
+        vm.SelectedBattle = vm.Rows[1];
+        await vm.BattleDetailLoadTask;
+        Assert.Empty(vm.CustomReviewTag);
+        vm.ReviewNote = "Last edit";
+        vm.Dispose();
+        await vm.FlushReviewDraftsAsync();
+        Assert.Equal("Note 99", repository.Drafts.Last(d => d.BattleId == 240).Note);
+        Assert.Equal("Last edit", repository.Drafts.Last(d => d.BattleId == 239).Note);
+        output.WriteLine($"101 edits across two battles produced {repository.Drafts.Count} draft writes.");
+        Assert.InRange(repository.Drafts.Count, 2, 3);
+        Assert.Equal(0, repository.ReviewWrites);
+    }
+
+    [Fact]
+    public async Task SavingTwiceDoesNotOverwriteAnEditThatArrivedDuringSave()
+    {
+        var repository = new ReviewRepository();
+        using var vm = CreateViewModel(repository);
+        await vm.ReloadAsync();
+        vm.SelectedBattle = vm.Rows[0];
+        await vm.BattleDetailLoadTask;
+        vm.ReviewNote = "Save this";
+        Task saving = vm.SaveReviewAsync();
+        await repository.Saving.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        vm.ReviewNote = "Newer draft";
+        Task repeat = vm.SaveReviewAsync();
+        repository.Resume.SetResult();
+        await Task.WhenAll(saving, repeat);
+        await vm.FlushReviewDraftsAsync();
+        Assert.Equal(1, repository.ReviewWrites);
+        Assert.Equal("Newer draft", repository.Drafts.Last().Note);
+        Assert.Equal("Newer draft", vm.ReviewNote);
+        Assert.DoesNotContain("Review saved", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task ClosingDuringSaveWaitsAndPreservesAnEditBackToTheOldValue()
+    {
+        var repository = new ReviewRepository();
+        using var vm = CreateViewModel(repository);
+        await vm.ReloadAsync();
+        vm.SelectedBattle = vm.Rows[0];
+        await vm.BattleDetailLoadTask;
+        string original = vm.ReviewNote;
+        vm.ReviewNote = "Save this";
+        Task saving = vm.SaveReviewAsync();
+        await repository.Saving.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        vm.ReviewNote = original;
+        vm.SelectedBattle = vm.Rows[1];
+        await repository.DraftDuringSave.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        vm.Dispose();
+        Task closing = vm.FlushReviewDraftsAsync();
+        bool waitedForSave = !closing.IsCompleted;
+        repository.Resume.TrySetResult();
+        await Task.WhenAll(saving, closing).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(waitedForSave);
+        Assert.Equal(original, repository.Drafts.Last(draft => draft.BattleId == 240).Note);
+    }
+
+    [Fact]
+    public async Task FailedDraftCanBeWrittenAgainWithoutLosingTheNote()
+    {
+        var repository = new ReviewRepository { FailDraft = true };
+        using var vm = CreateViewModel(repository);
+        await vm.ReloadAsync();
+        vm.SelectedBattle = vm.Rows[0];
+        await vm.BattleDetailLoadTask;
+        vm.ReviewNote = "Keep this";
+        await Assert.ThrowsAsync<IOException>(vm.FlushReviewDraftsAsync);
+        Assert.Equal("Keep this", vm.ReviewNote);
+        repository.FailDraft = false;
+        await vm.FlushReviewDraftsAsync();
+        Assert.Equal("Keep this", Assert.Single(repository.Drafts).Note);
     }
 
     [Fact]
@@ -243,7 +378,7 @@ public sealed class HistoryPagingTests(ITestOutputHelper output)
     internal class ReadRepository : HistoryReadTestRepository
     {
         public List<BattleRecord> Records { get; }
-        public int AllReads, PageReads, CountReads;
+        public int AllReads, PageReads, CountReads, AdvancedReads;
         public bool HoldAllReads;
         public long? HeldReviewId;
         public int ReviewWrites;
@@ -254,8 +389,11 @@ public sealed class HistoryPagingTests(ITestOutputHelper output)
         public TaskCompletionSource AllReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ReleaseAllRead { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public ReadRepository(int count = 240) => Records = Enumerable.Range(1, count).Select(Record).ToList();
-        public override Task<IReadOnlyDictionary<long, BattleAdvancedMetrics>> GetAdvancedMetricsAsync(IEnumerable<long> battleIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<long, BattleAdvancedMetrics>>(AdvancedMetrics.Where(x => battleIds.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value));
+        public override Task<IReadOnlyDictionary<long, BattleAdvancedMetrics>> GetAdvancedMetricsAsync(IEnumerable<long> battleIds, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref AdvancedReads);
+            return Task.FromResult<IReadOnlyDictionary<long, BattleAdvancedMetrics>>(AdvancedMetrics.Where(x => battleIds.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value));
+        }
         public override Task<IReadOnlyList<BattleDamageBreakdown>> GetDamageBreakdownsAsync(long battleId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<BattleDamageBreakdown>>(DamageDetails);
         public override Task<IReadOnlyList<BattlePlayerRecord>> GetBattlePlayersAsync(long battleId, CancellationToken cancellationToken = default) =>

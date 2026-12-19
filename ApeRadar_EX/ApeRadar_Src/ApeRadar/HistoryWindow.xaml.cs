@@ -65,6 +65,8 @@ namespace ApeRadar
                 historyServices.Coordinator,
                 chartFontFamily);
             DataContext = viewModel;
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, SaveReview_Click, (_, e) =>
+                e.CanExecute = HistoryContent.IsEnabled && ReviewTab.IsSelected && BattleDetailTabs.IsVisible && viewModel.CanSaveReview));
             viewModel.PropertyChanged += BattleSelectionChanged;
             HistoryChart.DataPointerDown += async (_, points) =>
             {
@@ -122,12 +124,70 @@ namespace ApeRadar
         }
 
         internal Task CloseCompletion { get; private set; } = Task.CompletedTask;
+        private bool discardReviewChanges;
+
+        protected override void OnClosing(CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            if (e.Cancel || !IsLoaded || discardReviewChanges) return;
+            if (!HistoryContent.IsEnabled)
+            {
+                e.Cancel = true;
+                return;
+            }
+            var writes = viewModel.FlushReviewDraftsAsync();
+            if (writes.IsCompletedSuccessfully) return;
+            e.Cancel = true;
+            HistoryContent.IsEnabled = false;
+            CloseCompletion = CloseAfterWritesAsync(writes);
+        }
+
+        private async Task CloseAfterWritesAsync(Task writes)
+        {
+            // Let WPF finish the cancelled close before attempting it again.
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            try { await writes; }
+            catch (Exception ex)
+            {
+                LogUtils.WriteError("Could not save review changes before closing.", ex);
+                if (!IsLoaded) return;
+                DraftCloseReason.Text = ex.Message;
+                DraftCloseWarning.Visibility = Visibility.Visible;
+                RetryDraftCloseButton.Focus();
+                return;
+            }
+            if (!IsLoaded) return;
+            HistoryContent.IsEnabled = true;
+            Close();
+        }
+
+        private void KeepEditing_Click(object sender, RoutedEventArgs e)
+        {
+            DraftCloseWarning.Visibility = Visibility.Collapsed;
+            HistoryContent.IsEnabled = true;
+            if (ReviewNoteBox.IsVisible) ReviewNoteBox.Focus();
+            else if (viewModel.IsBattleDetailOpen) BackToRecordsButton.Focus();
+            else DetailGrid.Focus();
+        }
+
+        private void RetryDraftClose_Click(object sender, RoutedEventArgs e)
+        {
+            DraftCloseWarning.Visibility = Visibility.Collapsed;
+            HistoryContent.IsEnabled = true;
+            Close();
+        }
+
+        private void DiscardReview_Click(object sender, RoutedEventArgs e)
+        {
+            discardReviewChanges = true;
+            Close();
+        }
 
         private async Task FinishClosingAsync()
         {
             viewModel.PropertyChanged -= BattleSelectionChanged;
             viewModel.Dispose();
-            await RunSafeAsync(viewModel.FlushReviewDraftsAsync);
+            if (!discardReviewChanges) await RunSafeAsync(viewModel.FlushReviewDraftsAsync);
             if (ownsHistoryServices) await RunSafeAsync(() => historyServices.DisposeAsync().AsTask());
         }
 
@@ -293,7 +353,14 @@ namespace ApeRadar
 
         private void HistoryWindow_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Escape || !viewModel.IsBattleDetailOpen || Keyboard.Modifiers != ModifierKeys.None) return;
+            if (e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None) return;
+            if (DraftCloseWarning.IsVisible)
+            {
+                KeepEditing_Click(sender, e);
+                e.Handled = true;
+                return;
+            }
+            if (!viewModel.IsBattleDetailOpen || !HistoryContent.IsEnabled) return;
             BackToRecords_Click(sender, e);
             e.Handled = true;
         }
@@ -310,21 +377,25 @@ namespace ApeRadar
             {
                 DataGrid grid = DetailGrid;
                 if (!IsLoaded || !grid.IsVisible || viewModel.IsBattleDetailOpen) return;
-                int index = BattleIndex;
-                if (index < 0)
-                {
-                    grid.Focus();
-                    return;
-                }
-                object row = grid.Items[index];
-                var column = grid == SessionBattleGrid ? SessionTimeColumn : RecordTimeColumn;
-                grid.SetCurrentValue(Selector.SelectedItemProperty, row);
-                grid.ScrollIntoView(row, column);
-                grid.CurrentCell = new DataGridCellInfo(row, column);
-                grid.UpdateLayout();
-                if (column.GetCellContent(row)?.Parent is DataGridCell cell) cell.Focus();
-                else grid.Focus();
+                FocusBattleRow(grid, BattleIndex);
             }, DispatcherPriority.Loaded);
+        }
+
+        private void FocusBattleRow(DataGrid grid, int index)
+        {
+            if (index < 0 || index >= grid.Items.Count)
+            {
+                grid.Focus();
+                return;
+            }
+            object row = grid.Items[index];
+            var column = grid == SessionBattleGrid ? SessionTimeColumn : RecordTimeColumn;
+            grid.SetCurrentValue(Selector.SelectedItemProperty, row);
+            grid.ScrollIntoView(row, column);
+            grid.CurrentCell = new DataGridCellInfo(row, column);
+            grid.UpdateLayout();
+            if (column.GetCellContent(row)?.Parent is DataGridCell cell) cell.Focus();
+            else grid.Focus();
         }
 
         // Items follows WPF sorting and date groups. Rows retains the database order.
@@ -344,13 +415,23 @@ namespace ApeRadar
 
         private void BattleSelectionChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (!viewModel.IsBattleDetailOpen ||
-                e.PropertyName is not (nameof(HistoryViewModel.SelectedBattle) or nameof(HistoryViewModel.IsBattleDetailOpen))) return;
+            if (!viewModel.IsBattleDetailOpen) return;
+            if (e.PropertyName == nameof(HistoryViewModel.HasBattleDetailError) && viewModel.HasBattleDetailError)
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (IsLoaded && viewModel.IsBattleDetailOpen && ReloadBattleButton.IsVisible)
+                        ReloadBattleButton.Focus();
+                }, DispatcherPriority.Loaded);
+                return;
+            }
+            if (e.PropertyName is not (nameof(HistoryViewModel.SelectedBattle) or nameof(HistoryViewModel.IsBattleDetailOpen))) return;
             int index = BattleIndex;
             int count = DetailGrid.Items.Count;
             PreviousBattleButton.IsEnabled = index > 0;
             NextBattleButton.IsEnabled = index >= 0 && index + 1 < count;
-            BattlePosition.Text = index < 0 ? "" : string.Format((string)FindResource("HistoryBattlePosition"), index + 1, count);
+            string position = SessionsTab.IsSelected ? "HistorySessionPosition" : "HistoryBattlePosition";
+            BattlePosition.Text = index < 0 ? "" : string.Format((string)FindResource(position), index + 1, count);
             if (e.PropertyName == nameof(HistoryViewModel.IsBattleDetailOpen))
                 Dispatcher.InvokeAsync(() =>
                 {
@@ -378,7 +459,18 @@ namespace ApeRadar
             if (sender is Button { DataContext: HistoryRowViewModel row })
                 await RunSafeAsync(() => viewModel.ToggleFavoriteAsync(row));
         }
-        private void AddReviewTag_Click(object sender, RoutedEventArgs e) => viewModel.AddCustomReviewTag();
+        private void ReviewTag_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None) return;
+            e.Handled = true;
+            if (!e.IsRepeat && viewModel.CanAddReviewTag) viewModel.AddCustomReviewTag();
+        }
+
+        private void AddReviewTag_Click(object sender, RoutedEventArgs e)
+        {
+            viewModel.AddCustomReviewTag();
+            ReviewTagBox.Focus();
+        }
 
         private void HistoryTable_Loaded(object sender,RoutedEventArgs e) => FitHistoryColumns((DataGrid)sender);
         private void HistoryTable_SizeChanged(object sender,SizeChangedEventArgs e) => FitHistoryColumns((DataGrid)sender);
@@ -431,6 +523,28 @@ namespace ApeRadar
                 viewModel.SelectedBattle = row;
                 e.Handled = true;
             }
+        }
+
+        private async void RetrySessionData_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = viewModel.SelectedSession;
+            bool compare = SessionComparisonTab.IsSelected;
+            await RunSafeAsync(viewModel.RetrySessionDataAsync);
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            if (!IsLoaded || !SessionsTab.IsSelected || !ReferenceEquals(selected, viewModel.SelectedSession) ||
+                viewModel.IsBattleDetailOpen || compare != SessionComparisonTab.IsSelected) return;
+            if (RetrySessionDetailsButton.IsVisible) RetrySessionDetailsButton.Focus();
+            else if (RetryComparisonButton.IsVisible) RetryComparisonButton.Focus();
+            else if (compare) SessionComparisonTab.Focus();
+            else if (SessionBattleGrid.IsVisible) FocusBattleRow(SessionBattleGrid, 0);
+        }
+
+        private async void ReloadBattle_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = viewModel.SelectedBattle;
+            await RunSafeAsync(viewModel.RetryBattleDetailAsync);
+            if (IsLoaded && viewModel.IsBattleDetailOpen && ReferenceEquals(selected, viewModel.SelectedBattle))
+                (viewModel.HasBattleDetailError ? ReloadBattleButton : BackToRecordsButton).Focus();
         }
 
         private async void PreviousPage_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.PreviousPageAsync);

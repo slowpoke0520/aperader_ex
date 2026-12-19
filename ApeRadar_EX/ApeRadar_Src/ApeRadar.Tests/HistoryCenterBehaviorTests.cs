@@ -122,6 +122,46 @@ public sealed class HistoryCenterBehaviorTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchingBattlesAndClosingImmediatelyKeepsBothLatestDrafts()
+    {
+        SqliteHistoryRepository repository = new(DatabasePath);
+        long first = await repository.UpsertDraftAsync(Battle("first"), [], null);
+        long second = await repository.UpsertDraftAsync(Battle("second", 1), [], null);
+        var vm = CreateViewModel(repository);
+        await vm.ReloadAsync();
+        vm.SelectedBattle = vm.Rows.Single(x => x.Battle.Id == first);
+        await vm.BattleDetailLoadTask;
+        for (int i = 1; i <= 100; i++) vm.ReviewNote = $"草稿 {i}";
+        vm.CustomReviewTag = "回看";
+        vm.AddCustomReviewTag();
+        vm.SelectedBattle = vm.Rows.Single(x => x.Battle.Id == second);
+        await vm.BattleDetailLoadTask;
+        vm.ReviewNote = "last line";
+        vm.Dispose();
+        await vm.FlushReviewDraftsAsync();
+
+        SqliteHistoryRepository reopened = new(DatabasePath);
+        var draft = await reopened.GetReviewDraftAsync(first);
+        Assert.Equal("草稿 100", draft?.Note);
+        Assert.Equal("回看", Assert.Single(draft!.Tags));
+        Assert.Equal("last line", (await reopened.GetReviewDraftAsync(second))?.Note);
+        Assert.Null(await reopened.GetBattleReviewAsync(first));
+
+        // Browsing restored notes alone must not rewrite the user's draft or its timestamp.
+        var reader = CreateViewModel(reopened);
+        await reader.ReloadAsync();
+        reader.SelectedBattle = reader.Rows.Single(x => x.Battle.Id == first);
+        await reader.BattleDetailLoadTask;
+        Assert.Equal("草稿 100", reader.ReviewNote);
+        reader.SelectedBattle = reader.Rows.Single(x => x.Battle.Id == second);
+        await reader.BattleDetailLoadTask;
+        Assert.Equal("last line", reader.ReviewNote);
+        reader.Dispose();
+        await reader.FlushReviewDraftsAsync();
+        Assert.Equal(draft.UpdatedAt, (await reopened.GetReviewDraftAsync(first))?.UpdatedAt);
+    }
+
+    [Fact]
     public async Task Initialization_DefaultsToSevenCalendarDaysAndMostRecentAccount()
     {
         SqliteHistoryRepository repository=new(DatabasePath);

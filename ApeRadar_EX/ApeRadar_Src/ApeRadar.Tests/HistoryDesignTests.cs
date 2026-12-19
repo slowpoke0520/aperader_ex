@@ -71,7 +71,7 @@ public sealed class HistoryDesignTests
         second.Session.Server = "EU";
         Assert.False(HistoryWindow.CanMerge([first, second]));
         var record = new BattleRecord { SessionId = first.Session.Id, StartedAt = start };
-        HistoryRowViewModel battle = new(record, null, null, null);
+        HistoryRowViewModel battle = new(record, null);
         Assert.False(HistoryWindow.CanSplit(first, battle));
         record.StartedAt = start.AddMinutes(10);
         Assert.True(HistoryWindow.CanSplit(first, battle));

@@ -78,20 +78,6 @@ namespace ApeRadar.History
             return value < 0 ? null : value;
         }
 
-        public double? CalculateBattleDamageRating(BattleRecord battle)
-        {
-            if (!HasBaseMetrics(battle) || !battle.Damage.HasValue) return null;
-            double value = PRUtils.CalculateDamageRating(battle.ShipId, Math.Max(1, battle.BattleCount), battle.Damage.Value);
-            return value < 0 ? null : value;
-        }
-
-        public double? CalculateBattleFragsRating(BattleRecord battle)
-        {
-            if (!HasBaseMetrics(battle) || !battle.Frags.HasValue) return null;
-            double value = PRUtils.CalculateFragsRating(battle.ShipId, Math.Max(1, battle.BattleCount), battle.Frags.Value);
-            return value < 0 ? null : value;
-        }
-
         private static bool HasBaseMetrics(BattleRecord battle) =>
             battle.Completeness is BattleCompleteness.Complete or BattleCompleteness.Partial &&
             battle.Source != BattleMetricSource.MetadataOnly;

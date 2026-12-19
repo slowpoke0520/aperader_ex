@@ -23,7 +23,11 @@ namespace ApeRadar.ViewModels
 
         internal long? InitialSessionId { get; set; }
         public SessionOverview? SessionStats { get; private set; }
+        public bool HasSessionDetails => SessionStats != null;
+        public string SessionDetailMessage { get; private set; } = "";
+        public bool CanRetrySessionDetails { get; private set; }
         public string ComparisonStatus { get; private set; } = "";
+        public bool CanRetryComparison { get; private set; }
         public string SessionsMessage { get; private set; } = Resource("HistoryNoSessions", "No sessions for this account.");
         public bool CanRefreshSessions { get; private set; } = true;
 
@@ -33,6 +37,7 @@ namespace ApeRadar.ViewModels
             if (visible != sessionsActive)
             {
                 sessionsActive = visible;
+                statusText = null;
                 OnPropertyChanged(nameof(StatusText));
                 if (visible) await LoadSessionsAsync();
                 else
@@ -84,6 +89,25 @@ namespace ApeRadar.ViewModels
             }
         }
 
+        internal Task RetrySessionDataAsync()
+        {
+            if (!sessionsActive) return Task.CompletedTask;
+            if (CanRetrySessionDetails) return LoadSelectedSessionAsync(SelectedSession);
+            return CanRetryComparison ? LoadComparisonAsync() : Task.CompletedTask;
+        }
+
+        private void SetSessionDetails(SessionOverview? overview, string message, bool failed = false)
+        {
+            SessionStats = overview;
+            SessionDetailMessage = message;
+            CanRetrySessionDetails = failed;
+            OnPropertyChanged(nameof(SessionStats));
+            OnPropertyChanged(nameof(HasSessionDetails));
+            OnPropertyChanged(nameof(SessionDetailMessage));
+            OnPropertyChanged(nameof(CanRetrySessionDetails));
+            OnPropertyChanged(nameof(StatusText));
+        }
+
         private async Task LoadSelectedSessionAsync(SessionRowViewModel? selected)
         {
             sessionLoad?.Cancel();
@@ -94,9 +118,8 @@ namespace ApeRadar.ViewModels
             activeSummary = null;
             activeMetrics = null;
             compared = false;
-            SessionStats = null;
-            OnPropertyChanged(nameof(SessionStats));
-            OnPropertyChanged(nameof(StatusText));
+            SetSessionDetails(null, selected == null ? Resource("HistorySelectSession", "Select a session above.")
+                : Resource("HistoryLoading", "Loading battles…"));
             SetComparisonStatus("");
             if (!sessionsActive || selected == null) return;
 
@@ -112,28 +135,30 @@ namespace ApeRadar.ViewModels
                 token.ThrowIfCancellationRequested();
                 activeMetrics = advanced;
                 activeSummary = sessionAnalysis.CalculateSession(session, battles, advanced, ShowExperimentalMetrics);
-                SessionStats = new SessionOverview(activeSummary.Metrics);
-                OnPropertyChanged(nameof(SessionStats));
-                OnPropertyChanged(nameof(StatusText));
                 foreach (var battle in battles)
-                    SessionBattles.Add(new HistoryRowViewModel(battle, analysis.CalculateBattlePr(battle),
-                        analysis.CalculateBattleDamageRating(battle), analysis.CalculateBattleFragsRating(battle),
-                        advanced.GetValueOrDefault(battle.Id), ShowExperimentalMetrics));
+                    SessionBattles.Add(new HistoryRowViewModel(battle, analysis.CalculateBattlePr(battle)));
+                SetSessionDetails(new SessionOverview(activeSummary.Metrics), "");
                 await LoadComparisonAsync();
             }
-            catch (Exception ex) { if (!token.IsCancellationRequested) ReportError(ex); }
+            catch (Exception ex)
+            {
+                if (!token.IsCancellationRequested)
+                    SetSessionDetails(null, string.Format(Resource("HistoryLoadFailed", "Unable to load history: {0}"), ex.Message), failed: true);
+            }
             finally { if (ReferenceEquals(source, sessionLoad)) sessionLoad = null; }
         }
 
-        private void SetComparisonStatus(string message)
+        private void SetComparisonStatus(string message, bool failed = false)
         {
             ComparisonStatus = message;
+            CanRetryComparison = failed;
             OnPropertyChanged(nameof(ComparisonStatus));
+            OnPropertyChanged(nameof(CanRetryComparison));
         }
 
         private async Task LoadComparisonAsync()
         {
-            if (!comparisonActive || compared || activeSummary == null || activeMetrics == null) return;
+            if (!comparisonActive || !HasSessionDetails || compared || activeSummary == null || activeMetrics == null) return;
             var selected = activeSummary;
             var advanced = activeMetrics;
             var ships = ImprovementInsightService.ComparisonShips(selected.Battles);
@@ -173,7 +198,8 @@ namespace ApeRadar.ViewModels
             }
             catch (Exception ex)
             {
-                if (!token.IsCancellationRequested) SetComparisonStatus(string.Format(Resource("HistoryLoadFailed", "Unable to load history: {0}"), ex.Message));
+                if (!token.IsCancellationRequested)
+                    SetComparisonStatus(string.Format(Resource("HistoryLoadFailed", "Unable to load history: {0}"), ex.Message), failed: true);
             }
             finally { if (ReferenceEquals(source, comparisonLoad)) comparisonLoad = null; }
         }

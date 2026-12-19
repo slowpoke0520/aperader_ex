@@ -33,6 +33,7 @@ internal abstract class HistoryReadTestRepository : IHistoryRepository
     public virtual Task<IReadOnlyList<PlayerEncounter>> GetEncountersAsync(string server, string accountId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public virtual Task<BattleReview?> GetBattleReviewAsync(long battleId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public virtual Task SaveBattleReviewAsync(BattleReview review, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public virtual Task SaveReviewDraftAsync(BattleReview draft, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public virtual Task MergeSessionsAsync(IReadOnlyCollection<long> sessionIds, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public virtual Task<long> SplitSessionAsync(long sessionId, long firstBattleIdOfNewSession, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public virtual Task DeleteAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();

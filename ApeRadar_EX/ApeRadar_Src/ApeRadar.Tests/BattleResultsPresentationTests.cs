@@ -26,7 +26,7 @@ public sealed class BattleResultsPresentationTests
             HistoryAnalysisService analysis = new();
             using HistoryViewModel vm = new(repository, analysis, new SessionAnalysisService(analysis),
                 new ImprovementInsightService(analysis), new HistoryPagingTests.IdleTrackingCoordinator(), "Microsoft YaHei");
-            vm.SelectedBattle = new HistoryRowViewModel(repository.Records[0], null, null, null);
+            vm.SelectedBattle = new HistoryRowViewModel(repository.Records[0], null);
             await vm.BattleDetailLoadTask;
 
             Assert.Contains($"Spotting damage: {12345:N0}", vm.BattleDetailAdvancedSummary);
@@ -34,13 +34,13 @@ public sealed class BattleResultsPresentationTests
             {
                 Assert.Contains($"Damage taken (experimental): {taken:N0}", vm.BattleDetailAdvancedSummary);
                 Assert.Contains($"Trade ratio (experimental): {expectedRatio}", vm.BattleDetailAdvancedSummary);
-                Assert.Contains($"Trade ratio (experimental): {expectedRatio}", vm.BattleDetailMetrics);
+                Assert.Contains($"Trade ratio (experimental): {expectedRatio}", vm.BattleDamageSummary);
             }
             else
             {
                 Assert.DoesNotContain("Damage taken", vm.BattleDetailAdvancedSummary);
                 Assert.DoesNotContain("Trade ratio", vm.BattleDetailAdvancedSummary);
-                Assert.DoesNotContain("Trade ratio", vm.BattleDetailMetrics);
+                Assert.DoesNotContain("Trade ratio", vm.BattleDamageSummary);
             }
         }
         finally { ApeRadar.Properties.Settings.Default.ShowExperimentalReplayMetrics = previous; }

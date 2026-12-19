@@ -56,9 +56,9 @@ namespace ApeRadar.ViewModels
         private BattleReview? loadedBattleReview;
         private readonly Dictionary<long, BattleReview> reviewDrafts = new();
         private string reviewNote = "";
-        private string battleDetailShipName = "";
+        private string battleDetailError = "";
         private bool isFavorite;
-        private int battleDetailLoadVersion;
+        private CancellationTokenSource? detailLoad;
         private int reloadVersion;
         private CancellationTokenSource? reloadCancellation;
         private int currentPage;
@@ -153,8 +153,8 @@ namespace ApeRadar.ViewModels
         public bool DateRangeValid => !FromDate.HasValue || !ToDate.HasValue || FromDate.Value.Date <= ToDate.Value.Date;
         public string StatusText
         {
-            get => statusText ?? (sessionsActive ? SessionStats?.Hint ?? "" : !IsBattleDetailOpen ? listStatus :
-                SelectedBattle != null && !Rows.Contains(SelectedBattle)
+            get => statusText ?? (!IsBattleDetailOpen ? (sessionsActive ? SessionStats?.Hint ?? "" : listStatus) :
+                !sessionsActive && SelectedBattle != null && !Rows.Contains(SelectedBattle)
                     ? Resource("HistoryOutsidePage", "This battle is outside the current page. Back returns to your filtered list.") : "");
             private set => Set(ref statusText, value);
         }
@@ -184,18 +184,39 @@ namespace ApeRadar.ViewModels
             if (ReferenceEquals(selectedBattle, row))
             {
                 IsBattleDetailOpen = open && row != null;
+                if (IsBattleDetailOpen && HasBattleDetailError) StartDetailLoad(row);
                 return;
             }
-            KeepReviewDraft();
             Set(ref selectedBattle, row, nameof(SelectedBattle));
             OnPropertyChanged(nameof(HasSelectedBattle));
             IsBattleDetailOpen = open && row != null;
             OnPropertyChanged(nameof(StatusText));
+            StartDetailLoad(row);
+        }
+
+        private void StartDetailLoad(HistoryRowViewModel? row)
+        {
+            detailLoad?.Cancel();
+            BattleDetailError = "";
             IsBattleDetailLoading = row != null;
             ClearBattleDetails();
             OnPropertyChanged(nameof(CanEditBattleReview));
-            BattleDetailLoadTask = LoadBattleDetailsAsync(row, ++battleDetailLoadVersion);
+            OnPropertyChanged(nameof(CanSaveReview));
+            BattleDetailLoadTask = row == null ? Task.CompletedTask : LoadBattleDetailsAsync(row);
         }
+
+        internal Task RetryBattleDetailAsync()
+        {
+            if (HasBattleDetailError && IsBattleDetailOpen && SelectedBattle != null) StartDetailLoad(SelectedBattle);
+            return BattleDetailLoadTask;
+        }
+
+        public string BattleDetailError
+        {
+            get => battleDetailError;
+            private set { if (Set(ref battleDetailError, value)) OnPropertyChanged(nameof(HasBattleDetailError)); }
+        }
+        public bool HasBattleDetailError => BattleDetailError.Length > 0;
         public bool HasSelectedBattle => SelectedBattle != null;
         public bool IsBattleDetailOpen
         {
@@ -205,21 +226,23 @@ namespace ApeRadar.ViewModels
         public bool IsBattleDetailLoading
         {
             get => isBattleDetailLoading;
-            private set { if (Set(ref isBattleDetailLoading, value)) OnPropertyChanged(nameof(CanEditBattleReview)); }
+            private set
+            {
+                if (!Set(ref isBattleDetailLoading, value)) return;
+                OnPropertyChanged(nameof(CanEditBattleReview));
+                OnPropertyChanged(nameof(CanSaveReview));
+            }
         }
         public bool CanEditBattleReview => HasSelectedBattle && !IsBattleDetailLoading && loadedBattleReview != null;
         internal Task BattleDetailLoadTask { get; private set; } = Task.CompletedTask;
         public string ReviewNote { get => reviewNote; set { if (Set(ref reviewNote, value)) QueueReviewDraft(); } }
-        public bool IsFavorite { get => isFavorite; set => Set(ref isFavorite, value); }
+        public bool IsFavorite { get => isFavorite; private set => Set(ref isFavorite, value); }
 
         public string RecordedBattlesText { get; private set; } = "0";
         public string WinrateText { get; private set; } = "—";
         public string AverageDamageText { get; private set; } = "—";
         public string AveragePrText { get; private set; } = "—";
         public double? AveragePrValue { get; private set; }
-        public string BattleDetailTitle { get; private set; } = "-";
-        public string BattleDetailShipName { get => battleDetailShipName; private set => Set(ref battleDetailShipName, value); }
-        public string BattleDetailMetrics { get; private set; } = "-";
         public string BattleDetailAdvancedSummary { get; private set; } = "";
         public string BattleDamageSummary { get; private set; } = "";
         public string BattleDamageEmptyText { get; private set; } = "";
@@ -328,12 +351,6 @@ namespace ApeRadar.ViewModels
                 if (version != reloadVersion) return;
                 TotalPages = pageCount;
                 CurrentPage = requestedPage;
-                IReadOnlyDictionary<long, BattleAdvancedMetrics> advanced = snapshot?.Advanced ??
-                    (HistoryAnalysisLoader.RequiresAdvancedMetrics(metricName)
-                        ? await repository.GetAdvancedMetricsAsync(page.Select(x => x.Id), cancellationToken)
-                        : new Dictionary<long, BattleAdvancedMetrics>());
-                cancellationToken.ThrowIfCancellationRequested();
-                if (version != reloadVersion) return;
                 IReadOnlyDictionary<long,BattleReview> reviews = await repository.GetReviewSummariesAsync(page.Select(x=>x.Id),cancellationToken);
                 if (version != reloadVersion) return;
                 // An encounter or chart can open a battle outside the visible page.
@@ -349,15 +366,10 @@ namespace ApeRadar.ViewModels
                 Rows.Clear();
                 foreach (BattleRecord battle in page)
                 {
-                    Rows.Add(new HistoryRowViewModel(
-                        battle,
-                        analysis.CalculateBattlePr(battle),
-                        analysis.CalculateBattleDamageRating(battle),
-                        analysis.CalculateBattleFragsRating(battle),
-                        advanced.TryGetValue(battle.Id, out BattleAdvancedMetrics? metric) ? metric : null,
-                        ShowExperimentalMetrics));
+                    var row = new HistoryRowViewModel(battle, analysis.CalculateBattlePr(battle));
+                    row.ApplyReview(reviews.GetValueOrDefault(battle.Id));
+                    Rows.Add(row);
                 }
-                foreach (HistoryRowViewModel row in Rows) row.ApplyReview(reviews.GetValueOrDefault(row.Battle.Id));
                 var replacement = selectedId.HasValue ? Rows.FirstOrDefault(x => x.Battle.Id == selectedId.Value) : null;
                 if (detailWasOpen && ReferenceEquals(SelectedBattle, original)) replacement ??= external;
                 SelectBattle(replacement, detailWasOpen);
@@ -456,28 +468,48 @@ namespace ApeRadar.ViewModels
         public void ReportError(Exception exception) =>
             StatusText = string.Format(Resource("HistoryLoadFailed", "Unable to load history: {0}"), exception.Message);
 
-        public async Task SaveReviewAsync()
+        public Task SaveReviewAsync()
         {
-            if (!CanEditBattleReview || SelectedBattle == null) return;
-            HistoryRowViewModel row = SelectedBattle;
-            BattleReview review = CurrentReview(row.Battle.Id);
-            await FlushReviewDraftsAsync();
-            await repository.SaveBattleReviewAsync(review);
-            row.ApplyReview(review);
-            OtherRecordRow(row)?.ApplyReview(review);
-            if (ReferenceEquals(row, SelectedBattle) && ReviewsEqual(CurrentReview(review.BattleId),review))
+            if (!CanSaveReview || SelectedBattle == null) return Task.CompletedTask;
+            return activeReviewSave = SaveCurrentReviewAsync(SelectedBattle);
+        }
+
+        private async Task SaveCurrentReviewAsync(HistoryRowViewModel row)
+        {
+            long id = row.Battle.Id;
+            var review = CurrentReview(id);
+            savingReview = true;
+            OnPropertyChanged(nameof(CanSaveReview));
+            try
             {
-                reviewDrafts.Remove(review.BattleId);
-                loadedBattleReview = review;
+                await FlushDraftBatchAsync();
+                await repository.SaveBattleReviewAsync(review);
+                row.ApplyReview(review);
+                OtherRecordRow(row)?.ApplyReview(review);
+                if (SelectedBattle?.Battle.Id == id && CanEditBattleReview)
+                {
+                    loadedBattleReview = review;
+                    if (ReviewsEqual(CurrentReview(id), review))
+                        ReviewFeedback = Resource("HistoryReviewSaved", "Review saved.");
+                }
+                if (reviewDrafts.TryGetValue(id, out var draft))
+                {
+                    if (ReviewsEqual(draft, review)) reviewDrafts.Remove(id);
+                    else QueueCapturedDraft(draft);
+                }
             }
-            else if (reviewDrafts.TryGetValue(review.BattleId, out BattleReview? draft) && ReviewsEqual(draft, review))
-                reviewDrafts.Remove(review.BattleId);
-            else if (reviewDrafts.TryGetValue(review.BattleId, out BattleReview? newer))
+            catch (Exception ex)
             {
-                if (ReferenceEquals(row,SelectedBattle)) loadedBattleReview = review;
-                QueueCapturedDraft(newer);
+                LogUtils.WriteError("Could not save battle review.", ex);
+                var message = string.Format(Resource("HistoryReviewSaveFailed", "Review not saved. Try again. {0}"), ex.Message);
+                if (SelectedBattle?.Battle.Id == id && IsBattleDetailOpen) ReviewFeedback = message;
+                else StatusText = message;
             }
-            StatusText = Resource("HistoryReviewSaved", "Review saved.");
+            finally
+            {
+                savingReview = false;
+                OnPropertyChanged(nameof(CanSaveReview));
+            }
         }
 
         private BattleReview CurrentReview(long battleId) => new()
@@ -485,21 +517,6 @@ namespace ApeRadar.ViewModels
             BattleId = battleId, IsFavorite = IsFavorite, Note = ReviewNote,
             Tags = ReviewTags.Where(x => x.IsSelected).Select(x => x.Key).ToList()
         };
-
-        private void KeepReviewDraft()
-        {
-            if (SelectedBattle == null || loadedBattleReview == null || IsBattleDetailLoading) return;
-            BattleReview draft = CurrentReview(SelectedBattle.Battle.Id);
-            if (ReviewsEqual(draft, loadedBattleReview))
-            {
-                reviewDrafts.Remove(draft.BattleId);
-                return;
-            }
-            // Typing and tag selection already enqueue their current values.
-            if (draftWriteError == null && reviewDrafts.TryGetValue(draft.BattleId, out var queued) && ReviewsEqual(draft, queued)) return;
-            reviewDrafts[draft.BattleId] = draft;
-            QueueCapturedDraft(draft);
-        }
 
         private static bool ReviewsEqual(BattleReview left, BattleReview right) =>
             left.IsFavorite == right.IsFavorite && left.Note == right.Note &&
@@ -530,53 +547,25 @@ namespace ApeRadar.ViewModels
             catch (Exception ex) { StatusText = string.Format(Resource("HistorySessionEditFailed", "Unable to edit sessions: {0}"), ex.Message); }
         }
 
-        private async Task LoadBattleDetailsAsync(HistoryRowViewModel? row, int version)
+        private async Task LoadBattleDetailsAsync(HistoryRowViewModel row)
         {
-            if (row == null)
-            {
-                if (version == battleDetailLoadVersion) ClearBattleDetails();
-                return;
-            }
+            using var source = new CancellationTokenSource();
+            detailLoad = source;
+            var token = source.Token;
+            long id = row.Battle.Id;
             try
             {
-                IReadOnlyDictionary<long, BattleAdvancedMetrics> advanced = await repository.GetAdvancedMetricsAsync(new[] { row.Battle.Id });
-                advanced.TryGetValue(row.Battle.Id, out BattleAdvancedMetrics? metric);
-                IReadOnlyList<BattleDamageBreakdown> breakdowns = await repository.GetDamageBreakdownsAsync(row.Battle.Id);
-                IReadOnlyList<BattlePlayerRecord> players = await repository.GetBattlePlayersAsync(row.Battle.Id);
-                BattleReview? review = await repository.GetBattleReviewAsync(row.Battle.Id);
-                BattleReview? storedDraft = await repository.GetReviewDraftAsync(row.Battle.Id);
+                var advanced = await repository.GetAdvancedMetricsAsync([id], token);
+                advanced.TryGetValue(id, out var metric);
+                var breakdowns = await repository.GetDamageBreakdownsAsync(id, token);
+                var players = await repository.GetBattlePlayersAsync(id, token);
+                var review = await repository.GetBattleReviewAsync(id, token);
+                token.ThrowIfCancellationRequested();
+                var storedDraft = await repository.GetReviewDraftAsync(id, token);
                 var pending = row.Battle.Completeness == BattleCompleteness.Complete
-                    ? null : await repository.GetPendingCheckAsync(row.Battle.Id);
-                if (version != battleDetailLoadVersion || !ReferenceEquals(row, SelectedBattle)) return;
+                    ? null : await repository.GetPendingCheckAsync(id, token);
+                token.ThrowIfCancellationRequested();
 
-                ClearBattleDetails();
-                BattleDetailTitle = string.IsNullOrWhiteSpace(row.MapName) ? row.StartedAt : $"{row.StartedAt} · {row.MapName}";
-                BattleDetailShipName = row.ShipName;
-                BattleDetailMetrics = FormatBattleMetrics(row, metric);
-                List<string> advancedParts = new();
-                bool showSurvival = metric != null && (metric.SurvivalAvailability == MetricAvailability.Stable ||
-                    ShowExperimentalMetrics && metric.SurvivalAvailability == MetricAvailability.Experimental);
-                if (showSurvival && metric?.Survived.HasValue == true)
-                    advancedParts.Add(metric.Survived.Value ? Resource("HistorySurvived", "Survived") : Resource("HistorySunk", "Sunk"));
-                if (metric?.SpottingDamage.HasValue == true && (metric.SpottingDamageAvailability == MetricAvailability.Stable ||
-                    ShowExperimentalMetrics && metric.SpottingDamageAvailability == MetricAvailability.Experimental))
-                    advancedParts.Add($"{Resource("HistoryMetricSpottingDamage", "Spotting damage")}: {metric.SpottingDamage:N0}");
-                int headlineCount = advancedParts.Count;
-                double? survivalTime = metric == null ? null : SessionAnalysisService.MetricValue(row.Battle, metric, "SurvivalTime", ShowExperimentalMetrics);
-                if (survivalTime.HasValue)
-                    advancedParts.Add($"{Resource("HistorySurvivalTime", "Survival time")}: {FormatDuration(survivalTime)}");
-                if (metric?.PotentialDamage.HasValue == true && (metric.PotentialDamageAvailability == MetricAvailability.Stable ||
-                    ShowExperimentalMetrics && metric.PotentialDamageAvailability == MetricAvailability.Experimental))
-                    advancedParts.Add($"{Resource("HistoryMetricPotentialDamage", "Potential damage")}: {metric.PotentialDamage:N0}");
-                if (ShowExperimentalMetrics && metric?.DamageTaken.HasValue == true &&
-                    metric.DamageTakenAvailability is MetricAvailability.Stable or MetricAvailability.Experimental)
-                {
-                    advancedParts.Add($"{Resource("HistoryMetricDamageTakenExperimental", "Damage taken (experimental)")}: {metric.DamageTaken:N0}");
-                    double? ratio = SessionAnalysisService.MetricValue(row.Battle, metric, "TradeRatio", true);
-                    advancedParts.Add($"{Resource("HistoryMetricTradeRatioExperimental", "Trade ratio (experimental)")}: {ratio?.ToString("0.00") ?? "-"}");
-                }
-                BattleDetailAdvancedSummary = string.Join(" · ", advancedParts);
-                BattleDamageSummary = string.Join(" · ", advancedParts.Skip(headlineCount));
                 BattleDamageEmptyText = !ShowExperimentalMetrics && breakdowns.Any(x => x.Availability == MetricAvailability.Experimental)
                     ? Resource("HistoryDamageDetailsHidden", "This battle's damage breakdown is experimental and currently hidden. Enable experimental replay metrics in Settings → Advanced to view it.")
                     : Resource("HistoryNoDamageDetails", "No damage breakdown was saved for this battle. Some replays cannot provide this data.");
@@ -598,24 +587,24 @@ namespace ApeRadar.ViewModels
                 foreach (ReviewTagOption tag in ReviewTags) tag.IsSelected = displayedReview.Tags.Contains(tag.Key, StringComparer.Ordinal);
                 foreach (string tag in displayedReview.Tags.Where(x => ReviewTags.All(t => t.Key != x)))
                     AddReviewTagOption(tag, tag, true);
+                if (!ReviewsEqual(displayedReview, loadedBattleReview))
+                    ReviewFeedback = Resource("HistoryDraftRestored", "Your last draft was restored.");
                 ApplyDetailMetrics(row, metric);
                 SetPendingCheck(pending);
-                OnPropertyChanged(nameof(BattleDetailTitle));
-                OnPropertyChanged(nameof(BattleDetailMetrics));
-                OnPropertyChanged(nameof(BattleDetailAdvancedSummary)); OnPropertyChanged(nameof(BattleDamageSummary));
                 OnPropertyChanged(nameof(BattleDamageEmptyText));
             }
             catch (Exception ex)
             {
-                if (version == battleDetailLoadVersion)
-                    StatusText = string.Format(Resource("HistoryLoadFailed", "Unable to load history: {0}"), ex.Message);
+                if (token.IsCancellationRequested) return;
+                ClearBattleDetails();
+                BattleDetailError = string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message;
             }
             finally
             {
-                if (version == battleDetailLoadVersion)
+                if (ReferenceEquals(source, detailLoad))
                 {
-                    IsBattleDetailLoading = false;
-                    OnPropertyChanged(nameof(CanEditBattleReview));
+                    detailLoad = null;
+                    if (!token.IsCancellationRequested) IsBattleDetailLoading = false;
                 }
             }
         }
@@ -633,53 +622,12 @@ namespace ApeRadar.ViewModels
                 else { tag.PropertyChanged -= ReviewTagChanged; ReviewTags.Remove(tag); }
             }
             ReviewNote = "";
+            CustomReviewTag = "";
+            ReviewFeedback = "";
             IsFavorite = false;
-            BattleDetailTitle = "-";
-            BattleDetailShipName = "";
-            BattleDetailMetrics = "-";
-            BattleDetailAdvancedSummary = "";
-            BattleDamageSummary = "";
-            DetailSpottingDamage = "—";
+            ApplyDetailMetrics(null, null);
             BattleDamageEmptyText = "";
-            OnPropertyChanged(nameof(BattleDetailTitle));
-            OnPropertyChanged(nameof(BattleDetailMetrics));
-            OnPropertyChanged(nameof(BattleDetailAdvancedSummary)); OnPropertyChanged(nameof(BattleDamageSummary));
-            OnPropertyChanged(nameof(DetailSpottingDamage));
             OnPropertyChanged(nameof(BattleDamageEmptyText));
-        }
-
-        private string FormatBattleMetrics(HistoryRowViewModel row, BattleAdvancedMetrics? metric)
-        {
-            List<string> parts = new()
-            {
-                $"{Resource("HistoryColumnResult", "Result")}: {row.Result}",
-                $"{Resource("HistoryColumnDamage", "Damage")}: {row.Damage}",
-                $"{Resource("HistoryColumnFrags", "Frags")}: {row.Frags}",
-                $"PR: {row.Pr}",
-                $"{Resource("HistoryColumnSource", "Source")}: {row.Source}",
-                $"{Resource("HistoryColumnCompleteness", "Completeness")}: {row.Completeness}"
-            };
-            if (!string.IsNullOrWhiteSpace(row.Status))
-                parts.Add($"{Resource("HistoryColumnStatus", "Status")}: {row.Status}");
-            if (metric == null)
-            {
-                parts.Add(Resource("HistoryAdvancedUnavailable", "Advanced Replay metrics are unavailable."));
-                return string.Join(Environment.NewLine, parts);
-            }
-            double? survival = SessionAnalysisService.MetricValue(row.Battle, metric, "Survival", ShowExperimentalMetrics);
-            parts.AddRange(new[]
-            {
-                $"{Resource("HistoryMetricSurvival", "Survival")}: {(survival.HasValue ? survival.Value == 1 ? Resource("HistorySurvived", "Survived") : Resource("HistorySunk", "Sunk") : "-")}",
-                $"{Resource("HistorySurvivalTime", "Survival time")}: {FormatDuration(SessionAnalysisService.MetricValue(row.Battle, metric, "SurvivalTime", ShowExperimentalMetrics))}",
-                $"{Resource("HistoryMetricPotentialDamage", "Potential damage")}: {(SessionAnalysisService.MetricValue(row.Battle, metric, "PotentialDamage", ShowExperimentalMetrics)?.ToString("0") ?? "-")}",
-                $"{Resource("HistoryMetricSpottingDamage", "Spotting damage")}: {(SessionAnalysisService.MetricValue(row.Battle, metric, "SpottingDamage", ShowExperimentalMetrics)?.ToString("0") ?? "-")}"
-            });
-            if (ShowExperimentalMetrics)
-            {
-                parts.Add($"{Resource("HistoryMetricDamageTakenExperimental", "Damage taken (experimental)")}: {(SessionAnalysisService.MetricValue(row.Battle, metric, "DamageTaken", true)?.ToString("0") ?? "-")}");
-                parts.Add($"{Resource("HistoryMetricTradeRatioExperimental", "Trade ratio (experimental)")}: {(SessionAnalysisService.MetricValue(row.Battle, metric, "TradeRatio", true)?.ToString("0.00") ?? "-")}");
-            }
-            return string.Join(Environment.NewLine, parts);
         }
 
         private static string FormatDuration(double? seconds) => seconds.HasValue && double.IsFinite(seconds.Value) && seconds.Value >= 0 && seconds.Value <= 3600
@@ -806,8 +754,7 @@ namespace ApeRadar.ViewModels
             comparisonLoad?.Cancel();
             scanCancellation?.Cancel();
             checkCancellation?.Cancel();
-            KeepReviewDraft();
-            Interlocked.Increment(ref battleDetailLoadVersion);
+            detailLoad?.Cancel();
             Interlocked.Increment(ref reloadVersion);
             reloadCancellation?.Cancel();
             reloadCancellation?.Dispose();
@@ -818,47 +765,40 @@ namespace ApeRadar.ViewModels
 
     internal sealed partial class HistoryRowViewModel : INotifyPropertyChanged
     {
-        public HistoryRowViewModel(BattleRecord battle, double? pr, double? damageRating, double? fragsRating, BattleAdvancedMetrics? advanced = null, bool showExperimental = false)
+        public HistoryRowViewModel(BattleRecord battle, double? pr)
         {
             Battle = battle;
             StartedAt = battle.StartedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
-            MapName = HistoryMapNameLocalizer.GetDisplayName(battle.MapName); ShipName = battle.ShipName; ShipType = battle.ShipType;
+            MapName = HistoryMapNameLocalizer.GetDisplayName(battle.MapName);
+            ShipName = battle.ShipName;
             Result = LocalizeResult(battle.Result); Damage = battle.Damage?.ToString("N0") ?? "—";
             Frags = battle.Frags?.ToString("0") ?? "—"; Pr = pr?.ToString("0") ?? "—";
-            ResultValue = battle.Result; DamageRatingValue = damageRating; FragsRatingValue = fragsRating; PrValue = pr;
-            Source = LocalizeSource(battle.Source); Completeness = LocalizeCompleteness(battle.Completeness);
-            SourceDetail = Source + " · " + Completeness + (battle.BattleCount > 1 ?
-                Environment.NewLine + string.Format(Resource("HistorySourceIntervalHint", "Combined totals from {0} battles, not individual battle results."), battle.BattleCount) : "");
-            if (battle.Source == BattleMetricSource.ApiExact && !string.IsNullOrWhiteSpace(battle.ReplayHash))
-                SourceDetail += " · " + Resource("HistorySourceCombined", "API + Replay");
-            Status = battle.StatusMessage ?? "";
-            double? survival = advanced == null ? null : SessionAnalysisService.MetricValue(battle, advanced, "Survival", showExperimental);
-            Survival = survival.HasValue ? survival.Value == 1 ? Resource("HistorySurvived", "Survived") : Resource("HistorySunk", "Sunk") : "-";
-            PotentialDamage = advanced == null ? "-" : SessionAnalysisService.MetricValue(battle, advanced, "PotentialDamage", showExperimental)?.ToString("0") ?? "-";
-            SpottingDamage = advanced == null ? "-" : SessionAnalysisService.MetricValue(battle, advanced, "SpottingDamage", showExperimental)?.ToString("0") ?? "-";
-            DamageTaken = showExperimental && advanced != null ? SessionAnalysisService.MetricValue(battle, advanced, "DamageTaken", true)?.ToString("0") ?? "-" : "-";
+            ResultValue = battle.Result;
+            PrValue = pr;
         }
         public BattleRecord Battle { get; }
         public string StartedAt { get; }
+        public string DetailTitle => string.IsNullOrWhiteSpace(MapName) ? StartedAt : $"{StartedAt} · {MapName}";
         public string MapName { get; }
         public string ShipName { get; }
-        public string ShipType { get; }
         public string Result { get; }
         public BattleResult ResultValue { get; }
         public string Damage { get; }
-        public double? DamageRatingValue { get; }
         public string Frags { get; }
-        public double? FragsRatingValue { get; }
         public string Pr { get; }
         public double? PrValue { get; }
-        public string Source { get; }
-        public string SourceDetail { get; }
-        public string Completeness { get; }
-        public string Status { get; }
-        public string Survival { get; }
-        public string PotentialDamage { get; }
-        public string SpottingDamage { get; }
-        public string DamageTaken { get; }
+        public string SourceDetail
+        {
+            get
+            {
+                string text = LocalizeSource(Battle.Source) + " · " + LocalizeCompleteness(Battle.Completeness);
+                if (Battle.BattleCount > 1)
+                    text += Environment.NewLine + string.Format(Resource("HistorySourceIntervalHint", "Combined totals from {0} battles, not individual battle results."), Battle.BattleCount);
+                if (Battle.Source == BattleMetricSource.ApiExact && !string.IsNullOrWhiteSpace(Battle.ReplayHash))
+                    text += " · " + Resource("HistorySourceCombined", "API + Replay");
+                return text;
+            }
+        }
 
         private static string LocalizeResult(BattleResult value) => Resource($"HistoryResult{value}", value.ToString());
         private static string LocalizeSource(BattleMetricSource value) => Resource($"HistorySource{value}", value.ToString());

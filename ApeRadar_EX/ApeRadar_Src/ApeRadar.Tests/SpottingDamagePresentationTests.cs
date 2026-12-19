@@ -51,9 +51,10 @@ public sealed class SpottingDamagePresentationTests
         Assert.Equal(25_000, SessionAnalysisService.MetricValue(battle, metrics, "SpottingDamage", experimental));
         Assert.Null(SessionAnalysisService.MetricValue(battle, metrics, "DamageTaken", experimental));
         Assert.Null(SessionAnalysisService.MetricValue(battle, metrics, "TradeRatio", experimental));
-        HistoryRowViewModel row = new(battle, null, null, null, metrics, experimental);
-        Assert.Equal("25000", row.SpottingDamage);
-        Assert.Equal("-", row.DamageTaken);
+        var analysis = new SessionAnalysisService(new HistoryAnalysisService());
+        var values = new Dictionary<long, BattleAdvancedMetrics> { [1] = metrics };
+        Assert.Equal(25_000, Assert.Single(analysis.CalculateAdvancedTrend([battle], values, "SpottingDamage", 0, experimental)).Value);
+        Assert.Empty(analysis.CalculateAdvancedTrend([battle], values, "DamageTaken", 0, experimental));
 
         // A future verified received-damage source remains independent of spotting damage.
         metrics.DamageTakenAvailability = MetricAvailability.Stable;
@@ -82,8 +83,13 @@ public sealed class SpottingDamagePresentationTests
 
             LineSeries<HistoryTrendPoint> series = Assert.IsType<LineSeries<HistoryTrendPoint>>(Assert.Single(vm.ChartSeries));
             Assert.Equal(new[] { 0d, 10_000d, 30_000d }, series.Values!.Select(x => x.Value));
-            Assert.Equal("0", vm.Rows.Single(x => x.Battle.Id == 1).SpottingDamage);
-            Assert.Equal("-", vm.Rows.Single(x => x.Battle.Id == 3).SpottingDamage);
+            Assert.Equal(1, repository.AdvancedReads);
+            vm.SelectedBattle = vm.Rows.Single(x => x.Battle.Id == 1);
+            await vm.BattleDetailLoadTask;
+            Assert.Equal("0", vm.DetailSpottingDamage);
+            vm.SelectedBattle = vm.Rows.Single(x => x.Battle.Id == 3);
+            await vm.BattleDetailLoadTask;
+            Assert.Equal("—", vm.DetailSpottingDamage);
         }
         finally { ApeRadar.Properties.Settings.Default.ShowExperimentalReplayMetrics = previous; }
     }
@@ -112,22 +118,22 @@ public sealed class SpottingDamagePresentationTests
                 Damage = 777_777, Availability = MetricAvailability.Unavailable
             });
             using HistoryViewModel vm = CreateViewModel(repository);
-            vm.SelectedBattle = new HistoryRowViewModel(repository.Records[0], null, null, null);
+            vm.SelectedBattle = new HistoryRowViewModel(repository.Records[0], null);
             await vm.BattleDetailLoadTask;
 
             Assert.Equal("0", vm.DetailSpottingDamage);
             Assert.Contains("0", vm.BattleDetailAdvancedSummary);
-            Assert.DoesNotContain("777777", vm.BattleDetailMetrics);
+            Assert.DoesNotContain("777777", vm.BattleDamageSummary);
             Assert.DoesNotContain("777777", vm.BattleDetailAdvancedSummary);
             DamageBreakdownRowViewModel breakdown = Assert.Single(vm.DamageBreakdowns);
             Assert.Equal("Spotting", breakdown.Direction);
             Assert.Equal("Type #17", breakdown.Type);
             Assert.Equal("0", breakdown.Damage);
 
-            vm.SelectedBattle = new HistoryRowViewModel(repository.Records[1], null, null, null);
+            vm.SelectedBattle = new HistoryRowViewModel(repository.Records[1], null);
             await vm.BattleDetailLoadTask;
             Assert.Equal("—", vm.DetailSpottingDamage);
-            Assert.DoesNotContain("888888", vm.BattleDetailMetrics);
+            Assert.DoesNotContain("888888", vm.BattleDamageSummary);
             Assert.DoesNotContain("888888", vm.BattleDetailAdvancedSummary);
         }
         finally { ApeRadar.Properties.Settings.Default.ShowExperimentalReplayMetrics = previous; }
