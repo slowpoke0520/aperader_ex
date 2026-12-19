@@ -62,7 +62,6 @@
     <system:String x:Key="RosterStateHidden">隐藏战绩</system:String>
     <system:String x:Key="RosterStateLoading">等待战绩数据</system:String>
     <system:String x:Key="HistoryWindowTitle">对局历史中心</system:String>
-    <system:String x:Key="HistoryTabCurrentSession">本次时段</system:String>
     <system:String x:Key="HistoryTabShipTrends">舰船趋势</system:String>
     <system:String x:Key="HistoryTabBattles">对局记录</system:String>
     <system:String x:Key="HistoryTabSessions">时段历史</system:String>
@@ -76,8 +75,6 @@
     <system:String x:Key="HistoryRecordedBattles">记录场次</system:String>
     <system:String x:Key="HistoryWinrate">胜率</system:String>
     <system:String x:Key="HistoryAverageDamage">场均伤害</system:String>
-    <system:String x:Key="HistoryAverageFrags">场均击沉</system:String>
-    <system:String x:Key="HistoryAveragePr">平均 PR</system:String>
     <system:String x:Key="HistoryCompleteness">数据完整率</system:String>
     <system:String x:Key="HistoryPrDataVersion">PR 数据版本：</system:String>
     <system:String x:Key="HistoryColumnTime">时间</system:String>
@@ -95,13 +92,10 @@
     <system:String x:Key="HistoryInvalidDates">开始日期晚于结束日期，请调整日期范围</system:String>
     <system:String x:Key="HistorySwapDates">交换起止日期</system:String>
     <system:String x:Key="HistoryResetFilters">清除筛选</system:String>
-    <system:String x:Key="HistorySelectBattleHint">选中一场对局，查看详情与复盘</system:String>
-    <system:String x:Key="HistoryBattleDetails">对局详情与复盘</system:String>
     <system:String x:Key="HistoryReview">复盘</system:String>
     <system:String x:Key="HistoryReviewNoteHint">记录这场对局的判断、失误或值得回看的片段…</system:String>
     <system:String x:Key="HistoryNoDamageDetails">这场对局没有保存可用的伤害分类，部分录像无法提供这项数据。</system:String>
     <system:String x:Key="HistoryDamageDetailsHidden">这场对局的伤害分类属于实验性数据，当前已隐藏。可在“设置 → 高级”中开启显示。</system:String>
-    <system:String x:Key="HistoryExperimentalDetailsHint">已显示实验性指标，解析结果可能随版本变化；缺失值不会当作 0。</system:String>
     <system:String x:Key="HistoryNoRoster">这场对局未保存阵容快照。</system:String>
     <system:String x:Key="HistorySourceCombined">API + Replay</system:String>
     <system:String x:Key="HistorySourceReplayShort">Replay</system:String>
@@ -132,7 +126,6 @@
     <system:String x:Key="HistoryMetricDamagePerMinute">每分钟伤害</system:String>
     <system:String x:Key="HistoryMetricDamageTakenExperimental">承受伤害（实验性）</system:String>
     <system:String x:Key="HistoryMetricTradeRatioExperimental">伤害交换比（实验性）</system:String>
-    <system:String x:Key="HistoryPendingBattles">等待补全</system:String>
     <system:String x:Key="HistorySessionSmallResultFormat">{0}胜 · {1}未胜 · {2}待确认</system:String>
     <system:String x:Key="HistorySessionObservedResults">已记录结果</system:String>
     <system:String x:Key="HistorySampleNone">暂无本次时段数据</system:String>
@@ -149,7 +142,6 @@
     <system:String x:Key="HistorySunk">被击沉</system:String>
     <system:String x:Key="HistorySurvivalTime">生存时间</system:String>
     <system:String x:Key="HistoryAdvancedUnavailable">此对局没有可用的高级 Replay 指标。</system:String>
-    <system:String x:Key="HistoryExperimentalWarning">实验性指标默认隐藏，可在“设置 → 高级”中开启；缺失值不会作为 0 参与统计。</system:String>
     <system:String x:Key="HistoryDamageBreakdown">伤害分类</system:String>
     <system:String x:Key="HistoryDirection">方向</system:String>
     <system:String x:Key="HistoryDamageType">伤害类型</system:String>
@@ -721,8 +713,6 @@
     <system:String x:Key="EncounterCount">{0:N0} 人</system:String>
     <system:String x:Key="EncounterTogether">同队</system:String>
     <system:String x:Key="EncounterAgainst">对手</system:String>
-    <system:String x:Key="EncounterWinRate">我方胜率  {0:P1}  ·  {1}/{2} 胜</system:String>
-    <system:String x:Key="EncounterNoResult">胜率  —</system:String>
     <system:String x:Key="EncounterFirstLast">首次 {0:yyyy-MM-dd}    最近 {1:yyyy-MM-dd}</system:String>
     <system:String x:Key="EncounterFormer">曾用名  {0}</system:String>
     <system:String x:Key="EncounterMyShip">我的舰船</system:String>
