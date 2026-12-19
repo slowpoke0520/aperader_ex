@@ -243,11 +243,8 @@ internal static class NoteTagsLayoutAssertions
         {
             if (style == "Dashboard")
             {
-                Battlefield battlefield = (Battlefield)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Battlefield));
-                battlefield.Allies = players.Take(12).ToList();
-                battlefield.Enemies = players.Skip(12).ToList();
-                battlefield.BattleType = "RandomBattle";
-                battlefield.BattleStartTime = DateTimeOffset.Now;
+                Battlefield battlefield = new(players.Take(12).ToList(), players.Skip(12).ToList())
+                { BattleType = "RandomBattle", BattleStartTime = DateTimeOffset.Now };
                 window.Dashboard.Update(battlefield, true, new DashboardBattleMetadata(
                     "Test map", "pvp", Server.ASIA, battlefield.BattleStartTime, APIType.VORTEX, DateTimeOffset.Now));
             }

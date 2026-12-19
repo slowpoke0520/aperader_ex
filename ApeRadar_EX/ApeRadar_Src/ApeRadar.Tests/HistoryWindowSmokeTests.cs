@@ -853,11 +853,10 @@ public sealed partial class HistoryWindowSmokeTests
             players[13].TierWinrate = -1;
             players[13].TierPR = -1;
             players[13].IsDataFetchFailed = true;
-            Battlefield battlefield = (Battlefield)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Battlefield));
-            battlefield.BattleType = "RandomBattle";
-            battlefield.BattleStartTime = DateTimeOffset.Now;
-            battlefield.Allies = players.Where(player => player.Relation is "0" or "1").ToList();
-            battlefield.Enemies = players.Where(player => player.Relation is not ("0" or "1")).ToList();
+            Battlefield battlefield = new(
+                players.Where(player => player.Relation is "0" or "1").ToList(),
+                players.Where(player => player.Relation is not ("0" or "1")).ToList())
+            { BattleType = "RandomBattle", BattleStartTime = DateTimeOffset.Now };
             window.Dashboard.Update(battlefield, true, new DashboardBattleMetadata(
                 "Northern Lights", "pvp", Server.ASIA, DateTimeOffset.Now, APIType.VORTEX, DateTimeOffset.Now));
 
@@ -1162,7 +1161,7 @@ public sealed partial class HistoryWindowSmokeTests
         {
             foreach (double value in new[] { -1d, 0d, 0.5d })
             {
-                Battlefield battlefield = (Battlefield)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Battlefield));
+                Battlefield battlefield = new([], []);
                 battlefield.AllyAvgAccountWinrate = battlefield.EnemyAvgAccountWinrate = value;
                 battlefield.AllyAvgBattleCount = battlefield.EnemyAvgBattleCount = value < 0 ? -1 : 5000 * value;
                 battlefield.AllyAvgPR = battlefield.EnemyAvgPR = battlefield.AllyAvgBattleCount;
@@ -1255,10 +1254,7 @@ public sealed partial class HistoryWindowSmokeTests
             player.AccountWinrate = player.WeightedWinrate = (i < 12 ? 0.35 : 0.30) + i % 12 * 0.025;
             return player;
         }).ToList();
-        Battlefield battlefield = (Battlefield)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Battlefield));
-        battlefield.BattleType = "RandomBattle";
-        battlefield.Allies = players.Take(12).ToList();
-        battlefield.Enemies = players.Skip(12).ToList();
+        Battlefield battlefield = new(players.Take(12).ToList(), players.Skip(12).ToList()) { BattleType = "RandomBattle" };
         FrameworkElement panel = dashboard ? window.DashboardView.AnalysisDrawer : window.AnalysisPanel;
         var settings = ApeRadar.Properties.Settings.Default;
         var charts = window.Analysis;
@@ -2400,16 +2396,127 @@ public sealed partial class HistoryWindowSmokeTests
                 PumpDispatcher(TimeSpan.FromMilliseconds(160));
             SaveWindowSnapshot(window, $"config-{language}-tab-{tab}.png");
         }
-        window.ConfigTabs.SelectedIndex = 4;
-        TextBox template = window.TxtOutputTextTemplateParticularPlayerStatistics;
-        template.Clear();
-        ConfigWindow.InsertTag(template, "PlayerName");
-        ConfigWindow.InsertTag(template, "ShipName");
-        Assert.Equal("{PlayerName}{ShipName}", template.Text);
-        Assert.Equal("SoraYamato", window.ParticularPlayerStatisticsPreview.Text);
+        ValidateSummaryPreviews(window, language);
         ValidateSettingsSearch(window, language);
         ValidateDashboardSettingsNavigation(window, language);
         window.Close();
+    }
+
+    private static void ValidateSummaryPreviews(ConfigWindow window, string language)
+    {
+        var settings = ApeRadar.Properties.Settings.Default;
+        var saved = (settings.PlayerNamesVisibility, settings.OutputTextTemplateGeneralStatistics,
+            settings.OutputTextTemplateParticularPlayerStatistics, settings.UnicumWinrateThreshold, settings.WinrateTypeUsed);
+        var team = window.TxtOutputTextTemplateGeneralStatistics;
+        var player = window.TxtOutputTextTemplateParticularPlayerStatistics;
+        var preview = window.GeneralStatisticsPreview;
+        var details = window.ParticularPlayerStatisticsPreview;
+        void Layout()
+        {
+            window.UpdateLayout();
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+        void Click(Button button)
+        {
+            Layout();
+            Assert.True(button.IsVisible && button.IsEnabled);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout();
+        }
+
+        try
+        {
+            settings.PlayerNamesVisibility = true;
+            window.ConfigTabs.SelectedItem = window.WinrateSettingsTab;
+            window.ApplyDefaultsForSelectedPage();
+            window.ComboBoxWinrateTypeSelect.SelectedIndex = 0;
+            window.TxtApeWinrateThreshold.Text = "46";
+            window.TxtApeBattleCountThreshold.Text = "0";
+            window.TxtUnicumWinrateThreshold.Text = "58";
+            window.TxtUnicumBattleCountThreshold.Text = "500";
+            window.ConfigTabs.SelectedItem = window.TeamSummarySettingsTab;
+            team.Text = "   ";
+            window.ChkBoxShortMode.IsChecked = false;
+            window.ChkBoxExcludeYourself.IsChecked = false;
+            window.TxtDelimiter.Text = " / ";
+            Assert.Equal(window.FindResource("TemplateEmptyHint"), preview.Text);
+            Layout();
+            SaveWindowSnapshot(window, $"config-{language}-summary-blank.png");
+            Click(window.TeamPreviewAction);
+            Assert.Contains("{AllyAvgAccountWinrate}", team.Text);
+            Assert.Contains("{EnemyAvgAccountWinrate}", team.Text);
+            Assert.Contains(((.602 + .46 + .59) / 3).ToString("p2"), preview.Text);
+            Assert.Contains(((.45 + .61 + .49) / 3).ToString("p2"), preview.Text);
+            Assert.True(team.IsKeyboardFocusWithin);
+            Assert.False(window.TeamPreviewAction.IsVisible);
+            const string template = "{AllyUnicumList} | {AllyUnicumCount} | {AllyApeCount} | {EnemyNegtiveWatchList} | {EnemyHiddenList}";
+            team.Text = template;
+            Assert.Equal("Yamato(Sora) / Mogami(Wave) | 2 | 1 | Fuso(Sky) | Hipper(Reef)", preview.Text);
+            window.ChkBoxShortMode.IsChecked = true;
+            Assert.Equal("Yamato / Mogami | 2 | 1 | Fuso(Sky) | Hipper", preview.Text);
+            window.ChkBoxExcludeYourself.IsChecked = true;
+            Assert.Equal("Mogami | 1 | 1 | Fuso(Sky) | Hipper", preview.Text);
+            window.TxtUnicumBattleCountThreshold.Text = "2901";
+            string none = (string)window.FindResource("StringNone");
+            Assert.Equal($"{none} | 0 | 1 | Fuso(Sky) | Hipper", preview.Text);
+            window.TxtUnicumBattleCountThreshold.Text = "2900";
+            window.TxtUnicumWinrateThreshold.Text = "100";
+            Assert.Equal($"{none} | 0 | 1 | Fuso(Sky) | Hipper", preview.Text);
+            window.TxtUnicumWinrateThreshold.Text = "59";
+            Assert.Equal($"{none} | 0 | 1 | Fuso(Sky) | Hipper", preview.Text);
+            window.TxtUnicumWinrateThreshold.Text = "58";
+            window.ChkBoxExcludeYourself.IsChecked = false;
+            window.ComboBoxWinrateTypeSelect.SelectedIndex = 1;
+            Assert.Equal("Yamato | 1 | 0 | Fuso(Sky) | Hipper", preview.Text);
+            Layout();
+            SaveWindowSnapshot(window, $"config-{language}-summary-preview.png");
+
+            window.TxtUnicumWinrateThreshold.Text = "101";
+            Assert.Equal(window.FindResource("PreviewThresholdError"), preview.Text);
+            Assert.Same(window.TeamSummarySettingsTab, window.ConfigTabs.SelectedItem);
+            Layout();
+            SaveWindowSnapshot(window, $"config-{language}-summary-fix.png");
+            Click(window.TeamPreviewAction);
+            Assert.Same(window.WinrateSettingsTab, window.ConfigTabs.SelectedItem);
+            Assert.True(window.TxtUnicumWinrateThreshold.IsKeyboardFocusWithin);
+            Assert.Equal("101", window.TxtUnicumWinrateThreshold.SelectedText);
+            Assert.Equal(window.FindResource("InvalidPercent"), window.ThresholdError.Text);
+            window.TxtApeBattleCountThreshold.Text = "2";
+            Assert.True(window.ThresholdError.IsVisible);
+            window.TxtUnicumWinrateThreshold.Text = "58";
+            window.TxtApeBattleCountThreshold.Text = "-1";
+            window.ConfigTabs.SelectedItem = window.TeamSummarySettingsTab;
+            Click(window.TeamPreviewAction);
+            Assert.True(window.TxtApeBattleCountThreshold.IsKeyboardFocusWithin);
+            Assert.Equal(window.FindResource("InvalidBattles"), window.ThresholdError.Text);
+            window.TxtApeBattleCountThreshold.Text = "0";
+            Assert.Equal(template, team.Text);
+            Assert.False(window.ThresholdError.IsVisible);
+
+            settings.PlayerNamesVisibility = false;
+            window.ChkBoxShortMode.IsChecked = false;
+            Assert.Equal("Yamato | 1 | 0 | Fuso | Hipper", preview.Text);
+            window.ConfigTabs.SelectedIndex = 4;
+            player.Clear();
+            Click(window.PlayerPreviewAction);
+            Assert.Contains("{PlayerName}", player.Text);
+            Assert.Contains("******", details.Text);
+            player.Text = "{PlayerName}|{ClanTag}|{ShipName}|{AccountBattles}|{ShipWinrate}|{PR}|{Note}";
+            Assert.Equal($"******|******|Yamato|5200|{.576:p2}|1920|{window.FindResource("SamplePlayerNote")}", details.Text);
+            Layout();
+            Assert.Contains(FindVisualChildren<TextBlock>(window), block => block.IsVisible &&
+                block.Text == (string)window.FindResource("OutputSampleMasked"));
+            SaveWindowSnapshot(window, $"config-{language}-player-preview.png");
+            settings.PlayerNamesVisibility = true;
+            player.Clear();
+            ConfigWindow.InsertTag(player, "PlayerName");
+            ConfigWindow.InsertTag(player, "ShipName");
+            Assert.Equal("{PlayerName}{ShipName}", player.Text);
+            Assert.Equal("SoraYamato", details.Text);
+        }
+        finally { settings.PlayerNamesVisibility = saved.PlayerNamesVisibility; }
+        Assert.Equal(saved, (settings.PlayerNamesVisibility, settings.OutputTextTemplateGeneralStatistics,
+            settings.OutputTextTemplateParticularPlayerStatistics, settings.UnicumWinrateThreshold, settings.WinrateTypeUsed));
     }
 
     private static void ValidateSettingsSearch(ConfigWindow window, string language)
@@ -2503,10 +2610,14 @@ public sealed partial class HistoryWindowSmokeTests
             {
                 host.Activate();
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                PumpDispatcher(TimeSpan.FromMilliseconds(80));
                 Assert.Equal(destination, requested);
+                WaitForUiCondition(() => target.IsKeyboardFocusWithin, TimeSpan.FromSeconds(2),
+                    $"{language} {destination} settings focus", () =>
+                        $"wanted {target.Name}, active={settings.IsActive}, visible={target.IsVisible}, " +
+                        $"focused={System.Windows.Input.Keyboard.FocusedElement}, tab={settings.ConfigTabs.SelectedIndex}");
+                settings.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 Assert.Same(page, settings.ConfigTabs.SelectedItem);
-                Assert.True(target.IsKeyboardFocusWithin, $"{language}: {destination} did not focus {target.Name}");
+                Assert.True(target.IsKeyboardFocusWithin);
                 Rect bounds = target.TransformToAncestor(settings).TransformBounds(new Rect(target.RenderSize));
                 Assert.InRange(bounds.Top, 0, settings.ActualHeight);
                 Assert.InRange(bounds.Bottom, 0, settings.ActualHeight);

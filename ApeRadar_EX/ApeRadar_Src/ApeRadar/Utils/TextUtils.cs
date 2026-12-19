@@ -7,18 +7,28 @@ using System.Windows;
 
 namespace ApeRadar.Utils
 {
-    static internal class TextUtils
+    internal readonly record struct TeamSummaryFormat(
+        string Template, string Delimiter, bool ShortMode, bool ExcludeSelf, bool Weighted, WinrateThresholds Thresholds);
+
+    internal static class TextUtils
     {
         public static string GenerateGeneralStatisticsOutputText(Battlefield battlefield, bool watchListAvailable = true)
         {
             var settings = Properties.Settings.Default;
+            return FormatTeamSummary(battlefield, new(
+                settings.OutputTextTemplateGeneralStatistics, settings.OutputTextDelimiter,
+                settings.OutputTextShortMode, settings.OutputTextExcludeSelf,
+                settings.WinrateTypeUsed != 0, WinrateThresholds.Current), watchListAvailable);
+        }
+
+        internal static string FormatTeamSummary(Battlefield battlefield, TeamSummaryFormat format, bool watchListAvailable = true)
+        {
             string empty = (string)Application.Current.FindResource("StringNone");
-            string delimiter = string.IsNullOrEmpty(settings.OutputTextDelimiter) ? " " : settings.OutputTextDelimiter;
-            double low = settings.ApeWinrateThreshold / 100;
-            double high = settings.UnicumWinrateThreshold / 100;
-            string outputText = settings.OutputTextTemplateGeneralStatistics
-                .Replace("{ApeWinrateThreshold}", low.ToString("p1"))
-                .Replace("{UnicumWinrateThreshold}", high.ToString("p1"));
+            string delimiter = string.IsNullOrEmpty(format.Delimiter) ? " " : format.Delimiter;
+            bool showNames = Properties.Settings.Default.PlayerNamesVisibility;
+            string outputText = format.Template
+                .Replace("{ApeWinrateThreshold}", (format.Thresholds.LowPercent / 100).ToString("p1"))
+                .Replace("{UnicumWinrateThreshold}", (format.Thresholds.HighPercent / 100).ToString("p1"));
 
             void ApplyTeam(string side, List<Player> players, bool excludeSelf)
             {
@@ -29,8 +39,8 @@ namespace ApeRadar.Utils
                 foreach (Player player in players)
                 {
                     if (excludeSelf && player.Relation == "0") continue;
-                    bool showName = settings.PlayerNamesVisibility &&
-                        (!settings.OutputTextShortMode || ships[player.ShipName].Count() > 1);
+                    bool showName = showNames &&
+                        (!format.ShortMode || ships[player.ShipName].Count() > 1);
                     string entry = showName ? $"{player.ShipName}({player.Name})" : player.ShipName;
                     switch (player.WatchStatus)
                     {
@@ -43,10 +53,10 @@ namespace ApeRadar.Utils
                         hidden.Add(entry);
                         continue;
                     }
-                    if (player.VisibleWinrate(settings.WinrateTypeUsed != 0) is not double winrate) continue;
-                    if (winrate <= low && player.Battles >= settings.ApeBattleCountThreshold)
+                    if (player.VisibleWinrate(format.Weighted) is not double winrate) continue;
+                    if (format.Thresholds.IsLow(winrate, player.Battles))
                         below.Add(entry);
-                    if (winrate > high && player.Battles >= settings.UnicumBattleCountThreshold)
+                    if (format.Thresholds.IsHigh(winrate, player.Battles))
                         above.Add(entry);
                 }
 
@@ -65,7 +75,7 @@ namespace ApeRadar.Utils
                 ApplyList("CheaterWatch", flagged, watchListAvailable);
             }
 
-            ApplyTeam("Ally", battlefield.Allies, settings.OutputTextExcludeSelf);
+            ApplyTeam("Ally", battlefield.Allies, format.ExcludeSelf);
             ApplyTeam("Enemy", battlefield.Enemies, false);
             outputText = outputText.Replace("{AllyAvgAccountWinrate}", RosterStatistic.Format(battlefield.AllyAvgAccountWinrate, "p2", RosterMetricKind.Winrate));
             outputText = outputText.Replace("{EnemyAvgAccountWinrate}", RosterStatistic.Format(battlefield.EnemyAvgAccountWinrate, "p2", RosterMetricKind.Winrate));
@@ -100,23 +110,24 @@ namespace ApeRadar.Utils
         internal static string DisplayIdentity(string? value, bool visible) =>
             string.IsNullOrEmpty(value) ? "" : visible ? value : "******";
 
-        public static string GenerateParticularPlayerStatisticsOutputText(Player p)
-        {
-            string OutputText = Properties.Settings.Default.OutputTextTemplateParticularPlayerStatistics;
-            bool showNames = Properties.Settings.Default.PlayerNamesVisibility;
-            OutputText = OutputText.Replace("{PlayerName}", DisplayIdentity(p.Name, showNames));
-            OutputText = OutputText.Replace("{ShipName}", p.ShipName);
-            OutputText = OutputText.Replace("{ClanTag}", DisplayIdentity(p.ClanTag, showNames));
+        public static string GenerateParticularPlayerStatisticsOutputText(Player p) =>
+            FormatPlayerSummary(p, Properties.Settings.Default.OutputTextTemplateParticularPlayerStatistics);
 
-            OutputText = OutputText.Replace("{AccountBattles}", p.VisibleValue(p.Battles)?.ToString() ?? "—");
-            OutputText = OutputText.Replace("{ShipBattles}", p.VisibleValue(p.ShipBattles)?.ToString() ?? "—");
-            OutputText = OutputText.Replace("{AccountWinrate}", p.VisibleWinrate(false)?.ToString("p2") ?? "—");
-            OutputText = OutputText.Replace("{WeightedWinrate}", p.VisibleWinrate(true)?.ToString("p2") ?? "—");
-            OutputText = OutputText.Replace("{ShipWinrate}", p.VisibleValue(p.ShipWinrate, winrate: true)?.ToString("p2") ?? "—");
-            OutputText = OutputText.Replace("{ShipAvgDmg}", p.VisibleValue(p.ShipAvgDmgPerBattle)?.ToString("f0") ?? "—");
-            OutputText = OutputText.Replace("{PR}", p.VisibleValue(p.PR)?.ToString("f0") ?? "—");
-            OutputText = OutputText.Replace("{Note}", string.IsNullOrEmpty(p.Note) ? " - " : p.Note);
-            return OutputText;
+        internal static string FormatPlayerSummary(Player p, string template)
+        {
+            bool showNames = Properties.Settings.Default.PlayerNamesVisibility;
+            return template
+                .Replace("{PlayerName}", DisplayIdentity(p.Name, showNames))
+                .Replace("{ShipName}", p.ShipName)
+                .Replace("{ClanTag}", DisplayIdentity(p.ClanTag, showNames))
+                .Replace("{AccountBattles}", p.VisibleValue(p.Battles)?.ToString() ?? "—")
+                .Replace("{ShipBattles}", p.VisibleValue(p.ShipBattles)?.ToString() ?? "—")
+                .Replace("{AccountWinrate}", p.VisibleWinrate(false)?.ToString("p2") ?? "—")
+                .Replace("{WeightedWinrate}", p.VisibleWinrate(true)?.ToString("p2") ?? "—")
+                .Replace("{ShipWinrate}", p.VisibleValue(p.ShipWinrate, winrate: true)?.ToString("p2") ?? "—")
+                .Replace("{ShipAvgDmg}", p.VisibleValue(p.ShipAvgDmgPerBattle)?.ToString("f0") ?? "—")
+                .Replace("{PR}", p.VisibleValue(p.PR)?.ToString("f0") ?? "—")
+                .Replace("{Note}", string.IsNullOrEmpty(p.Note) ? " - " : p.Note);
         }
     }
 }

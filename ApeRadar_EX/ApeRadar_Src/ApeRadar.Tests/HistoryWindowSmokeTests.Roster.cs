@@ -224,7 +224,6 @@ public sealed partial class HistoryWindowSmokeTests
                     Relation = "1", ShipName = ship, ClanTag = "[Test]", Battles = 10,
                     AccountWinrate = rate, WeightedWinrate = 0.7
                 };
-            var battle = (Battlefield)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Battlefield));
             var self = Sample("Self", "Kiev", 0.81);
             self.Relation = "0";
             var ally = Sample("Echo", "Kiev", 0.45, WatchStatus.POSITIVE);
@@ -232,9 +231,9 @@ public sealed partial class HistoryWindowSmokeTests
             hidden.IsHidden = true;
             var limited = Sample("Reef", "Zao", 0.75);
             limited.Battles = 9;
-            battle.Allies = new() { self, ally, hidden, limited, Sample("Lake", "York", -1) };
-            battle.Enemies = new() { Sample("Sun", "A", 0.61, WatchStatus.CHEATER),
-                Sample("Rain", "A", 0.65), Sample("Sky", "B", 0.60) };
+            Battlefield battle = new(
+                [self, ally, hidden, limited, Sample("Lake", "York", -1)],
+                [Sample("Sun", "A", 0.61, WatchStatus.CHEATER), Sample("Rain", "A", 0.65), Sample("Sky", "B", 0.60)]);
             window.DataContext = battle;
             settings.OutputTextTemplateGeneralStatistics = "{AllyApeList}|{AllyPositiveWatchList}|{AllyNegtiveWatchList}|{AllyHiddenCount}|{AllyUnicumCount}|{EnemyUnicumList}|{EnemyCheaterWatchCount}";
             Assert.Equal("Kiev(Echo)|Kiev(Echo)|Iowa|1|0|A(Sun) / A(Rain)|1", TextUtils.GenerateGeneralStatisticsOutputText(battle));

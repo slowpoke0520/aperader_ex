@@ -392,6 +392,13 @@
     <system:String x:Key="AccountWeightsDescription">First, weight the account win rate by solo, two-player and three-player games.</system:String>
     <system:String x:Key="ShipPercentWeight">Max ship weight (%)</system:String>
     <system:String x:Key="ShipWeightDescription">Ship win rate reaches its maximum weight at this number of ship battles.</system:String>
+    <system:String x:Key="TemplateEmptyHint">This template is empty. Insert a tag or try an example.</system:String>
+    <system:String x:Key="UseSampleTemplate">Use an example</system:String>
+    <system:String x:Key="PreviewThresholdError">Check the win rate and battle count settings to preview this template.</system:String>
+    <system:String x:Key="CheckThresholds">Check thresholds</system:String>
+    <system:String x:Key="SummaryExclusionHint">Exclude yourself from ally lists and counts. Averages still include all valid team data.</system:String>
+    <system:String x:Key="SummaryNamesHint">With this option on, names appear only for duplicate ships on a team. Hiding names in the main window overrides this option.</system:String>
+    <system:String x:Key="OutputSampleMasked">Sample preview · Names and clans are hidden in the main window. Notes appear as written.</system:String>
     <system:String x:Key="OutputSampleTitle">Output preview · Sample data</system:String>
     <system:String x:Key="SamplePlayerNote">Good teamwork</system:String>
     <system:String x:Key="InterfaceInUse">Currently using {0}</system:String>
@@ -532,15 +539,11 @@
     </ToolTip>
 
     <ToolTip x:Key="ToolTipGeneralStatistics">
-        <TextBlock>
-            This template controls the text generated in the output textbox (bottom-right corner) when starting a battle or opening a replay file.
-        </TextBlock>
+        <TextBlock MaxWidth="350" TextWrapping="Wrap">Open Charts &amp; Analysis to see the team summary. Insert tags here to preview your changes.</TextBlock>
     </ToolTip>
 
     <ToolTip x:Key="ToolTipParticularPlayerStatistics">
-        <TextBlock>
-            This template controls the text you will get when copying the statistics of a particular player (right click on a player -> Copy Player Statistics).
-        </TextBlock>
+        <TextBlock MaxWidth="350" TextWrapping="Wrap">Copy from player details or the roster context menu. Notes are included as written.</TextBlock>
     </ToolTip>
 
     <ToolTip x:Key="ToolTipWatchList">
@@ -663,8 +666,8 @@
     <system:String x:Key="TierStatsLowTierBias">Low-tier and high-tier results differ significantly; see the seal-clubbing badge for details.</system:String>
     <system:String x:Key="BtnViewChangelog">View changelog</system:String>
     <system:String x:Key="TextViewChangelogHint">Open release notes for stable and development builds</system:String>
-    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">Include Player Names only if Duplicate Ships Exists</system:String>
-    <system:String x:Key="ChkBoxExcludeYourself">Exclude Yourself</system:String>
+    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">Show names only for duplicate ships</system:String>
+    <system:String x:Key="ChkBoxExcludeYourself">Exclude me from lists and counts</system:String>
     <system:String x:Key="ChkBoxUnlockOutputTextbox">Unlock Output Textbox</system:String>
     <system:String x:Key="ChkBoxAutoCopyOutputTextToClipboard">Auto Copy Output Text to Clipboard</system:String>
     <system:String x:Key="ChkBoxEnableYuyukoAPIPush">Enable Yuyuko API Push Service (Beta)</system:String>

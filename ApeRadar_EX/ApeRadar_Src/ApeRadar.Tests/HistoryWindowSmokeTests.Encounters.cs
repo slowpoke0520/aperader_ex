@@ -159,10 +159,7 @@ public sealed partial class HistoryWindowSmokeTests
                 ValidateEncounterMarkerReload(main, services, language);
                 Player self = new("North_Sea", "100001", Server.ASIA, WatchStatus.NONE) { Relation = "0" };
                 Player target = new("Nimbus", "200007", Server.ASIA, WatchStatus.NONE) { Relation = "2" };
-                var field = (Battlefield)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Battlefield));
-                field.Allies = [self];
-                field.Enemies = [target];
-                main.DataContext = field;
+                main.DataContext = new Battlefield([self], [target]);
                 foreach (var card in new[] { main.PlayerDetailCardContent, main.DashboardView.PlayerDetailCardContent })
                 {
                     card.DataContext = new PlayerDetailCardViewModel(target, []);

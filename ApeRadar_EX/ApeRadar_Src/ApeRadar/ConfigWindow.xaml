@@ -61,6 +61,14 @@
             <Setter Property="Margin" Value="5,4"/>
             <Setter Property="Foreground" Value="{StaticResource HeadingBrush}"/>
         </Style>
+        <Style x:Key="OutputSampleHeading" TargetType="TextBlock" BasedOn="{StaticResource SettingLabel}">
+            <Setter Property="Text" Value="{DynamicResource OutputSampleTitle}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Source={x:Static p:Settings.Default}, Path=PlayerNamesVisibility, Mode=OneWay}" Value="False">
+                    <Setter Property="Text" Value="{DynamicResource OutputSampleMasked}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="SettingsHeading" TargetType="Border">
             <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
@@ -581,8 +589,8 @@
                                 <WrapPanel Margin="0">
                                     <TextBlock Text="{DynamicResource LabelDelimiter}" Style="{StaticResource SettingLabel}"/>
                                     <TextBox x:Name="TxtDelimiter" AutomationProperties.Name="{DynamicResource LabelDelimiter}" HorizontalAlignment="Left" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" Margin="5,0,0,0" MaxLines="1" MaxLength="5"/>
-                                    <CheckBox x:Name="ChkBoxShortMode" Content="{DynamicResource ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists}" VerticalAlignment="Center" Margin="4,6,18,6"/>
-                                    <CheckBox x:Name="ChkBoxExcludeYourself" Content="{DynamicResource ChkBoxExcludeYourself}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                    <CheckBox x:Name="ChkBoxShortMode" ToolTip="{DynamicResource SummaryNamesHint}" AutomationProperties.HelpText="{DynamicResource SummaryNamesHint}" Content="{DynamicResource ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists}" VerticalAlignment="Center" Margin="4,6,18,6"/>
+                                    <CheckBox x:Name="ChkBoxExcludeYourself" ToolTip="{DynamicResource SummaryExclusionHint}" AutomationProperties.HelpText="{DynamicResource SummaryExclusionHint}" Content="{DynamicResource ChkBoxExcludeYourself}" VerticalAlignment="Center" Margin="4,6,18,6"/>
                                 </WrapPanel>
                                 <WrapPanel Margin="0,0,0,8">
                                     <CheckBox x:Name="ChkBoxTextOutputUnlocked" Content="{DynamicResource ChkBoxUnlockOutputTextbox}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,6,18,6" Checked="ChkBoxTextOutputUnlocked_Checked" Unchecked="ChkBoxTextOutputUnlocked_Unchecked"/>
@@ -592,8 +600,10 @@
                                            Foreground="{StaticResource TextSecondaryBrush}"/>
                                 <Border Background="{StaticResource SurfaceMutedBrush}" CornerRadius="6" Margin="4,6" Padding="12">
                                     <StackPanel>
-                                        <TextBlock Text="{DynamicResource OutputSampleTitle}" Style="{StaticResource SettingLabel}"/>
-                                        <TextBlock x:Name="GeneralStatisticsPreview" Margin="5" TextWrapping="Wrap" Foreground="{StaticResource HeadingBrush}"/>
+                                        <TextBlock Style="{StaticResource OutputSampleHeading}"/>
+                                        <TextBlock x:Name="GeneralStatisticsPreview" AutomationProperties.LiveSetting="Polite" Margin="5" TextWrapping="Wrap" Foreground="{StaticResource HeadingBrush}"/>
+                                        <Button x:Name="TeamPreviewAction" HorizontalAlignment="Left" Margin="5,4,5,0" Height="30"
+                                                Padding="12,0" Content="{DynamicResource UseSampleTemplate}" Visibility="Collapsed" Click="PreviewAction_Click"/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -630,8 +640,10 @@
 
                                 <Border Background="{StaticResource SurfaceMutedBrush}" CornerRadius="6" Margin="4,6" Padding="12">
                                     <StackPanel>
-                                        <TextBlock Text="{DynamicResource OutputSampleTitle}" Style="{StaticResource SettingLabel}"/>
-                                        <TextBlock x:Name="ParticularPlayerStatisticsPreview" Margin="5" TextWrapping="Wrap" Foreground="{StaticResource HeadingBrush}"/>
+                                        <TextBlock Style="{StaticResource OutputSampleHeading}"/>
+                                        <TextBlock x:Name="ParticularPlayerStatisticsPreview" AutomationProperties.LiveSetting="Polite" Margin="5" TextWrapping="Wrap" Foreground="{StaticResource HeadingBrush}"/>
+                                        <Button x:Name="PlayerPreviewAction" HorizontalAlignment="Left" Margin="5,4,5,0" Height="30"
+                                                Padding="12,0" Content="{DynamicResource UseSampleTemplate}" Visibility="Collapsed" Click="PreviewAction_Click"/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
