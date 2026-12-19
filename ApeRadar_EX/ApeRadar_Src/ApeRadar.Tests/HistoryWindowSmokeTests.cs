@@ -54,6 +54,8 @@ public sealed partial class HistoryWindowSmokeTests
                             ValidateHistoryWindowLayout(language);
                             continue;
                         }
+                        progress = $"{language}: roster recovery";
+                        ValidateRosterRecovery(language, historyServices);
                         progress = $"{language}: player encounters";
                         ValidateEncounterWindow(language);
                         if (Environment.GetEnvironmentVariable("APERADAR_ENCOUNTER_PREVIEW_DB") is { Length: > 0 } db)
@@ -95,7 +97,7 @@ public sealed partial class HistoryWindowSmokeTests
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(120)), $"The UI smoke test did not complete in time; last stage: {progress}.");
+        Assert.True(thread.Join(TimeSpan.FromMinutes(3)), $"The UI smoke test did not complete in time; last stage: {progress}.");
         Assert.Null(error);
         Assert.Null(Application.Current);
     }

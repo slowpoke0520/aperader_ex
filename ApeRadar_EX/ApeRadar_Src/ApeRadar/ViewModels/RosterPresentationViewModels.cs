@@ -190,13 +190,12 @@ namespace ApeRadar.ViewModels
     {
         public Player Player { get; }
         public IReadOnlyList<RosterStatusBadgeViewModel> StatusBadges { get; }
-        public string IdentityKey { get; }
+        public bool CanRetry => Player.CanRefreshData && !Player.IsHidden && (Player.IsDataFetchFailed || Player.IsDataStale);
 
         public PlayerDetailCardViewModel(Player player, IReadOnlyList<RosterStatusBadgeViewModel> statusBadges)
         {
             Player = player;
             StatusBadges = statusBadges;
-            IdentityKey = $"{player.Server}:{player.ID}:{player.ShipID}";
         }
     }
 

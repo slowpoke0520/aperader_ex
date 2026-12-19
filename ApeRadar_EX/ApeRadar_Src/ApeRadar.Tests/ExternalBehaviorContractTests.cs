@@ -144,10 +144,8 @@ public sealed class ExternalBehaviorContractTests : IDisposable
             }
             """, new UTF8Encoding(false));
         JObject arena = FileUtils.ReadTempArenaInfoFile(path);
-        BattleRosterRequest request = new(arena, arena["vehicles"]!.Count(), Server.ASIA, Server.EU, true,
-            APIType.VORTEX, false, null, null);
-
-        IReadOnlyList<Player> metadata = new BattleRosterCoordinator().CreateMetadataRoster(request);
+        var request = BattleRosterRequest.FromArena((JArray)arena["vehicles"]!, Server.ASIA, Server.EU, APIType.VORTEX, false);
+        var metadata = request.Entries.Select(x => x.CreatePlayer()).ToList();
 
         Assert.Equal(new[] { "Self", "Ally", "Enemy" }, metadata.Select(player => player.Name));
         Assert.DoesNotContain(metadata, player => player.Name == ":Bot:");

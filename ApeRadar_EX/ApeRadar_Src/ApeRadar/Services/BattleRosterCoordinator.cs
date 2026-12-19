@@ -11,36 +11,42 @@ using System.Threading.Tasks;
 namespace ApeRadar.Services
 {
     internal sealed record BattleRosterRequest(
-        JObject Arena,
-        int PlayerCount,
-        Server PrimaryServer,
-        Server SecondaryServer,
-        bool SecondaryServerEnabled,
+        IReadOnlyList<PlayerIdentity> Entries,
         APIType ApiType,
         bool ForceRefresh,
-        string? ForceRefreshPlayerId,
-        Server? ForceRefreshPlayerServer)
+        PlayerStatisticsOptions? StatisticsOptions = null)
     {
-        public PlayerStatisticsOptions? StatisticsOptions { get; init; }
+        public static BattleRosterRequest FromArena(JArray vehicles, Server primary, Server? secondary,
+            APIType apiType, bool forceRefresh, PlayerStatisticsOptions? options = null)
+        {
+            List<PlayerIdentity> entries = new();
+            foreach (var vehicle in vehicles)
+            {
+                string? name = vehicle["name"]?.Value<string>();
+                if ((vehicle["id"]?.Value<int>() ?? 0) <= 30 || string.IsNullOrWhiteSpace(name) || name.StartsWith(':')) continue;
+                string relation = vehicle["relation"]?.Value<string>() ?? "-1";
+                Server server = secondary.HasValue && int.TryParse(relation, out int value) && value > 1 ? secondary.Value : primary;
+                entries.Add(new PlayerIdentity(name, "-1", server, relation, vehicle["shipId"]?.Value<string>() ?? "-1"));
+            }
+            return new(entries, apiType, forceRefresh, options);
+        }
     }
 
     internal sealed record BattleRosterLoadResult(
         IReadOnlyList<Player> Players,
         APIType Provider,
-        int StalePlayerCount,
         int SuccessfulRequestCount,
         IReadOnlyList<ApiFailureKind> Failures)
     {
-        public bool IsFailed =>
-            (SuccessfulRequestCount == 0 && Failures.Count > 0) ||
-            (Players.Count > 0 && Players.All(player => player.Availability.IsUnavailable));
+        public bool IsFailed => Players.Count == 0
+            ? SuccessfulRequestCount == 0 && Failures.Count > 0
+            : Players.All(player => player.Availability.IsUnavailable);
         public bool IsPartial => IsFailed || Failures.Count > 0 || Players.Count == 0 ||
             Players.Any(player => player.Availability.IsPartial);
     }
 
     internal interface IBattleRosterCoordinator
     {
-        IReadOnlyList<Player> CreateMetadataRoster(BattleRosterRequest request);
         Task<BattleRosterLoadResult> LoadAsync(BattleRosterRequest request, CancellationToken cancellationToken);
     }
 
@@ -55,28 +61,6 @@ namespace ApeRadar.Services
         internal BattleRosterCoordinator(IPlayerStatsProviderResolver providerResolver) =>
             this.providerResolver = providerResolver ?? throw new ArgumentNullException(nameof(providerResolver));
 
-        public IReadOnlyList<Player> CreateMetadataRoster(BattleRosterRequest request)
-        {
-            List<Player> players = new();
-            JToken? vehicles = request.Arena["vehicles"];
-            if (vehicles == null) return players;
-
-            foreach (JToken vehicle in vehicles)
-            {
-                if ((vehicle["id"]?.Value<int>() ?? 0) <= 30) continue;
-                string relation = vehicle["relation"]?.Value<string>() ?? "-1";
-                Server server = request.SecondaryServerEnabled && int.TryParse(relation, out int relationValue) && relationValue > 1
-                    ? request.SecondaryServer
-                    : request.PrimaryServer;
-                players.Add(new Player(
-                    vehicle["name"]?.Value<string>() ?? "-",
-                    server,
-                    relation,
-                    vehicle["shipId"]?.Value<string>() ?? "-1"));
-            }
-            return players;
-        }
-
         public async Task<BattleRosterLoadResult> LoadAsync(BattleRosterRequest request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -85,19 +69,9 @@ namespace ApeRadar.Services
             (long _, long requestCountBefore, long retryCountBefore) = NetworkUtils.GetMetricsSnapshot();
             (long cacheLookupsBefore, long cacheHitsBefore, _) = PlayerDataCache.GetMetricsSnapshot();
             IPlayerStatsProvider provider = providerResolver.Resolve(request);
-            string? primaryForcedId = request.ForceRefreshPlayerServer == request.PrimaryServer ? request.ForceRefreshPlayerId : null;
-            string? secondaryForcedId = request.ForceRefreshPlayerServer == request.SecondaryServer ? request.ForceRefreshPlayerId : null;
-
-            List<Task<ApiResult<List<Player>>>> tasks = new();
-            if (request.SecondaryServerEnabled)
-            {
-                tasks.Add(provider.LoadAsync(request, 1, request.PrimaryServer, primaryForcedId, cancellationToken));
-                tasks.Add(provider.LoadAsync(request, 2, request.SecondaryServer, secondaryForcedId, cancellationToken));
-            }
-            else
-            {
-                tasks.Add(provider.LoadAsync(request, 0, request.PrimaryServer, primaryForcedId, cancellationToken));
-            }
+            // Providers populate private copies. A failed or cancelled request must not change a displayed row.
+            var tasks = request.Entries.GroupBy(entry => entry.Server)
+                .Select(group => provider.LoadAsync(request, group.Key, group.Select(entry => entry.CreatePlayer()).ToList(), cancellationToken));
 
             ApiResult<List<Player>>[] results = await Task.WhenAll(tasks).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
@@ -105,16 +79,20 @@ namespace ApeRadar.Services
                 .SelectMany(result => result.Value!)
                 .ToList();
             List<ApiFailureKind> failures = results.Where(result => !result.IsSuccess).Select(result => result.Failure).ToList();
-            List<Player> players = CreateMetadataRoster(request)
-                .Select(metadata => loaded.FirstOrDefault(player =>
-                    player.Identity.MatchesRosterEntry(metadata.Identity)) ?? metadata)
-                .ToList();
+            List<Player> players = request.Entries.Select(entry =>
+            {
+                var found = loaded.FirstOrDefault(player => entry.MatchesResult(player.Identity));
+                if (found != null) return found;
+                var missing = entry.CreatePlayer();
+                missing.IsDataFetchFailed = true;
+                return missing;
+            }).ToList();
             (long _, long requestCountAfter, long retryCountAfter) = NetworkUtils.GetMetricsSnapshot();
             (long cacheLookupsAfter, long cacheHitsAfter, _) = PlayerDataCache.GetMetricsSnapshot();
             long cacheLookups = cacheLookupsAfter - cacheLookupsBefore;
             long cacheHits = cacheHitsAfter - cacheHitsBefore;
             LogUtils.WriteInfo($"Roster load completed: provider={provider.Type}, players={players.Count}, succeeded={results.Count(result => result.IsSuccess)}/{results.Length}, failures={string.Join(',', failures)}, elapsedMs={stopwatch.ElapsedMilliseconds}, httpRequests={requestCountAfter - requestCountBefore}, retries={retryCountAfter - retryCountBefore}, cacheHits={cacheHits}/{cacheLookups}");
-            return new BattleRosterLoadResult(players, provider.Type, players.Count(player => player.IsDataStale), results.Count(result => result.IsSuccess), failures);
+            return new BattleRosterLoadResult(players, provider.Type, results.Count(result => result.IsSuccess), failures);
         }
 
     }

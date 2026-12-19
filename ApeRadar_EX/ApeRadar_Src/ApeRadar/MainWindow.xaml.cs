@@ -35,11 +35,13 @@ namespace ApeRadar
     {
         private readonly IRosterLoadSettings rosterSettings = new RosterLoadSettings();
         private readonly IStatsCache statsCache = new PersistentStatsCache();
-        private string currentBattleFilename = "";
+        private string retryFilename = "";
+        private CancellationTokenSource? playerRefresh;
+        private readonly bool runtimeEnabled;
         private string currentBattleID = "";
         private DateTimeOffset currentBattleStartTime = DateTimeOffset.MinValue;
         private readonly DispatcherTimer? rosterTimer;
-        private readonly ArenaFileSearch arenaFiles = new();
+        private readonly ArenaFileSearch arenaFiles;
         private int sessionSummaryTicks;
         private bool sessionSummaryRefreshing;
         private BattleSession? displayedSession;
@@ -314,11 +316,14 @@ namespace ApeRadar
         {
         }
 
-        private MainWindow(HistoryServices historyServices, bool initializeRuntime, bool ownsHistoryServices)
+        internal MainWindow(HistoryServices historyServices, bool initializeRuntime, bool ownsHistoryServices,
+            IRosterLoadUseCase? loader = null, ArenaFileSearch? files = null)
         {
             this.historyServices = historyServices ?? throw new ArgumentNullException(nameof(historyServices));
             this.ownsHistoryServices = ownsHistoryServices;
-            rosterLoadUseCase = new RosterLoadUseCase(new BattleRosterCoordinator());
+            runtimeEnabled = initializeRuntime;
+            arenaFiles = files ?? new ArenaFileSearch();
+            rosterLoadUseCase = loader ?? new RosterLoadUseCase(new BattleRosterCoordinator());
             rosterHistoryCaptureService = new RosterHistoryCaptureService(() => this.historyServices.Coordinator);
             dashboard = new BattleDashboardViewModel(dashboardPresentationService);
             useDashboardInterface = ConfigWindow.NormalizeMainInterfaceStyle(Properties.Settings.Default.MainInterfaceStyle) == "Dashboard";
@@ -329,7 +334,10 @@ namespace ApeRadar
             DashboardView.SetDashboard(dashboard);
             PropertyChangedEventManager.AddHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
                 nameof(Properties.Settings.PlayerNamesVisibility));
+            NotificationMessageUtils.NotificationMessageCollection.CollectionChanged += NotificationsChanged;
             DashboardView.RefreshRequested += (_, _) => BtnRefresh_Click(DashboardView, new RoutedEventArgs());
+            DashboardView.RecoveryRequested += RecoverRoster;
+            PlayerDetailCardContent.RefreshRequested += RefreshPlayer;
             DashboardView.OpenReplayRequested += (_, _) => BtnOpen_Click(DashboardView, new RoutedEventArgs());
             DashboardView.HistoryRequested += OpenHistory;
             DashboardView.EncountersRequested += (_, _) => OpenEncounters();
@@ -428,7 +436,6 @@ namespace ApeRadar
 
             ((App)Application.Current).WindowPlace.Register(this);
 
-            NotificationMessageUtils.InitializeNotificationMessageDataGrid(DataGridNotificationMessages);
             NetworkUtils.InitializeHttpClient();
 
             ShipInfoUtils.ReadShipInfoFile(@".\Resources\Json\ships.json");
@@ -669,14 +676,14 @@ namespace ApeRadar
             }
         }
 
-        private async Task ReadPlayersListAndGetDataFromServer(string filename, bool forceRefresh = false, string? forceRefreshPlayerID = null, Server? forceRefreshPlayerServer = null)
+        internal async Task ReadPlayersListAndGetDataFromServer(string filename, bool forceRefresh = false)
         {
             arenaFiles.Invalidate();
             long uiGeneration = Interlocked.Increment(ref rosterUiGeneration);
-            LogUtils.WriteInfo("Reading Players List");
-            LogUtils.WriteInfo($"gamePath={Properties.Settings.Default.GamePath}");
-            LogUtils.WriteInfo($"filename={filename}");
-            RosterLoadCommand command = rosterSettings.Capture(filename, forceRefresh, forceRefreshPlayerID, forceRefreshPlayerServer);
+            playerRefresh?.Cancel();
+            retryPlayer = null;
+            retryFilename = filename;
+            RosterLoadCommand command = rosterSettings.Capture(filename, forceRefresh);
 
             try
             {
@@ -691,70 +698,58 @@ namespace ApeRadar
                     retrying: attempt => NotificationMessageUtils.CreateMessage(
                         MessageType.INFO,
                         $"{FindResource("NotificationMessageRetrying")}{attempt}{FindResource("NotificationMessageAttempt")}"));
-                if (execution == null) return;
+                if (execution == null || uiGeneration != rosterUiGeneration) return;
 
-                List<Player> playerList = execution.Players.ToList();
+                List<Player> playerList = execution.RosterResult.Players.ToList();
                 currentDashboardMetadata = new(
                     HistoryMapNameLocalizer.GetDisplayName(execution.RawMapName),
                     FormatBattleMode(execution.BattleType),
                     FormatDashboardServer(execution.Server),
                     execution.BattleStartTime,
-                    APITypeExt.GetNameByAPIType(execution.Provider),
-                    DateTimeOffset.Now);
+                    APITypeExt.GetNameByAPIType(execution.RosterResult.Provider),
+                    execution.RosterResult.Players.Any(p => !p.Availability.IsUnavailable && !p.IsDataStale) ? DateTimeOffset.Now : null);
                 Battlefield battlefield = new(execution.BattleType, execution.BattleStartTime, playerList);
 
                 foreach (Player player in playerList)
                 {
                     if (!string.IsNullOrEmpty(player.Note))
-                        NotificationMessageUtils.CreateMessage(MessageType.INFO, $"{FindResource("NotificationMessageNoteEncountered") as string}{player.Name}{FindResource("NotificationMessageNoteEncounteredMiddle") as string}{player.Note}");
+                        NotificationMessageUtils.CreateMessage(MessageType.INFO, $"{FindResource("NotificationMessageNoteEncountered") as string}{TextUtils.DisplayIdentity(player.Name, Properties.Settings.Default.PlayerNamesVisibility)}{FindResource("NotificationMessageNoteEncounteredMiddle") as string}{player.Note}");
                 }
 
-                if (Properties.Settings.Default.YuyukoAPIPushEnabled)
+                if (runtimeEnabled && Properties.Settings.Default.YuyukoAPIPushEnabled)
                     ApiUtils.YuyukoApiPushBattlefieldInfo(battlefield);
 
                 ApplyBattlefieldToUI(battlefield, loadCompleted: true);
-                statsCache.Save();
-                EncounterHistoryUtils.RecordBattle(playerList, execution.BattleId, execution.BattleStartTime);
-                if (execution.HistoryCapture != null)
-                    _ = CaptureHistoryAsync(execution.HistoryCapture);
-                currentBattleFilename = execution.Filename;
+                if (runtimeEnabled)
+                {
+                    statsCache.Save();
+                    EncounterHistoryUtils.RecordBattle(playerList, execution.BattleId, execution.BattleStartTime);
+                    if (execution.HistoryCapture != null) _ = CaptureHistoryAsync(execution.HistoryCapture);
+                }
                 currentBattleID = execution.BattleId;
                 currentBattleStartTime = execution.BattleStartTime;
 
                 if (execution.BackgroundRefresh != null)
                 {
                     int stalePlayerCount = playerList.Count(player => player.IsDataStale);
-                    NotificationMessageUtils.CreateMessage(MessageType.INFO, $"{stalePlayerCount}{FindResource("NotificationMessageDataUsingCache") as string}");
-                    RosterStatus.Set(RosterLoadState.Refreshing, FindResource("RosterStatusRefreshing") as string ?? "Refreshing cached data…");
-                    _ = ApplyBackgroundRefreshAsync(execution.BackgroundRefresh.Start(), battlefield);
+                    NotificationMessageUtils.CreateMessage(MessageType.INFO, $"{stalePlayerCount}{FindResource("NotificationMessageDataUsingCache")}");
+                    RosterStatus.Set(RosterLoadState.Refreshing, (string)FindResource("RosterStatusRefreshing"));
+                    _ = ApplyBackgroundRefreshAsync(execution.BackgroundRefresh.Start(), battlefield, uiGeneration);
                 }
                 else
                 {
                     SetRosterStatus(execution.RosterResult);
                 }
-
-                if (execution.RosterResult.IsFailed)
-                {
-                    ApiFailureKind failure = execution.RosterResult.Failures.FirstOrDefault();
-                    string failureResource = failure switch
-                    {
-                        ApiFailureKind.RateLimited => "NotificationMessageUpdateRateLimited",
-                        ApiFailureKind.Network or ApiFailureKind.Timeout or ApiFailureKind.Server => "NotificationMessageConnectionError",
-                        ApiFailureKind.InvalidResponse => "NotificationMessageJsonError",
-                        _ => "NotificationMessageOtherError"
-                    };
-                    NotificationMessageUtils.CreateMessage(MessageType.ERROR, FindResource(failureResource) as string);
-                }
-                else
-                    NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessageDataRetrieved") as string);
             }
             catch (OperationCanceledException)
             {
             }
             catch (Exception ex)
             {
+                if (uiGeneration != rosterUiGeneration) return;
                 rosterLoadUseCase.Cancel();
-                if (command.MaximumRetryAttempts > 0 && ex.Message is not "FileFormatIncorrect" and not "ServerAutoDetectionFailed")
+                if (RosterStatus.State != RosterLoadState.Failed) ReportRosterLoadFailure(ex);
+                if (command.MaximumRetryAttempts > 0 && !RosterLoadUseCase.IsNonRetryable(ex))
                     NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessageMaximumAttemptsReached") as string);
             }
             finally
@@ -767,6 +762,7 @@ namespace ApeRadar
         {
             BtnRefresh.IsEnabled = enabled;
             BtnOpen.IsEnabled = enabled;
+            SetPlayerRetryEnabled(enabled && !RosterStatus.IsBusy);
             DashboardView.SetRosterInputEnabled(enabled);
         }
 
@@ -782,27 +778,6 @@ namespace ApeRadar
             Battlefield metadataBattlefield = new(metadata.BattleType, metadata.BattleStartTime, metadata.Players.ToList());
             ApplyBattlefieldToUI(metadataBattlefield, loadCompleted: false);
             RosterStatus.Set(RosterLoadState.Metadata, FindResource("RosterStatusMetadata") as string ?? "Loading player statistics…");
-        }
-
-        private void ReportRosterLoadFailure(Exception exception)
-        {
-            LogUtils.WriteError("", exception);
-            _ = exception.Message switch
-            {
-                "FileFormatIncorrect" => NotificationMessageUtils.CreateMessage(MessageType.ERROR, FindResource("NotificationMessageFileError") as string),
-                "ServerAutoDetectionFailed" => NotificationMessageUtils.CreateMessage(MessageType.ERROR, FindResource("NotificationMessageServerAutoDetectionFailed") as string),
-                "HttpRequestFailed" => NotificationMessageUtils.CreateMessage(MessageType.ERROR, FindResource("NotificationMessageConnectionError") as string),
-                "JsonStringNotValid" => NotificationMessageUtils.CreateMessage(MessageType.ERROR, FindResource("NotificationMessageJsonError") as string),
-                _ => NotificationMessageUtils.CreateMessage(MessageType.ERROR, FindResource("NotificationMessageOtherError") as string),
-            };
-            RosterStatus.Set(RosterLoadState.Failed, FindResource("RosterStatusFailed") as string ?? "Player statistics could not be loaded.");
-        }
-
-        private void SetRosterStatus(BattleRosterLoadResult result)
-        {
-            string stateResource = result.IsFailed ? "RosterStatusFailed" : result.IsPartial ? "RosterStatusPartial" : "RosterStatusComplete";
-            RosterStatus.Set(result.IsFailed ? RosterLoadState.Failed : result.IsPartial ? RosterLoadState.Partial : RosterLoadState.Complete,
-                FindResource(stateResource) as string ?? "Player data loaded.");
         }
 
         private void ApplyBattlefieldToUI(Battlefield battlefield, bool loadCompleted = true)
@@ -823,7 +798,7 @@ namespace ApeRadar
                 SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
                 KDEChart.Series = ChartUtils.GetKDEChartSeries(battlefield);
             }
-            if (Properties.Settings.Default.OutputTextAutoCopy && Properties.Settings.Default.OutputTextUnlock)
+            if (runtimeEnabled && loadCompleted && Properties.Settings.Default.OutputTextAutoCopy && Properties.Settings.Default.OutputTextUnlock)
                 Clipboard.SetDataObject(output);
         }
 
@@ -846,38 +821,6 @@ namespace ApeRadar
             _ => ServerExt.GetNameByServer(server)
         };
 
-        private async Task ApplyBackgroundRefreshAsync(Task<RosterBackgroundRefreshResult?> refreshTask, Battlefield currentBattlefield)
-        {
-            try
-            {
-                RosterBackgroundRefreshResult? refresh = await refreshTask;
-                if (refresh == null || !ReferenceEquals(DataContext, currentBattlefield)) return;
-
-                switch (refresh.State)
-                {
-                    case RosterBackgroundRefreshState.Failed:
-                        RosterStatus.Set(RosterLoadState.Partial, FindResource("RosterStatusPartial") as string ?? "Some player data is unavailable.");
-                        break;
-                    case RosterBackgroundRefreshState.Refreshed when refresh.RefreshedPlayers != null && refresh.RosterResult != null:
-                        Battlefield battlefield = new(currentBattlefield.BattleType, currentBattlefield.BattleStartTime, refresh.RefreshedPlayers.ToList());
-                        ApplyBattlefieldToUI(battlefield);
-                        statsCache.Save();
-                        RosterStatus.Set(refresh.RosterResult.IsPartial ? RosterLoadState.Partial : RosterLoadState.Complete,
-                            FindResource(refresh.RosterResult.IsPartial ? "RosterStatusPartial" : "RosterStatusComplete") as string ?? "Player data loaded.");
-                        NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessageBackgroundUpdateComplete") as string);
-                        break;
-                    case RosterBackgroundRefreshState.Error:
-                        throw refresh.Error ?? new InvalidOperationException("Background roster refresh failed.");
-                }
-            }
-            catch (Exception ex)
-            {
-                LogUtils.WriteError("background data refresh failed", ex);
-                if (!ReferenceEquals(DataContext, currentBattlefield)) return;
-                RosterStatus.Set(RosterLoadState.Partial, FindResource("RosterStatusPartial") as string ?? "Some player data is unavailable.");
-                NotificationMessageUtils.CreateMessage(MessageType.ERROR, FindResource("NotificationMessageOtherError") as string);
-            }
-        }
 
         private void BtnConfig_Click(object sender, RoutedEventArgs e)
             => OpenSettings(SettingsDestination.General);
@@ -1055,11 +998,21 @@ namespace ApeRadar
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
         {
-            string latestFileName = await arenaFiles.GetLatestAsync(onlyNewer: false);
-            if (IsLoaded && latestFileName != "")
+            if (!BtnRefresh.IsEnabled) return;
+            long generation = rosterUiGeneration;
+            BtnRefresh.IsEnabled = DashboardView.RefreshButton.IsEnabled = false;
+            try
             {
-                //manual refresh fetches the current battle again without deleting other cached battles
-                await ReadPlayersListAndGetDataFromServer(latestFileName, true);
+                string latestFileName = await arenaFiles.GetLatestAsync(onlyNewer: false);
+                if (!IsLoaded || generation != rosterUiGeneration) return;
+                if (latestFileName.Length == 0)
+                    ReportRosterIssue("RosterNoArena", SettingsDestination.GamePath);
+                else
+                    await ReadPlayersListAndGetDataFromServer(latestFileName, true);
+            }
+            finally
+            {
+                if (generation == rosterUiGeneration) BtnRefresh.IsEnabled = DashboardView.RefreshButton.IsEnabled = true;
             }
         }
 
@@ -1136,16 +1089,9 @@ namespace ApeRadar
             Clipboard.SetDataObject(TextUtils.GenerateParticularPlayerStatisticsOutputText(p!));
         }
 
-        private async void ContextMenuRefreshPlayer_Click(object sender, RoutedEventArgs e)
+        private void ContextMenuRefreshPlayer_Click(object sender, RoutedEventArgs e)
         {
-            Player? p = (sender as MenuItem)?.DataContext as Player;
-            if (p == null || !p.CanRefreshData || currentBattleFilename == "" || !BtnRefresh.IsEnabled)
-            {
-                return;
-            }
-
-            LogUtils.WriteInfo($"Manual player data refresh: Name={p.Name}, ID={p.ID}, Server={ServerExt.GetNameByServer(p.Server)}");
-            await ReadPlayersListAndGetDataFromServer(currentBattleFilename, false, p.ID, p.Server);
+            if (sender is MenuItem { DataContext: Player player }) RefreshPlayer(player);
         }
 
         private void ContextMenuFixedTeammate_Click(object sender, RoutedEventArgs e)
@@ -1259,7 +1205,7 @@ namespace ApeRadar
             switch (e.Action)
             {
                 case DashboardPlayerAction.Encounter: OpenEncounters(e.Player); break;
-                case DashboardPlayerAction.Refresh: ContextMenuRefreshPlayer_Click(proxy, new RoutedEventArgs()); break;
+                case DashboardPlayerAction.Refresh: RefreshPlayer(e.Player); break;
                 case DashboardPlayerAction.Copy: ContextMenuCopyPlayerStatistics_Click(proxy, new RoutedEventArgs()); break;
                 case DashboardPlayerAction.Official: ContextMenuCheckOnWoWSOfficialSite_Click(proxy, new RoutedEventArgs()); break;
                 case DashboardPlayerAction.Numbers: ContextMenuCheckOnWoWSNumbers_Click(proxy, new RoutedEventArgs()); break;
@@ -1331,6 +1277,9 @@ namespace ApeRadar
             }
             arenaFiles.Invalidate();
             detailPopup.Close();
+            NotificationMessageUtils.NotificationMessageCollection.CollectionChanged -= NotificationsChanged;
+            Interlocked.Increment(ref rosterUiGeneration);
+            playerRefresh?.Cancel();
             rosterLoadUseCase.Dispose();
             if (ownsHistoryServices) historyServices.DisposeAsync().AsTask().GetAwaiter().GetResult();
             base.OnClosed(e);

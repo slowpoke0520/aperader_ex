@@ -7,13 +7,13 @@ namespace ApeRadar.Models
         string Relation,
         string ShipId)
     {
-        public bool HasAccountId => AccountId != "-1";
+        public bool HasAccountId => !string.IsNullOrWhiteSpace(AccountId) && AccountId is not ("-1" or "0");
 
-        public bool MatchesRosterEntry(PlayerIdentity other) =>
-            Name == other.Name && Relation == other.Relation && Server == other.Server;
+        public Player CreatePlayer() => new(Name, Server, Relation, ShipId) { ID = AccountId };
 
-        public bool MatchesAccount(PlayerIdentity other) =>
-            Server == other.Server && AccountId == other.AccountId;
+        public bool MatchesResult(PlayerIdentity result) =>
+            result.HasAccountId && (!HasAccountId || AccountId == result.AccountId) &&
+            Name == result.Name && Relation == result.Relation && Server == result.Server && ShipId == result.ShipId;
     }
 
     internal readonly record struct PlayerAvailability(
@@ -24,6 +24,6 @@ namespace ApeRadar.Models
     {
         public bool IsUnavailable => !IsHidden && (!HasAccountId || IsDataFetchFailed);
 
-        public bool IsPartial => !HasAccountId || IsDataStale || IsDataFetchFailed;
+        public bool IsPartial => !IsHidden && (!HasAccountId || IsDataStale || IsDataFetchFailed);
     }
 }

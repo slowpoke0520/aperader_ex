@@ -140,8 +140,8 @@ namespace ApeRadar.ViewModels
         public bool IsMarked => Player.WatchStatus != WatchStatus.NONE || Player.IsCustomMarked;
         public bool IsShipLowSample => Available(Player.ShipBattles) && Player.ShipBattles < 20;
         public bool IsTierLowSample => Available(Player.TierBattles) && Player.TierBattles < 50;
-        public bool IsFetchFailed => LoadCompleted && !Player.IsHidden && (Player.ID == "-1" || Player.IsDataFetchFailed);
-        public bool IsLoading => !LoadCompleted && !Player.IsHidden && Player.ID == "-1";
+        public bool IsFetchFailed => LoadCompleted && Player.Availability.IsUnavailable;
+        public bool IsLoading => !LoadCompleted && !Player.IsHidden && !Player.Identity.HasAccountId;
         public bool IsAnomaly => Player.IsHidden || IsFetchFailed || Player.IsLowTierBiased ||
             (LoadCompleted && (!HasContextWinrate || !HasContextPr || !HasValidShip || !HasShipPr));
 
@@ -180,7 +180,7 @@ namespace ApeRadar.ViewModels
             Context = context;
             LoadCompleted = loadCompleted;
 
-            List<RosterStatusBadgeViewModel> badges = new(baseRow.StatusBadges.Where(badge => badge.Kind != RosterBadgeKind.Loading));
+            List<RosterStatusBadgeViewModel> badges = new(baseRow.StatusBadges.Where(badge => badge.Kind is not (RosterBadgeKind.Loading or RosterBadgeKind.FetchFailed)));
             if (IsShipLowSample)
                 badges.Add(new(RosterBadgeKind.LowSample, RosterBadgeSeverity.Warning, "低", Text("DashboardBadgeLowSample", "Low sample"), Text("DashboardBadgeLowSampleTip", "Current ship has fewer than 20 battles")));
             if (IsLoading)

@@ -36,33 +36,104 @@ public sealed class BattleRosterCoordinatorTests
         Player ally = new("Ally", Server.ASIA, "1", "4179601392") { ID = "100", Battles = 42 };
         RecordingProvider provider = new(
             APIType.WG_PUBLIC,
-            (relationFilter, _) => relationFilter == 1
+            (players, server) => server == Server.ASIA
                 ? ApiResult<List<Player>>.Success(new List<Player> { ally })
                 : ApiResult<List<Player>>.Failed(ApiFailureKind.Network));
         BattleRosterCoordinator coordinator = new(new FixedProviderResolver(provider));
-        BattleRosterRequest request = new(
-            arena,
-            2,
-            Server.ASIA,
-            Server.EU,
-            true,
-            APIType.WG_PUBLIC,
-            true,
-            "200",
-            Server.EU);
+        var request = BattleRosterRequest.FromArena((JArray)arena["vehicles"]!, Server.ASIA, Server.EU, APIType.WG_PUBLIC, true);
 
         BattleRosterLoadResult result = await coordinator.LoadAsync(request, CancellationToken.None);
 
         Assert.Equal(2, provider.Calls.Count);
-        Assert.Contains(provider.Calls, call => call.RelationFilter == 1 && call.Server == Server.ASIA && call.ForcedPlayerId == null);
-        Assert.Contains(provider.Calls, call => call.RelationFilter == 2 && call.Server == Server.EU && call.ForcedPlayerId == "200");
+        Assert.Contains(provider.Calls, call => call.Server == Server.ASIA && call.Players.Single().Name == "Ally");
+        Assert.Contains(provider.Calls, call => call.Server == Server.EU && call.Players.Single().Name == "Enemy");
         Assert.Equal(APIType.WG_PUBLIC, result.Provider);
         Assert.Equal(1, result.SuccessfulRequestCount);
         Assert.Equal(new[] { ApiFailureKind.Network }, result.Failures);
         Assert.Equal(42, result.Players.Single(player => player.Name == "Ally").Battles);
         Assert.Equal("-1", result.Players.Single(player => player.Name == "Enemy").ID);
+        Assert.True(result.Players.Single(player => player.Name == "Enemy").IsDataFetchFailed);
         Assert.True(result.IsPartial);
         Assert.False(result.IsFailed);
+    }
+
+    [Fact]
+    public async Task RetryUsesOneServerAndRejectsAChangedAccountOrShip()
+    {
+        Player shown = new("Visitor", Server.EU, "2", "101") { ID = "42", Battles = 17 };
+        var unknown = new PlayerIdentity("Other", "-1", Server.EU, "2", "102");
+        RecordingProvider provider = new(APIType.WG_PUBLIC, (players, _) =>
+        {
+            Assert.NotSame(shown, players[0]);
+            players[0].ID = "99";
+            players[1].ID = "31";
+            players[1].ShipID = "101";
+            return ApiResult<List<Player>>.Success(players);
+        });
+        BattleRosterCoordinator coordinator = new(new FixedProviderResolver(provider));
+        var result = await coordinator.LoadAsync(new([shown.Identity, unknown], APIType.WG_PUBLIC, true), CancellationToken.None);
+        var call = Assert.Single(provider.Calls);
+        Assert.Equal(Server.EU, call.Server);
+        Assert.True(call.ForceRefresh);
+        Assert.Equal(2, call.Players.Count);
+        Assert.Equal("42", shown.ID);
+        Assert.Equal(17, shown.Battles);
+        Assert.Equal([shown.Identity, unknown], result.Players.Select(p => p.Identity));
+        Assert.All(result.Players, p => Assert.True(p.IsDataFetchFailed));
+        Assert.True(result.IsFailed);
+    }
+
+    [Fact]
+    public async Task ResolvedPlayersReadTheRightShipFromCacheOnBothProviders()
+    {
+        var cached = new Player("Visitor", Server.EU, "2", "101") { ID = "42", Battles = 172 };
+        var cache = new ReadOnlyCache(cached);
+        IPlayerStatsProvider[] providers = [new VortexPlayerStatsProvider(cache), new WgPlayerStatsProvider(false, cache),
+            new WgPlayerStatsProvider(true, cache)];
+        foreach (var provider in providers)
+        {
+            var request = new BattleRosterRequest([cached.Identity], provider.Type, false);
+            var result = await provider.LoadAsync(request, Server.EU, [cached.Identity.CreatePlayer()], CancellationToken.None);
+            Assert.True(result.IsSuccess);
+            var player = Assert.Single(result.Value!);
+            Assert.Equal(cached.Identity, player.Identity);
+            Assert.Equal(172, player.Battles);
+            Assert.True(player.IsDataStale);
+        }
+        var fresh = cached.Identity.CreatePlayer();
+        Assert.Equal("42", Assert.Single(ApiUtils.ApplyCachedStatistics([fresh, fresh], forceRefresh: true, cache)));
+        fresh.ID = "0";
+        Assert.False(fresh.Identity.HasAccountId);
+        Assert.Empty(ApiUtils.ApplyCachedStatistics([fresh], forceRefresh: false, cache));
+        Assert.Equal(3, cache.Reads);
+        Assert.Equal(-1, fresh.Battles);
+    }
+
+    private sealed class ReadOnlyCache(Player source) : IStatsCache
+    {
+        public int Reads { get; private set; }
+        public bool TryGet(Server server, string playerId, string shipId, out PlayerDataSnapshot? snapshot)
+        {
+            Reads++;
+            Assert.Equal((source.Server, source.ID, source.ShipID), (server, playerId, shipId));
+            snapshot = PlayerDataSnapshot.FromPlayer(source);
+            snapshot.FetchedAt = DateTimeOffset.Now.AddDays(-2);
+            return true;
+        }
+        public void Set(Server server, string playerId, string shipId, PlayerDataSnapshot snapshot) => throw new NotSupportedException();
+        public void Save() => throw new NotSupportedException();
+        public int PruneStale(DateTimeOffset now) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ProviderBoundaryRecognizesWrappedJsonErrors()
+    {
+        var result = await PlayerStatsProviderResult.CaptureAsync(() =>
+        {
+            JsonUtils.Parse("bad reply");
+            return Task.FromResult(new List<Player>());
+        }, CancellationToken.None);
+        Assert.Equal(ApiFailureKind.InvalidResponse, result.Failure);
     }
 
     [Fact]
@@ -78,9 +149,8 @@ public sealed class BattleRosterCoordinatorTests
               ]
             }
             """);
-        BattleRosterRequest request = new(arena, 4, Server.ASIA, Server.EU, true, APIType.VORTEX, false, null, null);
-
-        IReadOnlyList<Player> players = new BattleRosterCoordinator().CreateMetadataRoster(request);
+        var request = BattleRosterRequest.FromArena((JArray)arena["vehicles"]!, Server.ASIA, Server.EU, APIType.VORTEX, false);
+        var players = request.Entries.Select(x => x.CreatePlayer()).ToList();
 
         Assert.Equal(3, players.Count);
         Assert.Equal(Server.ASIA, players.Single(x => x.Name == "Self").Server);
@@ -150,8 +220,8 @@ public sealed class BattleRosterCoordinatorTests
         Player available = new("Available", Server.ASIA, "1", "3760142160") { ID = "100", Battles = 20 };
         Player missing = new("Missing", Server.ASIA, "1", "3760142160") { ID = "200", IsDataFetchFailed = true };
 
-        BattleRosterLoadResult partial = new(new[] { available, missing }, APIType.VORTEX, 0, 1, Array.Empty<ApiFailureKind>());
-        BattleRosterLoadResult failed = new(new[] { missing }, APIType.VORTEX, 0, 1, Array.Empty<ApiFailureKind>());
+        BattleRosterLoadResult partial = new([available, missing], APIType.VORTEX, 1, []);
+        BattleRosterLoadResult failed = new([missing], APIType.VORTEX, 1, []);
 
         Assert.True(partial.IsPartial);
         Assert.False(partial.IsFailed);
@@ -186,7 +256,8 @@ public sealed class BattleRosterCoordinatorTests
         Server primaryServer,
         Server secondaryServer = Server.EU,
         bool secondaryServerEnabled = false) =>
-        new(new JObject { ["vehicles"] = new JArray() }, 0, primaryServer, secondaryServer, secondaryServerEnabled, apiType, false, null, null);
+        BattleRosterRequest.FromArena(JArray.Parse("""[{"id":101,"name":"A","relation":0},{"id":102,"name":"B","relation":2}]"""),
+            primaryServer, secondaryServerEnabled ? secondaryServer : null, apiType, false);
 
     private sealed class FixedProviderResolver : IPlayerStatsProviderResolver
     {
@@ -199,9 +270,9 @@ public sealed class BattleRosterCoordinatorTests
 
     private sealed class RecordingProvider : IPlayerStatsProvider
     {
-        private readonly Func<int, Server, ApiResult<List<Player>>> resultFactory;
+        private readonly Func<List<Player>, Server, ApiResult<List<Player>>> resultFactory;
 
-        public RecordingProvider(APIType type, Func<int, Server, ApiResult<List<Player>>> resultFactory)
+        public RecordingProvider(APIType type, Func<List<Player>, Server, ApiResult<List<Player>>> resultFactory)
         {
             Type = type;
             this.resultFactory = resultFactory;
@@ -212,15 +283,14 @@ public sealed class BattleRosterCoordinatorTests
 
         public Task<ApiResult<List<Player>>> LoadAsync(
             BattleRosterRequest request,
-            int relationFilter,
             Server server,
-            string? forcedPlayerId,
+            List<Player> players,
             CancellationToken cancellationToken)
         {
-            Calls.Add(new ProviderCall(relationFilter, server, forcedPlayerId));
-            return Task.FromResult(resultFactory(relationFilter, server));
+            Calls.Add(new ProviderCall(server, players, request.ForceRefresh));
+            return Task.FromResult(resultFactory(players, server));
         }
     }
 
-    private sealed record ProviderCall(int RelationFilter, Server Server, string? ForcedPlayerId);
+    private sealed record ProviderCall(Server Server, List<Player> Players, bool ForceRefresh);
 }

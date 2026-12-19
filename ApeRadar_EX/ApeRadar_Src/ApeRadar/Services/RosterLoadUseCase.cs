@@ -20,8 +20,6 @@ namespace ApeRadar.Services
         string ApiTypeName,
         int MaximumRetryAttempts,
         bool ForceRefresh,
-        string? ForceRefreshPlayerId,
-        Server? ForceRefreshPlayerServer,
         string WatchListFilename)
     {
         public PlayerStatisticsOptions? StatisticsOptions { get; init; }
@@ -43,56 +41,31 @@ namespace ApeRadar.Services
         Server Server,
         IReadOnlyList<Player> Players);
 
-    internal enum RosterBackgroundRefreshState
+    internal sealed record RosterRefreshResult(BattleRosterLoadResult RosterResult, int UpdatedCount);
+
+    internal sealed class RosterBackgroundRefreshOperation(Task<RosterRefreshResult?> completion, TaskCompletionSource signal)
     {
-        Refreshed,
-        Failed,
-        NoChanges,
-        Error
-    }
-
-    internal sealed record RosterBackgroundRefreshResult(
-        RosterBackgroundRefreshState State,
-        IReadOnlyList<Player> OriginalPlayers,
-        IReadOnlyList<Player>? RefreshedPlayers,
-        BattleRosterLoadResult? RosterResult,
-        Exception? Error);
-
-    internal sealed class RosterBackgroundRefreshOperation
-    {
-        private readonly Action start;
-        private int started;
-
-        internal RosterBackgroundRefreshOperation(Task<RosterBackgroundRefreshResult?> completion, Action start)
+        public Task<RosterRefreshResult?> Start()
         {
-            Completion = completion;
-            this.start = start;
-        }
-
-        public Task<RosterBackgroundRefreshResult?> Completion { get; }
-
-        public Task<RosterBackgroundRefreshResult?> Start()
-        {
-            if (Interlocked.Exchange(ref started, 1) == 0) start();
-            return Completion;
+            signal.TrySetResult();
+            return completion;
         }
     }
 
     internal sealed record RosterLoadExecution(
-        string Filename,
         string BattleId,
         string BattleType,
         DateTimeOffset BattleStartTime,
         string RawMapName,
         Server Server,
-        APIType Provider,
-        IReadOnlyList<Player> Players,
         BattleRosterLoadResult RosterResult,
         RosterHistoryCaptureRequest? HistoryCapture,
         RosterBackgroundRefreshOperation? BackgroundRefresh);
 
     internal interface IRosterLoadUseCase : IDisposable
     {
+        Task<RosterRefreshResult> RefreshPlayersAsync(Battlefield battle, string battleId, IReadOnlyList<PlayerIdentity> entries,
+            RosterLoadCommand command, CancellationToken token);
         Task<RosterLoadExecution?> LoadAsync(
             RosterLoadCommand command,
             Action? attemptStarted = null,
@@ -138,6 +111,43 @@ namespace ApeRadar.Services
             this.applyEncounterMarkers = applyEncounterMarkers ?? throw new ArgumentNullException(nameof(applyEncounterMarkers));
         }
 
+        public async Task<RosterRefreshResult> RefreshPlayersAsync(Battlefield battle, string battleId,
+            IReadOnlyList<PlayerIdentity> entries, RosterLoadCommand command, CancellationToken token)
+        {
+            var request = new BattleRosterRequest(entries, APITypeExt.GetAPITypeByName(command.ApiTypeName),
+                ForceRefresh: true, command.StatisticsOptions);
+            var result = await coordinator.LoadAsync(request, token);
+            token.ThrowIfCancellationRequested();
+            // A failed name lookup has no account to annotate until the first successful retry.
+            var resolved = result.Players.Where(p => entries.Any(entry => !entry.HasAccountId && entry.MatchesResult(p.Identity))
+                && !p.Availability.IsUnavailable && !p.IsDataStale).ToArray();
+            if (resolved.Length > 0)
+            {
+                ApplyWatchList(resolved, watchListReader(command.WatchListFilename));
+                applyEncounterMarkers(resolved, battleId, battle.BattleStartTime);
+            }
+            return MergeRefresh(battle.Allies.Concat(battle.Enemies), request, result);
+        }
+
+        private static RosterRefreshResult MergeRefresh(IEnumerable<Player> current, BattleRosterRequest request,
+            BattleRosterLoadResult result)
+        {
+            var players = current.ToArray();
+            int updated = 0;
+            for (int i = 0; i < players.Length; i++)
+            {
+                var identity = players[i].Identity;
+                if (!request.Entries.Contains(identity)) continue;
+                var fresh = result.Players.FirstOrDefault(p => identity.MatchesResult(p.Identity) &&
+                    !p.Availability.IsUnavailable && !p.IsDataStale);
+                if (fresh == null) continue;
+                if (identity.HasAccountId) players[i].CopyFrom(fresh);
+                else players[i] = fresh;
+                updated++;
+            }
+            return new RosterRefreshResult(result with { Players = players }, updated);
+        }
+
         public async Task<RosterLoadExecution?> LoadAsync(
             RosterLoadCommand command,
             Action? attemptStarted = null,
@@ -165,23 +175,21 @@ namespace ApeRadar.Services
                         attemptStarted?.Invoke();
 
                         PreparedRosterLoad prepared = Prepare(command);
-                        if (command.ForceRefreshPlayerId == null && IsCurrent(currentGeneration))
-                        {
-                            metadataReady?.Invoke(new RosterLoadMetadata(
-                                prepared.BattleType,
-                                prepared.BattleStartTime,
-                                prepared.RawMapName,
-                                prepared.Server,
-                                prepared.Request.ApiType,
-                                coordinator.CreateMetadataRoster(prepared.Request)));
-                        }
+                        if (!IsCurrent(currentGeneration)) return null;
+                        metadataReady?.Invoke(new RosterLoadMetadata(
+                            prepared.BattleType,
+                            prepared.BattleStartTime,
+                            prepared.RawMapName,
+                            prepared.Server,
+                            prepared.Request.ApiType,
+                            prepared.Request.Entries.Select(entry => entry.CreatePlayer()).ToArray()));
                         statisticsLoading?.Invoke();
 
                         BattleRosterLoadResult rosterResult = await coordinator.LoadAsync(prepared.Request, loadToken);
                         loadToken.ThrowIfCancellationRequested();
                         if (!IsCurrent(currentGeneration)) return null;
 
-                        List<Player> players = rosterResult.Players.ToList();
+                        var players = rosterResult.Players;
                         ApplyWatchList(players, prepared.WatchList);
                         string battleId = CreateBattleId(prepared.Arena, prepared.Server, prepared.BattleStartTime);
                         applyEncounterMarkers(players, battleId, prepared.BattleStartTime);
@@ -196,35 +204,32 @@ namespace ApeRadar.Services
                             : null;
 
                         RosterBackgroundRefreshOperation? backgroundRefresh = null;
-                        if (players.Any(player => player.IsDataStale))
+                        var stale = players.Where(p => p.IsDataStale && p.Identity.HasAccountId).Select(p => p.Identity).ToArray();
+                        if (stale.Length > 0)
                         {
                             BattleRosterRequest refreshRequest = prepared.Request with
                             {
                                 ApiType = rosterResult.Provider,
-                                ForceRefresh = true,
-                                ForceRefreshPlayerId = null,
-                                ForceRefreshPlayerServer = null
+                                Entries = stale,
+                                ForceRefresh = true
                             };
                             backgroundRefreshOwnsLifetime = true;
                             TaskCompletionSource startRefresh = new();
-                            Task<RosterBackgroundRefreshResult?> completion = RefreshStalePlayersAsync(
+                            Task<RosterRefreshResult?> completion = RefreshStalePlayersAsync(
                                 refreshRequest,
                                 players,
                                 currentGeneration,
                                 currentLoad,
                                 startRefresh.Task);
-                            backgroundRefresh = new RosterBackgroundRefreshOperation(completion, () => startRefresh.TrySetResult());
+                            backgroundRefresh = new RosterBackgroundRefreshOperation(completion, startRefresh);
                         }
 
                         return new RosterLoadExecution(
-                            command.Filename,
                             battleId,
                             prepared.BattleType,
                             prepared.BattleStartTime,
                             prepared.RawMapName,
                             prepared.Server,
-                            rosterResult.Provider,
-                            players,
                             rosterResult,
                             historyCapture,
                             backgroundRefresh);
@@ -278,6 +283,14 @@ namespace ApeRadar.Services
 
         private PreparedRosterLoad Prepare(RosterLoadCommand command)
         {
+            JObject arena = arenaReader(command.Filename);
+            if (arena["vehicles"] is not JArray vehicles || vehicles.Any(x => x is not JObject) ||
+                arena["matchGroup"] is not JValue { Value: string battleType } || string.IsNullOrWhiteSpace(battleType) ||
+                arena["dateTime"] is not JValue { Value: string date } ||
+                !DateTimeOffset.TryParseExact(date, "dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeLocal, out DateTimeOffset battleStartTime))
+                throw new FileFormatException("FileFormatIncorrect");
+
             Server server = ServerExt.GetServerByName(command.PrimaryServerName);
             LogUtils.WriteInfo($"server={ServerExt.GetNameByServer(server)}");
             if (server == Server.AUTO)
@@ -287,32 +300,15 @@ namespace ApeRadar.Services
             }
             Server secondaryServer = ServerExt.GetServerByName(command.SecondaryServerName);
             LogUtils.WriteInfo($"secondaryServer={ServerExt.GetNameByServer(secondaryServer)}");
-            JObject arena = arenaReader(command.Filename);
-            if (arena["vehicles"] is not JArray vehicles || vehicles.Any(x => x is not JObject) ||
-                arena["matchGroup"] is not JValue { Value: string battleType } || string.IsNullOrWhiteSpace(battleType) ||
-                arena["dateTime"] is not JValue { Value: string date } ||
-                !DateTimeOffset.TryParseExact(date, "dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeLocal, out DateTimeOffset battleStartTime))
-                throw new FileFormatException("FileFormatIncorrect");
             JObject watchList = watchListReader(command.WatchListFilename);
             string rawMapName = arena["mapDisplayName"]?.Value<string>() ?? arena["mapName"]?.Value<string>() ?? "";
-            int playerCount = vehicles.Count;
-            LogUtils.WriteInfo($"playerCount={playerCount}");
-            APIType apiType = APITypeExt.GetAPITypeByName(command.ApiTypeName);
-            BattleRosterRequest request = new(
-                arena,
-                playerCount,
-                server,
-                secondaryServer,
-                command.SecondaryServerEnabled,
-                apiType,
-                command.ForceRefresh,
-                command.ForceRefreshPlayerId,
-                command.ForceRefreshPlayerServer) { StatisticsOptions = command.StatisticsOptions };
+            BattleRosterRequest request = BattleRosterRequest.FromArena(vehicles, server,
+                command.SecondaryServerEnabled ? secondaryServer : null,
+                APITypeExt.GetAPITypeByName(command.ApiTypeName), command.ForceRefresh, command.StatisticsOptions);
             return new PreparedRosterLoad(arena, watchList, battleType, battleStartTime, rawMapName, server, request);
         }
 
-        private async Task<RosterBackgroundRefreshResult?> RefreshStalePlayersAsync(
+        private async Task<RosterRefreshResult?> RefreshStalePlayersAsync(
             BattleRosterRequest request,
             IReadOnlyList<Player> originalPlayers,
             long currentGeneration,
@@ -324,32 +320,12 @@ namespace ApeRadar.Services
                 await startSignal.WaitAsync(currentLoad.Token);
                 BattleRosterLoadResult refreshResult = await coordinator.LoadAsync(request, currentLoad.Token);
                 if (!IsCurrent(currentGeneration)) return null;
-                if (refreshResult.IsFailed)
-                    return new RosterBackgroundRefreshResult(RosterBackgroundRefreshState.Failed, originalPlayers, null, refreshResult, null);
-
-                int updatedCount = 0;
-                foreach (Player refreshed in refreshResult.Players)
-                {
-                    Player? existing = originalPlayers.FirstOrDefault(player => player.Identity.MatchesAccount(refreshed.Identity));
-                    if (existing == null) continue;
-                    existing.CopyFrom(refreshed);
-                    updatedCount++;
-                }
-                if (!IsCurrent(currentGeneration)) return null;
-                if (updatedCount == 0)
-                    return new RosterBackgroundRefreshResult(RosterBackgroundRefreshState.NoChanges, originalPlayers, null, refreshResult, null);
-
-                return new RosterBackgroundRefreshResult(RosterBackgroundRefreshState.Refreshed, originalPlayers, originalPlayers.ToList(), refreshResult, null);
+                currentLoad.Token.ThrowIfCancellationRequested();
+                return MergeRefresh(originalPlayers, request, refreshResult);
             }
-            catch (OperationCanceledException) when (currentLoad.IsCancellationRequested)
+            catch (Exception) when (currentLoad.IsCancellationRequested || !IsCurrent(currentGeneration))
             {
                 return null;
-            }
-            catch (Exception ex)
-            {
-                return IsCurrent(currentGeneration)
-                    ? new RosterBackgroundRefreshResult(RosterBackgroundRefreshState.Error, originalPlayers, null, null, ex)
-                    : null;
             }
             finally
             {
@@ -365,7 +341,8 @@ namespace ApeRadar.Services
             currentLoad.Dispose();
         }
 
-        private static bool IsNonRetryable(Exception exception) =>
+        internal static bool IsNonRetryable(Exception exception) =>
+            exception is UnauthorizedAccessException or FileNotFoundException or DirectoryNotFoundException ||
             exception.Message is "FileFormatIncorrect" or "ServerAutoDetectionFailed";
 
         private static bool IsRandomBattle(string mode) =>

@@ -207,14 +207,22 @@
                 </Border>
             </Grid>
             <Border Grid.Row="1" Margin="0,0,0,6" Padding="8,5" CornerRadius="5"
-                    Background="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=RosterStatus.Background}"
-                    BorderBrush="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=RosterStatus.Accent}" BorderThickness="1"
-                    Visibility="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=RosterStatus.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                    DataContext="{Binding RosterStatus, RelativeSource={RelativeSource AncestorType=Window}}"
+                    Background="{Binding Background}" BorderBrush="{Binding Accent}" BorderThickness="1"
+                    Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
                 <DockPanel>
                     <ProgressBar DockPanel.Dock="Right" Width="90" Height="4" Margin="10,0,0,0" IsIndeterminate="True"
-                                 Visibility="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=RosterStatus.IsBusy, Converter={StaticResource BoolToVisibility}}"/>
-                    <TextBlock Text="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=RosterStatus.Text}"
-                               Foreground="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=RosterStatus.Accent}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"/>
+                    <StackPanel x:Name="LegacyRecovery" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                Visibility="{Binding NeedsRecovery, Converter={StaticResource BoolToVisibility}}" Margin="8,0,0,0">
+                        <Button x:Name="LegacyRecoverySettings" Content="{Binding SettingsLabel}" Click="RecoverySettings_Click"
+                                Padding="9,2" Height="28" FontSize="12" Margin="0,0,6,0"/>
+                        <Button x:Name="LegacyRecoveryButton" Content="{Binding ActionLabel}" Click="RecoverRoster_Click"
+                                Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding IsEnabled, ElementName=BtnRefresh}"
+                                Padding="10,2" Margin="0" Height="28" FontSize="12"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Reason}" Foreground="{Binding Accent}" FontWeight="SemiBold" TextWrapping="Wrap"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
                 </DockPanel>
             </Border>
             <Grid x:Name="RosterTablesGrid" Grid.Row="2">
