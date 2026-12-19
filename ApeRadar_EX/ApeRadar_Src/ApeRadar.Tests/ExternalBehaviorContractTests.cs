@@ -15,6 +15,29 @@ public sealed class ExternalBehaviorContractTests : IDisposable
 
     public ExternalBehaviorContractTests() => Directory.CreateDirectory(root);
 
+    [Theory]
+    [InlineData("Selected realm: eu\n", Server.EU)]
+    [InlineData("[info] Selected realm: na\r\nstartup\r\n", Server.NA)]
+    [InlineData("Selected realm: eu\r\nSelected realm: asia", Server.ASIA)]
+    [InlineData("Selected realm:  CN  \r\n", Server.CN)]
+    public void AutoServerReadsLastRealmWithWindowsOrIncompleteLineEndings(string log, Server expected)
+    {
+        string path = Path.Combine(root, "clientrunner.log");
+        File.WriteAllText(path, log);
+        Assert.Equal(expected, ServerExt.AutoDetectServer(path));
+    }
+
+    [Theory]
+    [InlineData("no realm")]
+    [InlineData("Selected realm: eu\nSelected realm: unsupported\n")]
+    public void AutoServerRejectsAnUnknownLatestRealmInsteadOfReusingThePreviousAccount(string log)
+    {
+        string path = Path.Combine(root, "clientrunner.log");
+        File.WriteAllText(path, log);
+        var error = Assert.Throws<Exception>(() => ServerExt.AutoDetectServer(path));
+        Assert.Equal("ServerAutoDetectionFailed", error.Message);
+    }
+
     [Fact]
     public void ArenaInfo_PlainJsonPreservesCurrentAndUnknownFields()
     {
@@ -60,6 +83,52 @@ public sealed class ExternalBehaviorContractTests : IDisposable
     }
 
     [Fact]
+    public void ArenaInfo_ReadsOnlyTheUtf8MetadataBlockInAReplay()
+    {
+        string path = Path.Combine(root, "中文录像.wowsreplay");
+        byte[] header = Encoding.UTF8.GetBytes("""{"playerName":"测试水手","mapName":"海峡","vehicles":[]}""");
+        using (BinaryWriter writer = new(File.Create(path)))
+        {
+            writer.Write(new byte[] { 0x12, 0x32, 0x34, 0x11 });
+            writer.Write(2);
+            writer.Write(header.Length);
+            writer.Write(header);
+            writer.Write(new byte[] { 0x11, 0xFF, 0x00, 0xBC });
+            writer.BaseStream.SetLength(8 * 1024 * 1024);
+        }
+
+        JObject arena = FileUtils.ReadTempArenaInfoFile(path);
+        Assert.Equal("测试水手", arena["playerName"]?.Value<string>());
+        Assert.Equal("海峡", arena["mapName"]?.Value<string>());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(256)]
+    [InlineData(int.MaxValue)]
+    public void ArenaInfo_IncompleteAndInvalidReplayLengthsUseTheStableFileError(int length)
+    {
+        string path = Path.Combine(root, "bad-length.wowsreplay");
+        using (BinaryWriter writer = new(File.Create(path)))
+        {
+            writer.Write(new byte[] { 0x12, 0x32, 0x34, 0x11 });
+            writer.Write(1);
+            writer.Write(length);
+            writer.Write("{}"u8);
+        }
+        Assert.Equal("FileFormatIncorrect", Assert.Throws<FileFormatException>(() => FileUtils.ReadTempArenaInfoFile(path)).Message);
+    }
+
+    [Fact]
+    public void ArenaInfo_AllowsWhiteSpaceAndByteOrderMarkInPlainJson()
+    {
+        string path = Path.Combine(root, "spaced.json");
+        File.WriteAllText(path, "  \r\n {\"playerName\":\"水手\"}", new UTF8Encoding(true));
+        Assert.Equal("水手", FileUtils.ReadTempArenaInfoFile(path)["playerName"]?.Value<string>());
+    }
+
+    [Fact]
     public void ArenaInfo_MetadataFirstFlowReturnsTheCompleteRosterBeforeStatisticsArrive()
     {
         string path = Path.Combine(root, "tempArenaInfo-normal-flow.json");
@@ -75,10 +144,8 @@ public sealed class ExternalBehaviorContractTests : IDisposable
             }
             """, new UTF8Encoding(false));
         JObject arena = FileUtils.ReadTempArenaInfoFile(path);
-        BattleRosterRequest request = new(arena, arena["vehicles"]!.Count(), Server.ASIA, Server.EU, true,
-            APIType.VORTEX, false, null, null);
-
-        IReadOnlyList<Player> metadata = new BattleRosterCoordinator().CreateMetadataRoster(request);
+        var request = BattleRosterRequest.FromArena((JArray)arena["vehicles"]!, Server.ASIA, Server.EU, APIType.VORTEX, false);
+        var metadata = request.Entries.Select(x => x.CreatePlayer()).ToList();
 
         Assert.Equal(new[] { "Self", "Ally", "Enemy" }, metadata.Select(player => player.Name));
         Assert.DoesNotContain(metadata, player => player.Name == ":Bot:");

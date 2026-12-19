@@ -1,7 +1,8 @@
 using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
-using System.Linq;
+using System.Buffers.Binary;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace ApeRadar.Utils
@@ -62,6 +63,8 @@ namespace ApeRadar.Utils
 
     static internal class FileUtils
     {
+        internal const int MaxArenaHeaderBytes = 4 * 1024 * 1024;
+
         internal static (string File, DateTimeOffset Time) FindLatestArenaFile(string gamePath)
         {
             DirectoryInfo replays = new(Path.Combine(gamePath, "replays"));
@@ -83,44 +86,32 @@ namespace ApeRadar.Utils
 
         public static JObject ReadTempArenaInfoFile(string filename)
         {
-            string tempArenaInfo;
-            using FileStream fs = new(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using StreamReader sr = new(fs);
-            byte[] buffer = new byte[4];
-
-            int firstByte = sr.Peek();
-
-            if (firstByte == 0x7B)
-            {
-                tempArenaInfo = sr.ReadToEnd();
-            }
-            else if (firstByte == 0x12)
-            {
-                fs.Seek(0, SeekOrigin.Begin);
-                fs.Read(buffer, 0, 4);
-                if (Enumerable.SequenceEqual(buffer, new byte[] { 0x12, 0x32, 0x34, 0x11 }))
-                {
-                    fs.Seek(8, SeekOrigin.Begin);
-                    fs.Read(buffer, 0, 4);
-                    sr.DiscardBufferedData();
-                    tempArenaInfo = sr.ReadToEnd()[..BitConverter.ToInt32(buffer, 0)];
-                }
-                else
-                {
-                    throw new FileFormatException("FileFormatIncorrect");
-                }
-            }
-            else
-            {
-                throw new FileFormatException("FileFormatIncorrect");
-            }
-
-            LogUtils.WriteInfo($"tempArenaInfo:{tempArenaInfo}");
+            using FileStream stream = new(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             try
             {
-                return JsonUtils.Parse(tempArenaInfo);
+                int first = stream.ReadByte();
+                stream.Position = 0;
+                if (first == 0x12)
+                {
+                    // Replay lengths count UTF-8 bytes. The remaining binary blocks can be many megabytes.
+                    Span<byte> header = stackalloc byte[12];
+                    stream.ReadExactly(header);
+                    int length = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
+                    if (!header[..4].SequenceEqual(new byte[] { 0x12, 0x32, 0x34, 0x11 }) ||
+                        length <= 1 || length > MaxArenaHeaderBytes || length > stream.Length - header.Length)
+                        throw new FileFormatException("FileFormatIncorrect");
+
+                    byte[] metadata = new byte[length];
+                    stream.ReadExactly(metadata);
+                    return JObject.Parse(Encoding.UTF8.GetString(metadata));
+                }
+
+                using StreamReader reader = new(stream);
+                while (reader.Peek() >= 0 && char.IsWhiteSpace((char)reader.Peek())) reader.Read();
+                if (reader.Peek() != '{') throw new FileFormatException("FileFormatIncorrect");
+                return JObject.Parse(reader.ReadToEnd());
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is Newtonsoft.Json.JsonException or EndOfStreamException)
             {
                 throw new FileFormatException("FileFormatIncorrect", ex);
             }

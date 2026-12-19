@@ -37,7 +37,7 @@ public sealed class RosterLoadUseCaseTests
 
         Assert.True(encounterMarkersApplied);
         Assert.Equal("arena:battle-1", execution.BattleId);
-        Player finalPlayer = Assert.Single(execution.Players);
+        Player finalPlayer = Assert.Single(execution.RosterResult.Players);
         Assert.Equal(WatchStatus.POSITIVE, finalPlayer.WatchStatus);
         Assert.Equal("tracked", finalPlayer.Note);
         Assert.True(finalPlayer.IsCustomMarked);
@@ -79,7 +79,7 @@ public sealed class RosterLoadUseCaseTests
         Task<RosterLoadExecution?> staleLoad = useCase.LoadAsync(CreateCommand("first"));
         RosterLoadExecution stale = Assert.IsType<RosterLoadExecution>(await staleLoad);
         Assert.NotNull(stale.BackgroundRefresh);
-        Task<RosterBackgroundRefreshResult?> staleRefresh = stale.BackgroundRefresh.Start();
+        Task<RosterRefreshResult?> staleRefresh = stale.BackgroundRefresh.Start();
 
         RosterLoadExecution current = Assert.IsType<RosterLoadExecution>(await useCase.LoadAsync(CreateCommand("second")));
         Assert.Equal("arena:battle-2", current.BattleId);
@@ -100,11 +100,11 @@ public sealed class RosterLoadUseCaseTests
 
         RosterLoadExecution execution = Assert.IsType<RosterLoadExecution>(await useCase.LoadAsync(CreateCommand("first")));
         Assert.Single(coordinator.Requests);
-        Assert.True(Assert.Single(execution.Players).IsDataStale);
-        RosterBackgroundRefreshResult refresh = Assert.IsType<RosterBackgroundRefreshResult>(await execution.BackgroundRefresh!.Start());
+        Assert.True(Assert.Single(execution.RosterResult.Players).IsDataStale);
+        RosterRefreshResult refresh = Assert.IsType<RosterRefreshResult>(await execution.BackgroundRefresh!.Start());
 
-        Assert.Equal(RosterBackgroundRefreshState.Refreshed, refresh.State);
-        Player finalPlayer = Assert.Single(refresh.RefreshedPlayers!);
+        Assert.Equal(1, refresh.UpdatedCount);
+        Player finalPlayer = Assert.Single(refresh.RosterResult.Players);
         Assert.Equal(321, finalPlayer.Battles);
         Assert.Equal("tracked", finalPlayer.Note);
         Assert.Equal(WatchStatus.POSITIVE, finalPlayer.WatchStatus);
@@ -112,8 +112,52 @@ public sealed class RosterLoadUseCaseTests
         Assert.Equal(2, coordinator.Requests.Count);
         Assert.Equal(APIType.WG_PUBLIC, coordinator.Requests[1].ApiType);
         Assert.True(coordinator.Requests[1].ForceRefresh);
-        Assert.Null(coordinator.Requests[1].ForceRefreshPlayerId);
-        Assert.Null(coordinator.Requests[1].ForceRefreshPlayerServer);
+        Assert.Equal(stalePlayer.Identity, Assert.Single(coordinator.Requests[1].Entries));
+    }
+
+    [Fact]
+    public async Task BackgroundRefreshOnlyRequestsExpiredPlayersAndKeepsUnmatchedOrFailedData()
+    {
+        var fresh = CreateLoadedPlayer("Other", "101", isStale: false);
+        var stale = CreateLoadedPlayer("Self", "100", isStale: true);
+        var failed = CreateLoadedPlayer("Enemy", "201", isStale: true);
+        var retry = CreateLoadedPlayer("Enemy", "201", isStale: false);
+        retry.IsDataFetchFailed = true;
+        failed.Battles = 42;
+        var update = CreateLoadedPlayer("Self", "100", isStale: false);
+        update.Battles = 120;
+        StubRosterCoordinator coordinator = new(Task.FromResult(Result(fresh, stale, failed)), Task.FromResult(Result(update, retry)));
+        using var useCase = CreateUseCase(coordinator, _ => CreateArena("battle-1"));
+        var first = (await useCase.LoadAsync(CreateCommand("first")))!;
+        var task = first.BackgroundRefresh!.Start();
+        Assert.Same(task, first.BackgroundRefresh.Start());
+        var result = (await task)!;
+        Assert.Equal(["100", "201"], coordinator.Requests[1].Entries.Select(x => x.AccountId));
+        Assert.Equal(1, result.UpdatedCount);
+        Assert.True(result.RosterResult.IsPartial);
+        Assert.Equal(42, failed.Battles);
+        Assert.True(failed.IsDataStale);
+        Assert.Equal(120, stale.Battles);
+        Assert.False(stale.IsDataStale);
+        Assert.Equal("tracked", stale.Note);
+    }
+
+    [Theory]
+    [InlineData(Server.EU, "4179601392")]
+    [InlineData(Server.ASIA, "999")]
+    public async Task UnrelatedBackgroundResultsLeaveTheCacheIntact(Server server, string ship)
+    {
+        var stale = CreateLoadedPlayer("Self", "100", isStale: true);
+        stale.Battles = 123;
+        Player unrelated = new("Self", server, "0", ship) { ID = "100", Battles = 567 };
+        StubRosterCoordinator coordinator = new(Task.FromResult(Result(stale)), Task.FromResult(Result(unrelated)));
+        using var useCase = CreateUseCase(coordinator, _ => CreateArena("battle-1"));
+        var first = (await useCase.LoadAsync(CreateCommand("first")))!;
+        var result = (await first.BackgroundRefresh!.Start())!;
+        Assert.Equal(0, result.UpdatedCount);
+        Assert.True(result.RosterResult.IsPartial);
+        Assert.True(stale.IsDataStale);
+        Assert.Equal(123, stale.Battles);
     }
 
     [Fact]
@@ -149,6 +193,55 @@ public sealed class RosterLoadUseCaseTests
     }
 
     [Fact]
+    public async Task UnusableRosterMetadataDoesNotStartNetworkRequestsOrAutomaticRetries()
+    {
+        foreach (string field in new[] { "matchGroup", "dateTime", "vehicles" })
+        {
+            int reads = 0;
+            StubRosterCoordinator coordinator = new();
+            using var useCase = CreateUseCase(coordinator, _ =>
+            {
+                reads++;
+                var arena = CreateArena("invalid");
+                arena[field] = "";
+                return arena;
+            });
+            var error = await Assert.ThrowsAsync<FileFormatException>(() =>
+                useCase.LoadAsync(CreateCommand("invalid", maximumRetryAttempts: 3)));
+            Assert.Equal("FileFormatIncorrect", error.Message);
+            Assert.Equal(1, reads);
+            Assert.Empty(coordinator.Requests);
+        }
+    }
+
+    [Fact]
+    public async Task ResolvingAnUnknownNameAppliesAnnotationsWithoutRereadingTheBattleOrReplacingOtherRows()
+    {
+        var unknown = CreateLoadedPlayer("Self", "-1", isStale: false);
+        unknown.IsDataFetchFailed = true;
+        var other = new Player("Other", Server.EU, "2", "101") { ID = "101", Battles = 15 };
+        var found = CreateLoadedPlayer("Self", "100", isStale: false);
+        var battle = new Battlefield("pvp", DateTimeOffset.Now, []) { Allies = [unknown], Enemies = [other] };
+        var coordinator = new StubRosterCoordinator(Task.FromResult(Result(found, other.Identity.CreatePlayer())));
+        string? appliedTo = null;
+        using var useCase = CreateUseCase(coordinator, _ => throw new InvalidOperationException(), encounter =>
+        {
+            Assert.Same(found, Assert.Single(encounter.Players));
+            appliedTo = encounter.BattleId;
+        });
+        var result = await useCase.RefreshPlayersAsync(battle, "selected", [unknown.Identity],
+            CreateCommand("file"), CancellationToken.None);
+        Assert.Equal(unknown.Identity, Assert.Single(Assert.Single(coordinator.Requests).Entries));
+        Assert.Equal("selected", appliedTo);
+        Assert.Equal(1, result.UpdatedCount);
+        Assert.Equal("tracked", found.Note);
+        Assert.True(found.IsCustomMarked);
+        Assert.Contains(found, result.RosterResult.Players);
+        Assert.Contains(other, result.RosterResult.Players);
+        Assert.Equal(15, other.Battles);
+    }
+
+    [Fact]
     public async Task HistoryCaptureBuildsTheExistingPendingBattleShape()
     {
         CapturingHistoryCoordinator coordinator = new();
@@ -171,7 +264,7 @@ public sealed class RosterLoadUseCaseTests
         Assert.Single(coordinator.Players!);
     }
 
-    private static RosterLoadUseCase CreateUseCase(
+    internal static RosterLoadUseCase CreateUseCase(
         StubRosterCoordinator coordinator,
         Func<string, JObject> arenaReader,
         Action<(IEnumerable<Player> Players, string BattleId, DateTimeOffset StartedAt)>? encounter = null) =>
@@ -193,8 +286,6 @@ public sealed class RosterLoadUseCaseTests
         "VORTEX",
         maximumRetryAttempts,
         false,
-        null,
-        null,
         "WatchList.json");
 
     private static JObject CreateArena(string arenaId) => JObject.Parse($$"""
@@ -217,25 +308,17 @@ public sealed class RosterLoadUseCaseTests
         IsDataStale = isStale
     };
 
-    private static BattleRosterLoadResult Result(params Player[] players) => new(players, APIType.VORTEX, players.Count(player => player.IsDataStale), 1, Array.Empty<ApiFailureKind>());
+    private static BattleRosterLoadResult Result(params Player[] players) => ResultWithProvider(APIType.VORTEX, players);
 
     private static BattleRosterLoadResult ResultWithProvider(APIType provider, params Player[] players) =>
-        new(players, provider, players.Count(player => player.IsDataStale), 1, Array.Empty<ApiFailureKind>());
+        new(players, provider, 1, []);
 
-    private sealed class StubRosterCoordinator : IBattleRosterCoordinator
+    internal sealed class StubRosterCoordinator : IBattleRosterCoordinator
     {
         private readonly Queue<Task<BattleRosterLoadResult>> results;
         public List<BattleRosterRequest> Requests { get; } = new();
 
         public StubRosterCoordinator(params Task<BattleRosterLoadResult>[] results) => this.results = new Queue<Task<BattleRosterLoadResult>>(results);
-
-        public IReadOnlyList<Player> CreateMetadataRoster(BattleRosterRequest request) => request.Arena["vehicles"]!
-            .Select(vehicle => new Player(
-                vehicle["name"]!.Value<string>()!,
-                request.PrimaryServer,
-                vehicle["relation"]!.Value<string>()!,
-                vehicle["shipId"]!.Value<string>()!))
-            .ToList();
 
         public Task<BattleRosterLoadResult> LoadAsync(BattleRosterRequest request, CancellationToken cancellationToken)
         {

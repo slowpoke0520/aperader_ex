@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows;
 using System.Windows.Media;
 
 namespace ApeRadar.ViewModels
@@ -8,7 +9,6 @@ namespace ApeRadar.ViewModels
     {
         Idle,
         Metadata,
-        Cached,
         Refreshing,
         Complete,
         Partial,
@@ -31,6 +31,7 @@ namespace ApeRadar.ViewModels
                 state = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsBusy));
+                OnPropertyChanged(nameof(NeedsRecovery));
                 OnPropertyChanged(nameof(Accent));
                 OnPropertyChanged(nameof(Background));
             }
@@ -50,6 +51,17 @@ namespace ApeRadar.ViewModels
 
         public bool IsBusy => State is RosterLoadState.Metadata or RosterLoadState.Refreshing;
         public bool IsVisible => !string.IsNullOrWhiteSpace(Text);
+        public bool NeedsRecovery => State is RosterLoadState.Failed or RosterLoadState.Partial;
+        public string Reason { get; private set; } = "";
+        internal SettingsDestination Destination { get; private set; } = SettingsDestination.DataSource;
+        public string SettingsLabel => Label(Destination switch
+        {
+            SettingsDestination.GamePath => "LabelGamePath",
+            SettingsDestination.General => "LabelServer",
+            _ => "HistoryCheckSource"
+        });
+        public string ActionLabel { get; private set; } = "";
+        private static string Label(string key) => Application.Current?.TryFindResource(key) as string ?? key;
 
         public Brush Accent => State switch
         {
@@ -67,10 +79,17 @@ namespace ApeRadar.ViewModels
             _ => new SolidColorBrush(Color.FromRgb(234, 242, 253))
         };
 
-        public void Set(RosterLoadState newState, string message)
+        internal void Set(RosterLoadState newState, string message, string? reason = null,
+            SettingsDestination destination = SettingsDestination.DataSource, string? actionKey = null)
         {
+            Reason = reason ?? message;
+            Destination = destination;
+            ActionLabel = Label(actionKey ?? (destination == SettingsDestination.GamePath ? "BtnOpen" : "DashboardAgain"));
             State = newState;
-            Text = message ?? "";
+            Text = message;
+            OnPropertyChanged(nameof(Reason));
+            OnPropertyChanged(nameof(SettingsLabel));
+            OnPropertyChanged(nameof(ActionLabel));
         }
 
         private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>

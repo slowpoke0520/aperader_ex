@@ -269,12 +269,13 @@ namespace ApeRadar.Utils
             catch (Exception ex)
             {
                 LogUtils.WriteError("Ship list update failed", ex);
-                _ = ex.Message switch
+                string key = ex.Message switch
                 {
-                    "HttpRequestFailed" => NotificationMessageUtils.CreateMessage(MessageType.ERROR, Application.Current.FindResource("NotificationMessageUpdateConnectionError") as string),
-                    "FileHashInvalid" => NotificationMessageUtils.CreateMessage(MessageType.ERROR, Application.Current.FindResource("NotificationMessageUpdateFileHashError") as string),
-                    _ => NotificationMessageUtils.CreateMessage(MessageType.ERROR, Application.Current.FindResource("NotificationMessageOtherError") as string),
+                    "HttpRequestFailed" => "NotificationMessageUpdateConnectionError",
+                    "FileHashInvalid" => "NotificationMessageUpdateFileHashError",
+                    _ => "NotificationMessageOtherError"
                 };
+                NotificationMessageUtils.CreateMessage(MessageType.ERROR, Application.Current.FindResource(key) as string);
                 return true;
             }
             finally

@@ -1,4 +1,3 @@
-using ApeRadar.Models;
 using ApeRadar.Utils;
 using System;
 
@@ -18,19 +17,19 @@ namespace ApeRadar.Services
 
     internal interface IRosterLoadSettings
     {
-        RosterLoadCommand Capture(string filename, bool forceRefresh, string? playerId, Server? server);
+        RosterLoadCommand Capture(string filename, bool forceRefresh);
     }
 
     // Global settings are read once at the application boundary. Requests, retries
     // and stale-cache refreshes share the same immutable calculation options.
     internal sealed class RosterLoadSettings : IRosterLoadSettings
     {
-        public RosterLoadCommand Capture(string filename, bool forceRefresh, string? playerId, Server? server)
+        public RosterLoadCommand Capture(string filename, bool forceRefresh)
         {
             var settings = Properties.Settings.Default;
             return new(filename, settings.GamePath, settings.Server, settings.SecondaryServer,
                 settings.SecondaryServerEnabled, settings.APITypeSelection, settings.MaximumRetryAttemptsOnError,
-                forceRefresh, playerId, server, @".\WatchList.json") { StatisticsOptions = PlayerStatisticsOptions.Capture() };
+                forceRefresh, @".\WatchList.json") { StatisticsOptions = PlayerStatisticsOptions.Capture() };
         }
     }
 

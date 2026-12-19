@@ -41,11 +41,27 @@ namespace ApeRadar.Utils
             CancellationToken cancellationToken = default) =>
             VortexHttpGetAllowNotFoundAsync(() => NetworkUtils.HttpGet(url, cancellationToken), cancellationToken);
 
-        public async static Task<List<Player>> WgPublicApiGetPlayersStatistics(int playerCount, int relationFilter, JObject JObjectPlayers, Server server, bool useYuyukoProxy, bool forceRefresh = false, string? forceRefreshPlayerID = null, CancellationToken cancellationToken = default, PlayerStatisticsOptions? statisticsOptions = null, IStatsCache? cache = null)
+        internal static HashSet<string> ApplyCachedStatistics(IEnumerable<Player> players, bool forceRefresh, IStatsCache cache)
+        {
+            HashSet<string> missing = new();
+            foreach (var player in players)
+            {
+                if (!player.Identity.HasAccountId) continue;
+                if (forceRefresh || !cache.TryGet(player.Server, player.ID, player.ShipID, out var snapshot))
+                {
+                    missing.Add(player.ID);
+                    continue;
+                }
+                snapshot!.ApplyTo(player);
+                player.IsDataStale = snapshot.IsExpired();
+            }
+            return missing;
+        }
+
+        public async static Task<List<Player>> WgPublicApiGetPlayersStatistics(List<Player> playerList, Server server, bool useYuyukoProxy, bool forceRefresh, CancellationToken cancellationToken, PlayerStatisticsOptions? statisticsOptions, IStatsCache cache)
         {
             cancellationToken.ThrowIfCancellationRequested();
             statisticsOptions ??= PlayerStatisticsOptions.Capture();
-            cache ??= new PersistentStatsCache();
             string wgPublicApiApplicationId = string.IsNullOrWhiteSpace(statisticsOptions.WgApplicationId)
                 ? "447ec579e994976e39dec0e7d0bac644"
                 : statisticsOptions.WgApplicationId.Trim();
@@ -58,108 +74,30 @@ namespace ApeRadar.Utils
             }
             string yuyukoServerString = ServerExt.GetNameByServer(server).ToLower();
             string serverUrlString = ServerExt.GetFullUrlStringByServer(server);
-            List<Player> playerList = new();
-
-            for (int i = 0; i < playerCount; i++)
-            {
-                if (JObjectPlayers["vehicles"]![i]!["id"]!.Value<int>() > 30) //exclude bots in operation and convoy mode
-                {
-                    int relation = JObjectPlayers["vehicles"]![i]!["relation"]!.Value<int>();
-                    if (relationFilter == 0 || relationFilter == 1 && relation <= 1 || relationFilter == 2 && relation > 1)
-                    {
-                        playerList.Add(new Player(JObjectPlayers["vehicles"]![i]!["name"]!.Value<string>()!, server, JObjectPlayers["vehicles"]![i]!["relation"]!.Value<string>()!, JObjectPlayers["vehicles"]![i]!["shipId"]!.Value<string>()!));
-                    }
-                }
-            }
-
-            string playerNameList = "";
             string requestUrl;
             string responseBodyAsText;
-
-            foreach (Player p in playerList)
+            string playerNameList = string.Join("%2C", playerList.Where(p => !p.Identity.HasAccountId)
+                .Select(p => Uri.EscapeDataString(p.Name)));
+            if (playerNameList.Length > 0)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (p.Name[..1] != ":")
+                requestUrl = useYuyukoProxy
+                    ? $"https://{YUYUKO_PROXY_URL}/wows/search/{yuyukoServerString}/?type=exact&search={playerNameList}"
+                    : $"https://api.{serverUrlString}/wows/account/list/?application_id={wgPublicApiApplicationId}&type=exact&search={playerNameList}";
+                responseBodyAsText = await NetworkUtils.HttpGet(requestUrl, cancellationToken);
+                JObject search = JsonUtils.Parse(responseBodyAsText);
+                if (search.Value<string>("status") != "ok" || search["data"] is not JArray accounts)
+                    throw new NetworkRequestException(ApiFailureKind.InvalidResponse);
+                foreach (var account in accounts.OfType<JObject>())
                 {
-                    playerNameList = playerNameList + p.Name + "%2C";
+                    var player = playerList.Find(p => !p.Identity.HasAccountId && p.Name == account.Value<string>("nickname"));
+                    if (player != null && account.Value<string>("account_id") is { Length: > 0 } id)
+                        player.ID = id;
                 }
             }
 
-            playerNameList = playerNameList.Remove(playerNameList.Length - 3);
-            LogUtils.WriteDebug($"playerNameList={playerNameList}");
-
-            if (useYuyukoProxy)
-            {
-                requestUrl = $"https://{YUYUKO_PROXY_URL}/wows/search/{yuyukoServerString}/?type=exact&search={playerNameList}";
-            }
-            else
-            {
-                requestUrl = $"https://api.{serverUrlString}/wows/account/list/?application_id={wgPublicApiApplicationId}&type=exact&search={playerNameList}";
-            }
-
-            responseBodyAsText = await NetworkUtils.HttpGet(requestUrl, cancellationToken);
-
-            LogUtils.WriteDebug($"WgPublicApiGetPlayersID Response:{responseBodyAsText}");
-            JObject JObjectWgPublicApiPlayersIDList = JsonUtils.Parse(responseBodyAsText);
-            if (JObjectWgPublicApiPlayersIDList["status"]!.Value<string>() != "ok")
-            {
-                return new List<Player>();
-            }
-            int dataExistPlayerCount = Convert.ToInt32(JObjectWgPublicApiPlayersIDList["meta"]!["count"]!);
-            string playerIdList = "";
-            LogUtils.WriteDebug($"dataExistPlayerCount={dataExistPlayerCount}");
-            for (int i = 0; i < dataExistPlayerCount; i++)
-            {
-                Player? p = playerList.Find(a => a.Name == JObjectWgPublicApiPlayersIDList["data"]![i]!["nickname"]!.Value<string>()!);
-                if (p != null)
-                {
-                    p.ID = JObjectWgPublicApiPlayersIDList["data"]![i]!["account_id"]!.Value<string>()!;
-                    playerIdList = playerIdList + JObjectWgPublicApiPlayersIDList["data"]![i]!["account_id"]!.Value<string>() + "%2C";
-                }
-            }
-
-            if (playerIdList == "")
-            {
-                return new List<Player>();
-            }
-
-            playerIdList = playerIdList.Remove(playerIdList.Length - 3);
-
-            LogUtils.WriteDebug($"playerIdList={playerIdList}");
-
-            //serve players from cache when possible; only fetch the remaining ones
-            HashSet<string> playersToFetch = new();
-            foreach (Player p in playerList)
-            {
-                if (!forceRefresh && p.ID != forceRefreshPlayerID && p.ID != "-1" && cache.TryGet(server, p.ID, p.ShipID, out PlayerDataSnapshot? snapshot))
-                {
-                    snapshot!.ApplyTo(p);
-                    LogUtils.WriteInfo($"PlayerDataCache hit: Name={p.Name}, ID={p.ID}, Server={ServerExt.GetNameByServer(server)}, ShipID={p.ShipID}, FetchedAt={snapshot.FetchedAt:O}, Expired={snapshot.IsExpired()}");
-                    if (snapshot.IsExpired())
-                    {
-                        p.IsDataStale = true;
-                    }
-                }
-                else if (p.ID != "-1")
-                {
-                    playersToFetch.Add(p.ID);
-                }
-            }
-
-            playerIdList = "";
-            foreach (string playerID in playersToFetch)
-            {
-                playerIdList = playerIdList + playerID + "%2C";
-            }
-            if (playerIdList != "")
-            {
-                playerIdList = playerIdList.Remove(playerIdList.Length - 3);
-            }
-            LogUtils.WriteDebug($"playerIdList(cached-filtered)={playerIdList}");
-            if (playerIdList == "")
-            {
-                return playerList;
-            }
+            var playersToFetch = ApplyCachedStatistics(playerList, forceRefresh, cache);
+            if (playersToFetch.Count == 0) return playerList;
+            string playerIdList = string.Join("%2C", playersToFetch);
 
             if (useYuyukoProxy)
             {
@@ -189,7 +127,7 @@ namespace ApeRadar.Utils
             foreach (Player p in playerList)
             {
 
-                if (p.Name[..1] != ":" && p.ID != "-1" && playersToFetch.Contains(p.ID))
+                if (playersToFetch.Contains(p.ID))
                 {
                     if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!.HasValues && JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["hidden_profile"]!.Value<string>() != "true" && JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!.HasValues)
                     {
@@ -296,7 +234,7 @@ namespace ApeRadar.Utils
 
             foreach (Player p in playerList)
             {
-                if (p.Name[..1] != ":" && p.ID != "-1" && playersToFetch.Contains(p.ID))
+                if (playersToFetch.Contains(p.ID))
                 {
                     string requestUrlPvpOnly;
                     string requestUrlModesOnly;
@@ -319,7 +257,7 @@ namespace ApeRadar.Utils
 
             foreach (Player p in playerList)
             {
-                if (p.Name[..1] != ":" && p.ID != "-1" && playersToFetch.Contains(p.ID))
+                if (playersToFetch.Contains(p.ID))
                 {
                     LogUtils.WriteDebug($"WgPublicApiGetPlayersShipsPvpData Response:{taskListWgPublicApiGetPlayersShipsPvpData[0].Result}");
                     JObject JObjectWgPublicApiPlayerShipsPvpData = JsonUtils.Parse(taskListWgPublicApiGetPlayersShipsPvpData[0].Result);
@@ -473,91 +411,31 @@ namespace ApeRadar.Utils
             return playerList;
         }
 
-        public async static Task<List<Player>> VortexApiGetPlayersStatistics(int playerCount, int relationFilter, JObject JObjectPlayers, Server server, bool forceRefresh = false, string? forceRefreshPlayerID = null, CancellationToken cancellationToken = default, PlayerStatisticsOptions? statisticsOptions = null, IStatsCache? cache = null)
+        public async static Task<List<Player>> VortexApiGetPlayersStatistics(List<Player> playerList, Server server, bool forceRefresh, CancellationToken cancellationToken, PlayerStatisticsOptions? statisticsOptions, IStatsCache cache)
         {
             statisticsOptions ??= PlayerStatisticsOptions.Capture();
-            cache ??= new PersistentStatsCache();
             cancellationToken.ThrowIfCancellationRequested();
             LogUtils.WriteInfo("Vortex API");
             string serverUrlString = ServerExt.GetFullUrlStringByServer(server);
-            List<Player> playerList = new();
-
-            for (int i = 0; i < playerCount; i++)
-            {
-                if (JObjectPlayers["vehicles"]![i]!["id"]!.Value<int>() > 30) //exclude bots in operation and convoy mode
-                {
-                    int relation = JObjectPlayers["vehicles"]![i]!["relation"]!.Value<int>();
-                    if (relationFilter == 0 || relationFilter == 1 && relation <= 1 || relationFilter == 2 && relation > 1)
-                    {
-                        playerList.Add(new Player(JObjectPlayers["vehicles"]![i]!["name"]!.Value<string>()!, server, JObjectPlayers["vehicles"]![i]!["relation"]!.Value<string>()!, JObjectPlayers["vehicles"]![i]!["shipId"]!.Value<string>()!));
-                    }
-                }
-            }
-
-            List<Task<string>> taskListVortexApiGetPlayerID = new();
-
-            //resolve player IDs from the persistent cache first
-            foreach (Player p in playerList)
+            await Task.WhenAll(playerList.Where(p => !p.Identity.HasAccountId).Select(async player =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (p.Name[..1] != ":")
+                if (PlayerIDCache.TryGetID(server, player.Name, out string cachedId))
                 {
-                    if (PlayerIDCache.TryGetID(server, p.Name, out string cachedID))
-                    {
-                        p.ID = cachedID;
-                    }
-                    else
-                    {
-                        taskListVortexApiGetPlayerID.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/search/{Uri.EscapeDataString(p.Name)}", cancellationToken));
-                    }
+                    player.ID = cachedId;
+                    return;
                 }
-            }
-
-            if (taskListVortexApiGetPlayerID.Count > 0)
-            {
-                await Task.WhenAll(taskListVortexApiGetPlayerID);
-            }
-
-            foreach (Player p in playerList)
-            {
-                if (p.Name[..1] != ":")
+                string response = await VortexHttpGetAllowNotFoundAsync(
+                    $"https://vortex.{serverUrlString}/api/accounts/search/{Uri.EscapeDataString(player.Name)}", cancellationToken);
+                JObject search = JsonUtils.Parse(response);
+                if (search.Value<string>("status") == "ok" && search["data"]?.First is JObject account &&
+                    account.Value<string>("name") == player.Name && account.Value<string>("spa_id") is { Length: > 0 } id)
                 {
-                    if (p.ID == "-1")
-                    {
-                        if (taskListVortexApiGetPlayerID.Count == 0)
-                        {
-                            continue;
-                        }
-                        LogUtils.WriteDebug($"VortexApiGetPlayerID Response:{taskListVortexApiGetPlayerID[0].Result}");
-                        JObject JObjectVortexApiPlayerID = JsonUtils.Parse(taskListVortexApiGetPlayerID[0].Result);
-                        taskListVortexApiGetPlayerID.RemoveAt(0);
-                        if (JObjectVortexApiPlayerID["status"]!.Value<string>() == "ok" && JObjectVortexApiPlayerID["data"]!.HasValues && JObjectVortexApiPlayerID["data"]![0]!["name"]!.Value<string>()! == p.Name)
-                        {
-                            p.ID = JObjectVortexApiPlayerID["data"]![0]!["spa_id"]!.Value<string>()!;
-                            PlayerIDCache.SetID(server, p.Name, p.ID);
-                        }
-                    }
+                    player.ID = id;
+                    PlayerIDCache.SetID(server, player.Name, id);
                 }
-            }
-
-            //serve players from cache when possible; only fetch the remaining ones
-            HashSet<string> playersToFetch = new();
-            foreach (Player p in playerList)
-            {
-                if (!forceRefresh && p.ID != forceRefreshPlayerID && p.ID != "-1" && cache.TryGet(server, p.ID, p.ShipID, out PlayerDataSnapshot? snapshot))
-                {
-                    snapshot!.ApplyTo(p);
-                    LogUtils.WriteInfo($"PlayerDataCache hit: Name={p.Name}, ID={p.ID}, Server={ServerExt.GetNameByServer(server)}, ShipID={p.ShipID}, FetchedAt={snapshot.FetchedAt:O}, Expired={snapshot.IsExpired()}");
-                    if (snapshot.IsExpired())
-                    {
-                        p.IsDataStale = true;
-                    }
-                }
-                else if (p.ID != "-1")
-                {
-                    playersToFetch.Add(p.ID);
-                }
-            }
+            }));
+            var playersToFetch = ApplyCachedStatistics(playerList, forceRefresh, cache);
             if (playersToFetch.Count == 0)
             {
                 return playerList;
@@ -572,7 +450,7 @@ namespace ApeRadar.Utils
 
             foreach (Player p in playerList)
             {
-                if (p.Name[..1] != ":" && p.ID != "-1" && playersToFetch.Contains(p.ID))
+                if (playersToFetch.Contains(p.ID))
                 {
                     taskListVortexApiGetPlayersAccountData.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/{p.ID}/", cancellationToken));
                     taskListVortexApiGetPlayersClanData.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/{p.ID}/clans/", cancellationToken));
@@ -588,7 +466,7 @@ namespace ApeRadar.Utils
             foreach (Player p in playerList)
             {
 
-                if (p.Name[..1] != ":" && p.ID != "-1" && playersToFetch.Contains(p.ID))
+                if (playersToFetch.Contains(p.ID))
                 {
                     LogUtils.WriteDebug($"VortexApiGetPlayersAccountData Response:{taskListVortexApiGetPlayersAccountData[0].Result}");
                     JObject JObjectVortexApiPlayerAccountData = JsonUtils.Parse(taskListVortexApiGetPlayersAccountData[0].Result);

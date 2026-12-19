@@ -386,7 +386,7 @@ namespace ApeRadar.History
             byte[] prefix = new byte[12];
             await stream.ReadExactlyAsync(prefix, cancellationToken);
             int length = BitConverter.ToInt32(prefix, 8);
-            if (length <= 1 || length > 4 * 1024 * 1024) throw new InvalidDataException("Replay JSON header length is invalid.");
+            if (length <= 1 || length > FileUtils.MaxArenaHeaderBytes) throw new InvalidDataException("Replay JSON header length is invalid.");
             byte[] json = new byte[length];
             await stream.ReadExactlyAsync(json, cancellationToken);
             using JsonDocument document = JsonDocument.Parse(json);

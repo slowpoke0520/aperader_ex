@@ -175,7 +175,7 @@ namespace ApeRadar.Controls
         internal void UpdateBounds()
         {
             System.Windows.Forms.Screen screen;
-            if (pendingTarget is FrameworkElement target && target.IsLoaded)
+            if (pendingTarget is FrameworkElement target && target.IsLoaded && PresentationSource.FromVisual(target) != null)
             {
                 Point point = target.PointToScreen(new Point(target.ActualWidth / 2, target.ActualHeight / 2));
                 screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)point.X, (int)point.Y));

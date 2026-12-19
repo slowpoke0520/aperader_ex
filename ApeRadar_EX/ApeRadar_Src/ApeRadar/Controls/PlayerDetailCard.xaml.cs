@@ -15,6 +15,13 @@ namespace ApeRadar.Controls
         }
 
         internal event Action<Player>? EncounterRequested;
+        internal event Action<Player>? RefreshRequested;
+
+        private void RetryPlayer_Click(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is PlayerDetailCardViewModel { CanRetry: true } detail)
+                RefreshRequested?.Invoke(detail.Player);
+        }
 
         private void CopySummary_Click(object sender, RoutedEventArgs e)
         {

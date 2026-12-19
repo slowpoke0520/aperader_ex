@@ -60,6 +60,7 @@ namespace ApeRadar.Controls
         }
 
         internal event EventHandler? RefreshRequested;
+        internal event Action? RecoveryRequested;
         internal event EventHandler? OpenReplayRequested;
         internal event Action<bool>? HistoryRequested;
         internal event EventHandler? EncountersRequested;
@@ -76,6 +77,8 @@ namespace ApeRadar.Controls
             detailPopup = new PlayerDetailPopupController<DashboardPlayerRowViewModel>(
                 PlayerDetailPopup, PlayerDetailBorder, PlayerDetailCardContent, this, AlliesGrid, EnemiesGrid,
                 row => new PlayerDetailCardViewModel(row.Player, row.StatusBadges), openIfTargetHovered: true);
+            PlayerDetailCardContent.RefreshRequested += player =>
+                PlayerActionRequested?.Invoke(this, new DashboardPlayerActionEventArgs(DashboardPlayerAction.Refresh, player));
             PlayerDetailCardContent.EncounterRequested += player =>
                 PlayerActionRequested?.Invoke(this, new DashboardPlayerActionEventArgs(DashboardPlayerAction.Encounter, player));
             DataContextChanged += DashboardMainView_DataContextChanged;
@@ -314,7 +317,8 @@ namespace ApeRadar.Controls
         {
             // Label widths are measured in RefreshLocalizedSelectors before using this layout.
             double metrics = AlliesGrid.Columns.Skip(1).Where(c => c.Visibility == Visibility.Visible).Sum(c => c.MinWidth);
-            DashboardLayout layout = DashboardLayoutCalculator.Calculate(ActualWidth, ActualHeight, metrics);
+            double height = ActualHeight - (RecoveryBar.IsVisible && Grid.GetRow(RecoveryBar) == 1 ? RecoveryBar.ActualHeight : 0);
+            DashboardLayout layout = DashboardLayoutCalculator.Calculate(ActualWidth, height, metrics);
             // Cap the star column when the nav rail changes width in the same layout pass.
             double teamWidth = (ActualWidth - layout.SidebarWidth - layout.PageMargin.Left - layout.PageMargin.Right - 12) / 2;
             double budget = teamWidth - metrics - (layout.FitsFullRoster ? 0 : SystemParameters.VerticalScrollBarWidth);
@@ -459,6 +463,23 @@ namespace ApeRadar.Controls
             SettingsRequested?.Invoke(destination);
         }
 
+        private void RecoveryBar_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (IsLoaded && IsVisible && e.HeightChanged) UpdateResponsiveLayout();
+        }
+
+        private void RecoveryBar_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (IsLoaded && IsVisible) UpdateResponsiveLayout();
+        }
+
+        private void RecoverySettings_Click(object sender, RoutedEventArgs e)
+        {
+            if (Status is { NeedsRecovery: true }) RequestSettings(Status.Destination);
+        }
+
+        private void Recovery_Click(object sender, RoutedEventArgs e) => RecoveryRequested?.Invoke();
+
         private void Status_Click(object sender, RoutedEventArgs e)
         {
             NotificationPopup.IsOpen = !NotificationPopup.IsOpen;
@@ -502,8 +523,9 @@ namespace ApeRadar.Controls
                         DashboardPlayerAction.WatchPositive => player.CanManageWatchList && player.WatchStatus != WatchStatus.POSITIVE,
                         DashboardPlayerAction.WatchNegative => player.CanManageWatchList && player.WatchStatus != WatchStatus.NEGTIVE,
                         DashboardPlayerAction.WatchCheater => player.CanManageWatchList && player.WatchStatus != WatchStatus.CHEATER,
-                        DashboardPlayerAction.Refresh or DashboardPlayerAction.Official or DashboardPlayerAction.Numbers
-                            or DashboardPlayerAction.Encounter => player.CanRefreshData,
+                        DashboardPlayerAction.Refresh => player.CanRefreshData && RefreshButton.IsEnabled && Status?.IsBusy != true,
+                        DashboardPlayerAction.Official or DashboardPlayerAction.Numbers
+                            or DashboardPlayerAction.Encounter => player.Identity.HasAccountId,
                         _ => true
                     };
                     item.IsChecked = action switch

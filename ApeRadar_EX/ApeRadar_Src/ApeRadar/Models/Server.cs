@@ -20,18 +20,15 @@ namespace ApeRadar.Models
             {
                 using FileStream fs = new(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using StreamReader sr = new(fs);
-                string clientRunnerLog = sr.ReadToEnd();
-                int realmIndex = clientRunnerLog.LastIndexOf("Selected realm: ") + 16;
-                string realm = clientRunnerLog.Substring(realmIndex, clientRunnerLog.IndexOf('\n', realmIndex) - realmIndex);
-                return realm switch
+                const string marker = "Selected realm:";
+                string? realm = null;
+                while (sr.ReadLine() is { } line)
                 {
-                    "ru" => Server.RU,
-                    "eu" => Server.EU,
-                    "na" => Server.NA,
-                    "asia" => Server.ASIA,
-                    "cn" => Server.CN,
-                    _ => throw new ArgumentException(),
-                };
+                    int index = line.LastIndexOf(marker, StringComparison.Ordinal);
+                    if (index >= 0) realm = line[(index + marker.Length)..].Trim();
+                }
+                Server server = GetServerByName(realm?.ToUpperInvariant() ?? "");
+                return server == Server.AUTO ? throw new InvalidDataException() : server;
             }
             catch (Exception ex)
             {

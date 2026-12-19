@@ -2,6 +2,7 @@ using ApeRadar.Models;
 using ApeRadar.Utils;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -12,9 +13,8 @@ namespace ApeRadar.Services
         APIType Type { get; }
         Task<ApiResult<List<Player>>> LoadAsync(
             BattleRosterRequest request,
-            int relationFilter,
             Server server,
-            string? forcedPlayerId,
+            List<Player> players,
             CancellationToken cancellationToken);
     }
 
@@ -48,9 +48,7 @@ namespace ApeRadar.Services
 
         public IPlayerStatsProvider Resolve(BattleRosterRequest request)
         {
-            bool wgSupported = request.PrimaryServer is not Server.RU and not Server.CN &&
-                (!request.SecondaryServerEnabled || request.SecondaryServer is not Server.RU and not Server.CN);
-            if (!wgSupported) return vortexProvider;
+            if (request.Entries.Any(entry => entry.Server is Server.RU or Server.CN)) return vortexProvider;
 
             return request.ApiType switch
             {
@@ -76,19 +74,15 @@ namespace ApeRadar.Services
 
         public Task<ApiResult<List<Player>>> LoadAsync(
             BattleRosterRequest request,
-            int relationFilter,
             Server server,
-            string? forcedPlayerId,
+            List<Player> players,
             CancellationToken cancellationToken) =>
             PlayerStatsProviderResult.CaptureAsync(
                 () => ApiUtils.WgPublicApiGetPlayersStatistics(
-                    request.PlayerCount,
-                    relationFilter,
-                    request.Arena,
+                    players,
                     server,
                     useProxy,
                     request.ForceRefresh,
-                    forcedPlayerId,
                     cancellationToken,
                     request.StatisticsOptions,
                     cache),
@@ -103,18 +97,14 @@ namespace ApeRadar.Services
 
         public Task<ApiResult<List<Player>>> LoadAsync(
             BattleRosterRequest request,
-            int relationFilter,
             Server server,
-            string? forcedPlayerId,
+            List<Player> players,
             CancellationToken cancellationToken) =>
             PlayerStatsProviderResult.CaptureAsync(
                 () => ApiUtils.VortexApiGetPlayersStatistics(
-                    request.PlayerCount,
-                    relationFilter,
-                    request.Arena,
+                    players,
                     server,
                     request.ForceRefresh,
-                    forcedPlayerId,
                     cancellationToken,
                     request.StatisticsOptions,
                     cache),
@@ -139,7 +129,7 @@ namespace ApeRadar.Services
             {
                 return ApiResult<List<Player>>.Failed(ex.FailureKind, ex.InnerException?.Message, ex.RetryAfter);
             }
-            catch (Newtonsoft.Json.JsonException ex)
+            catch (Exception ex) when (ex is Newtonsoft.Json.JsonException or ArgumentException { Message: "JsonStringNotValid" })
             {
                 return ApiResult<List<Player>>.Failed(ApiFailureKind.InvalidResponse, ex.Message);
             }
