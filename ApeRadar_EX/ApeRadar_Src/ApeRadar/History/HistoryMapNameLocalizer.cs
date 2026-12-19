@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 
 namespace ApeRadar.History
@@ -84,7 +83,7 @@ namespace ApeRadar.History
 
         public static string GetDisplayName(string? rawName)
         {
-            bool useChinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("zh", StringComparison.OrdinalIgnoreCase);
+            bool useChinese = Models.LanguageExt.UsesChinese(Models.LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
             return GetDisplayName(rawName, useChinese);
         }
 

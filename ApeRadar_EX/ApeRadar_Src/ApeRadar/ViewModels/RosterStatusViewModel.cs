@@ -18,7 +18,10 @@ namespace ApeRadar.ViewModels
     public sealed class RosterStatusViewModel : INotifyPropertyChanged
     {
         private RosterLoadState state;
-        private string text = "";
+        private string messageKey = "";
+        private string? reasonKey;
+        private string actionKey = "";
+        private int? missing;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -37,22 +40,13 @@ namespace ApeRadar.ViewModels
             }
         }
 
-        public string Text
-        {
-            get => text;
-            private set
-            {
-                if (text == value) return;
-                text = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(IsVisible));
-            }
-        }
+        public string Text => missing.HasValue ? string.Format(Label(messageKey), missing.Value) : Label(messageKey);
 
         public bool IsBusy => State is RosterLoadState.Metadata or RosterLoadState.Refreshing;
         public bool IsVisible => !string.IsNullOrWhiteSpace(Text);
         public bool NeedsRecovery => State is RosterLoadState.Failed or RosterLoadState.Partial;
-        public string Reason { get; private set; } = "";
+        public string Reason => string.IsNullOrEmpty(reasonKey) ? Text :
+            messageKey == "RosterKeptCache" ? $"{Text} {Label(reasonKey)}" : Label(reasonKey);
         internal SettingsDestination Destination { get; private set; } = SettingsDestination.DataSource;
         public string SettingsLabel => Label(Destination switch
         {
@@ -60,7 +54,7 @@ namespace ApeRadar.ViewModels
             SettingsDestination.General => "LabelServer",
             _ => "HistoryCheckSource"
         });
-        public string ActionLabel { get; private set; } = "";
+        public string ActionLabel => Label(actionKey);
         private static string Label(string key) => Application.Current?.TryFindResource(key) as string ?? key;
 
         public Brush Accent => State switch
@@ -79,14 +73,22 @@ namespace ApeRadar.ViewModels
             _ => new SolidColorBrush(Color.FromRgb(234, 242, 253))
         };
 
-        internal void Set(RosterLoadState newState, string message, string? reason = null,
-            SettingsDestination destination = SettingsDestination.DataSource, string? actionKey = null)
+        internal void Set(RosterLoadState newState, string messageKey, string? reasonKey = null,
+            SettingsDestination destination = SettingsDestination.DataSource, string? actionKey = null, int? missing = null)
         {
-            Reason = reason ?? message;
+            this.messageKey = messageKey;
+            this.reasonKey = reasonKey;
+            this.missing = missing;
             Destination = destination;
-            ActionLabel = Label(actionKey ?? (destination == SettingsDestination.GamePath ? "BtnOpen" : "DashboardAgain"));
+            this.actionKey = actionKey ?? (destination == SettingsDestination.GamePath ? "BtnOpen" : "DashboardAgain");
             State = newState;
-            Text = message;
+            RefreshLanguage();
+        }
+
+        internal void RefreshLanguage()
+        {
+            OnPropertyChanged(nameof(Text));
+            OnPropertyChanged(nameof(IsVisible));
             OnPropertyChanged(nameof(Reason));
             OnPropertyChanged(nameof(SettingsLabel));
             OnPropertyChanged(nameof(ActionLabel));

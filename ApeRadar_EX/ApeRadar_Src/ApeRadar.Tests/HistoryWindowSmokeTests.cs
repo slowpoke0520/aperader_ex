@@ -859,7 +859,7 @@ public sealed partial class HistoryWindowSmokeTests
             battlefield.Allies = players.Where(player => player.Relation is "0" or "1").ToList();
             battlefield.Enemies = players.Where(player => player.Relation is not ("0" or "1")).ToList();
             window.Dashboard.Update(battlefield, true, new DashboardBattleMetadata(
-                "Northern Lights", "Random battle", "ASIA", DateTimeOffset.Now, "Vortex", DateTimeOffset.Now));
+                "Northern Lights", "pvp", Server.ASIA, DateTimeOffset.Now, APIType.VORTEX, DateTimeOffset.Now));
 
             // MainWindow starts maximized in production; test the requested logical viewport.
             window.WindowState = WindowState.Normal;
@@ -1462,6 +1462,9 @@ public sealed partial class HistoryWindowSmokeTests
         }
     }
 
+    private static bool MatchesChartColor(Color expected, byte red, byte green, byte blue) =>
+        Math.Abs(red - expected.R) <= 16 && Math.Abs(green - expected.G) <= 16 && Math.Abs(blue - expected.B) <= 16;
+
     private static (int Ally, int Enemy) CountChartPixels(Window window, FrameworkElement chart)
     {
         RenderTargetBitmap bitmap = new((int)Math.Ceiling(window.ActualWidth), (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
@@ -1473,8 +1476,6 @@ public sealed partial class HistoryWindowSmokeTests
         // Compare the chart with the roster palette. Allow a small amount of edge antialiasing.
         Color ally = ((SolidColorBrush)window.FindResource("DashboardBlue")).Color;
         Color enemy = ((SolidColorBrush)window.FindResource("DashboardRed")).Color;
-        static bool Matches(Color expected, byte red, byte green, byte blue) =>
-            Math.Abs(red - expected.R) <= 16 && Math.Abs(green - expected.G) <= 16 && Math.Abs(blue - expected.B) <= 16;
 
         int allyPixels = 0, enemyPixels = 0;
         for (int y = Math.Max(0, (int)bounds.Top); y < Math.Min(bitmap.PixelHeight, (int)bounds.Bottom); y++)
@@ -1482,8 +1483,8 @@ public sealed partial class HistoryWindowSmokeTests
             {
                 int offset = y * stride + x * 4;
                 byte blue = pixels[offset], green = pixels[offset + 1], red = pixels[offset + 2];
-                if (Matches(ally, red, green, blue)) allyPixels++;
-                if (Matches(enemy, red, green, blue)) enemyPixels++;
+                if (MatchesChartColor(ally, red, green, blue)) allyPixels++;
+                if (MatchesChartColor(enemy, red, green, blue)) enemyPixels++;
             }
         return (allyPixels, enemyPixels);
     }
@@ -1746,46 +1747,21 @@ public sealed partial class HistoryWindowSmokeTests
 
     private static void WaitForUiCondition(Func<bool> condition, TimeSpan timeout, string scenario, Func<string> diagnostic, TimeSpan? pollInterval = null)
     {
-        if (condition()) return;
-        System.Diagnostics.Stopwatch elapsed = System.Diagnostics.Stopwatch.StartNew();
-        System.Windows.Threading.DispatcherFrame frame = new();
-        System.Windows.Threading.DispatcherTimer timer = new(System.Windows.Threading.DispatcherPriority.Background,
-            System.Windows.Threading.Dispatcher.CurrentDispatcher)
-        { Interval = pollInterval ?? TimeSpan.FromMilliseconds(20) };
-        bool reached = false;
-        timer.Tick += (_, _) =>
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        while (!condition())
         {
-            reached = condition();
-            if (reached || elapsed.Elapsed >= timeout)
-            {
-                timer.Stop();
-                frame.Continue = false;
-            }
-        };
-        try
-        {
-            timer.Start();
-            System.Windows.Threading.Dispatcher.PushFrame(frame);
+            if (elapsed.Elapsed >= timeout)
+                Assert.Fail($"{scenario} timed out after {elapsed.Elapsed.TotalMilliseconds:F0} ms: {diagnostic()}");
+            PumpDispatcher(pollInterval ?? TimeSpan.FromMilliseconds(20));
         }
-        finally { timer.Stop(); }
-        Assert.True(reached, $"{scenario} timed out after {elapsed.Elapsed.TotalMilliseconds:F0} ms: {diagnostic()}");
     }
 
     private static void PumpDispatcher(TimeSpan duration)
     {
+        // Evaluate assertions outside a dispatcher callback. A failed check should unwind
+        // the test, and an idle WPF queue must still wake up for the next deadline.
         System.Windows.Threading.DispatcherFrame frame = new();
-        System.Windows.Threading.DispatcherTimer timer = new(
-            System.Windows.Threading.DispatcherPriority.Background,
-            System.Windows.Threading.Dispatcher.CurrentDispatcher)
-        {
-            Interval = duration
-        };
-        timer.Tick += (_, _) =>
-        {
-            timer.Stop();
-            frame.Continue = false;
-        };
-        timer.Start();
+        using var timer = new System.Threading.Timer(_ => frame.Continue = false, null, duration, Timeout.InfiniteTimeSpan);
         System.Windows.Threading.Dispatcher.PushFrame(frame);
     }
 
@@ -1898,6 +1874,21 @@ public sealed partial class HistoryWindowSmokeTests
                     Assert.True(view.GamePathButton.IsVisible);
                     AssertElementsDoNotOverlap(window, view.DataSourceButton, view.GamePathButton, width, height);
                     AssertElementsDoNotOverlap(window, view.GamePathButton, view.HeaderActions, width, height);
+                    var right = (FrameworkElement)(view.SortCaption.IsVisible ? view.SortCaption : view.SortCombo);
+                    double namesEnd = view.ShowPlayerNames.TranslatePoint(new Point(view.ShowPlayerNames.ActualWidth, 0), view).X;
+                    Assert.True(right.TranslatePoint(new Point(0, 0), view).X - namesEnd >= 8,
+                        $"Name visibility touches sorting at {width}x{height}/{scale}.");
+                    if (view.DetailHint.IsVisible)
+                    {
+                        AssertElementsDoNotOverlap(window, view.DetailHint, right, width, height);
+                        AssertElementsDoNotOverlap(window, view.DetailHint, view.ShowPlayerNames, width, height);
+                        var natural = new TextBlock { Text = view.DetailHint.Text, FontSize = view.DetailHint.FontSize,
+                            FontFamily = view.DetailHint.FontFamily };
+                        natural.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        Assert.True(view.DetailHint.ActualWidth >= natural.DesiredSize.Width - 1,
+                            $"Pin hint cut off at {width}x{height}/{scale}.");
+                    }
+                    Assert.NotEmpty(System.Windows.Automation.AutomationProperties.GetName(view.SortCombo));
                     Assert.NotEmpty(System.Windows.Automation.AutomationProperties.GetName(view.HelpNavButton));
                     Rect help = view.HelpNavButton.TransformToAncestor(view).TransformBounds(new Rect(view.HelpNavButton.RenderSize));
                     Assert.InRange(help.Right, 0, view.SidebarColumn.ActualWidth + 0.5);
@@ -2421,8 +2412,8 @@ public sealed partial class HistoryWindowSmokeTests
 
     private static void ValidateDashboardSettingsNavigation(ConfigWindow settings, string language)
     {
-        DashboardMainView view = new();
-        view.SetDashboard(new BattleDashboardViewModel(new DashboardPresentationService()));
+        DashboardMainView view = new() { DataContext = new BattleDashboardViewModel(new DashboardPresentationService()) };
+        view.RefreshLanguage();
         Window host = new() { Content = view, Width = 1040, Height = 680, ShowInTaskbar = false };
         string originalPath = ApeRadar.Properties.Settings.Default.GamePath;
         string draftPath = @"C:\Unsaved game path";

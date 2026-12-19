@@ -35,7 +35,7 @@ partial class MainWindow
         else if (retryFilename.Length > 0) await ReadPlayersListAndGetDataFromServer(retryFilename, forceRefresh: true);
     }
 
-    private string FailureReason(ApiFailureKind kind) => (string)FindResource(kind switch
+    private static string FailureReasonKey(ApiFailureKind kind) => kind switch
     {
         ApiFailureKind.RateLimited => "RosterRateLimited",
         ApiFailureKind.Network => "RosterNetworkFailure",
@@ -45,13 +45,12 @@ partial class MainWindow
         ApiFailureKind.InvalidResponse => "NotificationMessageJsonError",
         ApiFailureKind.NotFound => "RosterNoMatch",
         _ => "RosterStatusPartial"
-    });
+    };
 
-    private void ReportRosterIssue(string key, SettingsDestination destination, string? reason = null)
+    private void ReportRosterIssue(string key, SettingsDestination destination, string? reasonKey = null)
     {
-        var text = (string)FindResource(key);
-        RosterStatus.Set(RosterLoadState.Failed, text, reason, destination);
-        NotificationMessageUtils.CreateMessage(MessageType.ERROR, reason ?? text);
+        RosterStatus.Set(RosterLoadState.Failed, key, reasonKey, destination);
+        NotificationMessageUtils.CreateMessage(MessageType.ERROR, RosterStatus.Reason);
     }
 
     private void ReportRosterLoadFailure(Exception exception)
@@ -74,10 +73,10 @@ partial class MainWindow
             default:
                 var reason = exception switch
                 {
-                    NetworkRequestException network => FailureReason(network.FailureKind),
-                    { Message: "HttpRequestFailed" } => FailureReason(ApiFailureKind.Network),
-                    { Message: "JsonStringNotValid" } => FailureReason(ApiFailureKind.InvalidResponse),
-                    _ => (string)FindResource("NotificationMessageOtherError")
+                    NetworkRequestException network => FailureReasonKey(network.FailureKind),
+                    { Message: "HttpRequestFailed" } => FailureReasonKey(ApiFailureKind.Network),
+                    { Message: "JsonStringNotValid" } => FailureReasonKey(ApiFailureKind.InvalidResponse),
+                    _ => "NotificationMessageOtherError"
                 };
                 ReportRosterIssue("RosterStatusFailed", SettingsDestination.DataSource, reason);
                 break;
@@ -88,22 +87,28 @@ partial class MainWindow
     {
         if (!result.IsPartial)
         {
-            RosterStatus.Set(RosterLoadState.Complete, (string)FindResource("RosterStatusComplete"));
+            RosterStatus.Set(RosterLoadState.Complete, "RosterStatusComplete");
             NotificationMessageUtils.CreateMessage(MessageType.INFO, (string)FindResource(successKey));
             return;
         }
 
         int missing = result.Players.Count(p => p.Availability.IsPartial);
-        string text = result.IsFailed ? (string)FindResource("RosterStatusFailed")
-            : missing > 0 ? string.Format((string)FindResource("RosterPlayersMissing"), missing)
-            : (string)FindResource("RosterStatusPartial");
-        string reason = result.Failures.Count > 0 ? FailureReason(result.Failures[0])
-            : result.Players.Any(p => p.IsDataStale) ? (string)FindResource("RosterKeptCache")
-            : result.IsFailed || result.Players.Count == 0 ? (string)FindResource("RosterNoMatch") : text;
-        RosterStatus.Set(result.IsFailed ? RosterLoadState.Failed : RosterLoadState.Partial, text, reason,
-            actionKey: !result.IsFailed && missing > 0 ? "RosterRetryMissing" : null);
+        bool retryMissing = !result.IsFailed && missing > 0;
+        string message = result.IsFailed ? "RosterStatusFailed" : retryMissing ? "RosterPlayersMissing" : "RosterStatusPartial";
+        string? reason = result.Failures.Count > 0 ? FailureReasonKey(result.Failures[0])
+            : result.Players.Any(p => p.IsDataStale) ? "RosterKeptCache"
+            : result.IsFailed || result.Players.Count == 0 ? "RosterNoMatch" : null;
+        RosterStatus.Set(result.IsFailed ? RosterLoadState.Failed : RosterLoadState.Partial, message, reason,
+            actionKey: retryMissing ? "RosterRetryMissing" : null, missing: retryMissing ? missing : null);
         if (successKey == "RosterPlayerUpdated")
             NotificationMessageUtils.CreateMessage(MessageType.INFO, (string)FindResource(successKey));
+        NotifyRosterFailure();
+    }
+
+    private void NotifyRosterFailure()
+    {
+        string text = RosterStatus.Text;
+        string reason = RosterStatus.Reason;
         NotificationMessageUtils.CreateMessage(MessageType.ERROR, reason == text ? text : $"{text} {reason}");
     }
 
@@ -118,14 +123,14 @@ partial class MainWindow
                 UpdateRosterStatistics(battlefield, refresh.RosterResult, "NotificationMessageBackgroundUpdateComplete");
                 return;
             }
-            string cause = refresh.RosterResult.Failures.Count == 0 ? "" : FailureReason(refresh.RosterResult.Failures[0]);
+            string cause = refresh.RosterResult.Failures.Count == 0 ? "" : FailureReasonKey(refresh.RosterResult.Failures[0]);
             ReportCachedFailure(cause);
         }
         catch (Exception ex)
         {
             if (generation != rosterUiGeneration) return;
             LogUtils.WriteError("Background data refresh failed.", ex);
-            ReportCachedFailure(ex is NetworkRequestException network ? FailureReason(network.FailureKind) : "");
+            ReportCachedFailure(ex is NetworkRequestException network ? FailureReasonKey(network.FailureKind) : "");
         }
         finally
         {
@@ -133,12 +138,10 @@ partial class MainWindow
         }
     }
 
-    private void ReportCachedFailure(string cause)
+    private void ReportCachedFailure(string causeKey)
     {
-        string text = (string)FindResource("RosterKeptCache");
-        string detail = string.IsNullOrWhiteSpace(cause) ? text : $"{text} {cause}";
-        RosterStatus.Set(RosterLoadState.Partial, text, detail, actionKey: "RosterRetryMissing");
-        NotificationMessageUtils.CreateMessage(MessageType.ERROR, detail);
+        RosterStatus.Set(RosterLoadState.Partial, "RosterKeptCache", causeKey, actionKey: "RosterRetryMissing");
+        NotificationMessageUtils.CreateMessage(MessageType.ERROR, RosterStatus.Reason);
     }
 
     private void SetPlayerRetryEnabled(bool enabled)
@@ -159,8 +162,7 @@ partial class MainWindow
         using var cancellation = new CancellationTokenSource();
         playerRefresh = cancellation;
         SetRosterInputEnabled(false);
-        RosterStatus.Set(RosterLoadState.Refreshing,
-            (string)FindResource(player == null ? "RosterCheckingMissing" : "RosterCheckingPlayer"));
+        RosterStatus.Set(RosterLoadState.Refreshing, player == null ? "RosterCheckingMissing" : "RosterCheckingPlayer");
         retryPlayer = player;
         try
         {
@@ -185,7 +187,7 @@ partial class MainWindow
             LogUtils.WriteError("Player refresh failed.", ex);
             var kind = ex is NetworkRequestException network ? network.FailureKind : ApiFailureKind.Unknown;
             if (player != null) ReportPlayerFailure(kind);
-            else ReportCachedFailure(FailureReason(kind));
+            else ReportCachedFailure(FailureReasonKey(kind));
         }
         finally
         {
@@ -199,19 +201,17 @@ partial class MainWindow
 
     private void ReportPlayerFailure(ApiFailureKind failure)
     {
-        string text = (string)FindResource("RosterPlayerFailed");
-        string reason = failure is ApiFailureKind.None or ApiFailureKind.Unknown ? text : FailureReason(failure);
-        RosterStatus.Set(RosterLoadState.Partial, text, reason, actionKey: "RosterRetryPlayer");
-        NotificationMessageUtils.CreateMessage(MessageType.ERROR, text == reason ? text : $"{text} {reason}");
+        string? reason = failure is ApiFailureKind.None or ApiFailureKind.Unknown ? null : FailureReasonKey(failure);
+        RosterStatus.Set(RosterLoadState.Partial, "RosterPlayerFailed", reason, actionKey: "RosterRetryPlayer");
+        NotifyRosterFailure();
     }
 
     private void UpdateRosterStatistics(Battlefield battle, BattleRosterLoadResult result, string successKey)
     {
-        string provider = APITypeExt.GetNameByAPIType(result.Provider);
         currentDashboardMetadata = currentDashboardMetadata with
         {
             UpdatedAt = DateTimeOffset.Now,
-            Provider = provider == currentDashboardMetadata.Provider ? provider : (string)FindResource("RosterMixedSources")
+            Source = result.Provider == currentDashboardMetadata.Source ? result.Provider : null
         };
         ApplyBattlefieldToUI(new Battlefield(battle.BattleType, battle.BattleStartTime, result.Players.ToList()));
         if (runtimeEnabled) statsCache.Save();

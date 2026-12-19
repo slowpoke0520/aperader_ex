@@ -153,7 +153,7 @@
                         <Run Text=" · "/><Run Text="Build "/><Run Text="{Binding Source={x:Static p:Settings.Default}, Path=SoftwareDate, Mode=OneWay}"/>
                     </TextBlock>
                     <Button x:Name="BtnToggleAnalysis" Content="{DynamicResource BtnAnalysis}" MinWidth="112" Margin="4,0,8,0" Click="BtnToggleAnalysis_Click"/>
-                    <ComboBox x:Name="ComboBoxLanguage" DisplayMemberPath="Content" SelectedValuePath="Value" Width="92" SelectionChanged="ComboBoxLanguage_SelectionChanged"/>
+                    <ComboBox x:Name="ComboBoxLanguage" DisplayMemberPath="Content" SelectedValuePath="Value" Width="92" AutomationProperties.Name="{DynamicResource DashboardInterfaceLanguage}"/>
                 </StackPanel>
                 <TextBlock x:Name="LabelGamePathIsSetOrNot" Text="{Binding Source={x:Static p:Settings.Default}, Path=GamePath, Converter={StaticResource CvtGamePathIsSetText}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=GamePath, Converter={StaticResource CvtGamePathIsSetColor}}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
@@ -241,7 +241,7 @@
                             <ColumnDefinition Width="1*"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="3" TextElement.FontSize="12"><TextBlock Text="{DynamicResource LabelDisplayStyle}"/><ComboBox x:Name="ComboBoxMirrored" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxMirrored_SelectionChanged"/></StackPanel>
-                        <StackPanel Grid.Column="1" Margin="3" TextElement.FontSize="12"><TextBlock Text="{DynamicResource LabelPlayerListSortBy}"/><ComboBox x:Name="ComboBoxSortBy" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxSortBy_SelectionChanged"/></StackPanel>
+                        <StackPanel Grid.Column="1" Margin="3" TextElement.FontSize="12"><TextBlock Text="{DynamicResource LabelPlayerListSortBy}"/><ComboBox x:Name="ComboBoxSortBy" DisplayMemberPath="Content" SelectedValuePath="Value" AutomationProperties.Name="{DynamicResource LabelPlayerListSortBy}"/></StackPanel>
                         <StackPanel Grid.Column="2" Margin="3" TextElement.FontSize="12"><TextBlock Text="{DynamicResource LabelPlayerNames}"/><ComboBox x:Name="ComboBoxPlayerNamesVisibility" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxPlayerNamesVisibility_SelectionChanged"/></StackPanel>
                     </Grid>
                 </StackPanel>

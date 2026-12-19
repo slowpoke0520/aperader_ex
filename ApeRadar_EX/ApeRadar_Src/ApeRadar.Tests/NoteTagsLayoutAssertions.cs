@@ -249,7 +249,7 @@ internal static class NoteTagsLayoutAssertions
                 battlefield.BattleType = "RandomBattle";
                 battlefield.BattleStartTime = DateTimeOffset.Now;
                 window.Dashboard.Update(battlefield, true, new DashboardBattleMetadata(
-                    "Test map", "Random battle", "ASIA", battlefield.BattleStartTime, "Vortex", DateTimeOffset.Now));
+                    "Test map", "pvp", Server.ASIA, battlefield.BattleStartTime, APIType.VORTEX, DateTimeOffset.Now));
             }
             else
             {
