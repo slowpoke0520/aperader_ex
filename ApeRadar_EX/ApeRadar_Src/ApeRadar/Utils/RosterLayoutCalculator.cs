@@ -8,8 +8,6 @@ namespace ApeRadar.Utils
         double ColumnHeaderHeight,
         double PlayerFontSize,
         double StatisticsFontSize,
-        double Scale,
-        bool UseCompactStatusBadges,
         bool RequiresHorizontalScroll,
         bool RequiresVerticalScroll);
 
@@ -108,15 +106,12 @@ namespace ApeRadar.Utils
             double naturalHeight = HeaderHeight + rows * RequiredRowHeight(targetPlayerFont, targetStatisticsFont, input.MaximumMetricLines, verticalPadding);
             double usableWidth = Math.Max(0, input.AvailableTeamWidth - (verticalScroll ? ScrollBarAllowance : 0));
             RosterColumnWidths columns = CalculateColumnWidths(input, usableWidth, naturalWidth);
-            double scale = naturalWidth <= 0 ? 1 : Math.Min(1, columns.Total / naturalWidth);
 
             RosterLayoutMetrics layout = new(
                 Round(rowHeight),
                 HeaderHeight,
                 Round(playerFont),
                 Round(statisticsFont),
-                Math.Round(scale, 3),
-                input.Density == RosterDisplayDensity.Compact || scale < 0.9,
                 columns.RequiresHorizontalScroll,
                 verticalScroll);
             return new(Round(naturalWidth), Round(naturalHeight), columns, layout);
@@ -202,44 +197,5 @@ namespace ApeRadar.Utils
 
         private static double Lerp(double from, double to, double amount) => from + (to - from) * amount;
         private static double Round(double value) => Math.Round(value, 1);
-
-        public static RosterFitMetrics CalculateFit(
-            double availableTeamWidth,
-            double availableHeight,
-            int playerCount,
-            double configuredPlayerFontSize,
-            double configuredStatisticsFontSize,
-            RosterDisplayDensity density,
-            bool showAccount,
-            bool showShip,
-            bool showTier,
-            bool showPerformance) =>
-            CalculateFit(new RosterFitInput(
-                availableTeamWidth, availableHeight, playerCount, configuredPlayerFontSize, configuredStatisticsFontSize,
-                density, showAccount, true, showShip, true, showTier, showPerformance,
-                3, 1, 4, 2, 3));
-
-        public static RosterLayoutMetrics Calculate(
-            double gridHeight,
-            int playerCount,
-            double configuredPlayerFontSize,
-            double configuredStatisticsFontSize,
-            RosterDisplayDensity density = RosterDisplayDensity.Standard,
-            double rosterGridWidth = double.PositiveInfinity)
-        {
-            double width = double.IsPositiveInfinity(rosterGridWidth) ? 756 : rosterGridWidth;
-            return CalculateFit(width, gridHeight, playerCount, configuredPlayerFontSize,
-                configuredStatisticsFontSize, density, true, true, true, true).Layout;
-        }
-
-        public static RosterColumnWidths CalculateColumns(
-            double rosterGridWidth,
-            RosterDisplayDensity density,
-            bool showAccount,
-            bool showShip,
-            bool showTier,
-            bool showPerformance = true) =>
-            CalculateFit(rosterGridWidth, 10_000, 12, 18, 16, density,
-                showAccount, showShip, showTier, showPerformance).Columns;
     }
 }

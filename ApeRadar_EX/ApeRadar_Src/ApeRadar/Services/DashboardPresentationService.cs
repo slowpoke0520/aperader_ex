@@ -82,7 +82,6 @@ namespace ApeRadar.Services
                 ContextPrValidCount = contextPrValid.Length,
                 ShipPrValidCount = shipPrValid.Length,
                 ShipLowSampleCount = rows.Count(row => row.IsShipLowSample),
-                AnomalyCount = rows.Count(row => row.IsAnomaly),
                 ContextWinrate = Average(contextValid, row => context == DashboardRosterContext.Account ? row.Player.AccountWinrate : row.Player.TierWinrate),
                 ContextPr = Average(contextPrValid, row => context == DashboardRosterContext.Account ? row.Player.PR : row.Player.TierPR),
                 ShipWinrate = Average(shipValid, row => row.Player.ShipWinrate),

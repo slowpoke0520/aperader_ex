@@ -67,11 +67,6 @@ namespace ApeRadar.Utils
                 {
                     badge.Refresh();
                 }
-                else if (child is Image image)
-                {
-                    image.GetBindingExpression(Image.SourceProperty)?.UpdateTarget();
-                    image.GetBindingExpression(UIElement.VisibilityProperty)?.UpdateTarget();
-                }
                 RefreshVisualTree(child);
             }
         }
@@ -187,33 +182,6 @@ namespace ApeRadar.Utils
                 : 0;
             return Math.Max(0, width - reduction);
         }
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-            throw new NotSupportedException();
-    }
-
-    internal sealed class ShipTypeIconConverter : IValueConverter
-    {
-        public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-            Properties.Settings.Default.ShowShipTypeIcon ? ShipTypePresentation.GetIcon(value as string) : null;
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-            throw new NotSupportedException();
-    }
-
-    internal sealed class ShipTypeIconVisibilityConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-            ShipTypePresentation.ShouldShow(value as string) ? Visibility.Visible : Visibility.Collapsed;
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-            throw new NotSupportedException();
-    }
-
-    internal sealed class ShipTypeDisplayNameConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-            ShipTypePresentation.GetDisplayName(value as string);
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
             throw new NotSupportedException();

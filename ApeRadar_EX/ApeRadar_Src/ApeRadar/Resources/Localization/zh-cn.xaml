@@ -10,7 +10,6 @@
     <system:String x:Key="DataGridHeaderStatisticsShip">单船</system:String>
     <system:String x:Key="DataGridHeaderStatisticsTier">同阶</system:String>
     <system:String x:Key="DataGridHeaderStatisticsPR">PR</system:String>
-    <system:String x:Key="DataGridHeaderTag">成分</system:String>
     <system:String x:Key="DataGridHeaderStatus">状态</system:String>
     <system:String x:Key="DataGridHeaderServer">服务器</system:String>
     <system:String x:Key="DataGridHeaderID">ID</system:String>
@@ -19,9 +18,7 @@
     <system:String x:Key="DataGridHeaderTime">时间</system:String>
     <system:String x:Key="DataGridHeaderMessage">消息</system:String>
     <system:String x:Key="DataGridToolTipAccount">账号</system:String>
-    <system:String x:Key="DataGridToolTipWeighted">加权</system:String>
     <system:String x:Key="DataGridToolTipShip">单船</system:String>
-    <system:String x:Key="DataGridToolTipTier">同阶</system:String>
     <system:String x:Key="DataGridToolTipPR">PR</system:String>
     <system:String x:Key="DataGridToolTipBattles">场次</system:String>
     <system:String x:Key="DataGridToolTipWinrate">胜率</system:String>
@@ -641,7 +638,6 @@
     <system:String x:Key="TierStatsSharePrefix">，占已识别场次 </system:String>
     <system:String x:Key="TierStatsSmallSample">⚠ 同阶不足 50 场，胜率和 PR 波动可能很大。</system:String>
     <system:String x:Key="TierStatsLowTierBias">低级与高级战绩差异显著，详情请查看“屠幼”标签说明。</system:String>
-    <system:String x:Key="TierStatsReferenceNotice">参考值只用于补充判断，不会替代同阶数据。</system:String>
     <system:String x:Key="BtnViewChangelog">查看更新日志</system:String>
     <system:String x:Key="TextViewChangelogHint">打开稳定版与开发版的更新说明</system:String>
     <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">仅当存在重复船时附带玩家名称</system:String>
@@ -702,7 +698,6 @@
     <system:String x:Key="MsgBoxSoftwareUpdateComplete">软件更新完成，即将关闭。重新运行即可使用最新版本。</system:String>
     <system:String x:Key="MsgBoxShiplistUpdateComplete">船名列表更新完成。</system:String>
 
-    <system:String x:Key="ToolTipPR">PR（个人评分）由WoWS Numbers公式基于全部舰船战绩计算，数据来自expected_values.json。</system:String>
 
     <system:String x:Key="BtnUpdatePRData">更新PR数据</system:String>
 
@@ -710,7 +705,6 @@
     <system:String x:Key="ContextMenuRefreshPlayer">更新此玩家数据</system:String>
     <system:String x:Key="ContextMenuFixedTeammate">固定队友（不标记近期遇到）</system:String>
     <system:String x:Key="ContextMenuCustomMarker">自定义标记（★）</system:String>
-    <system:String x:Key="ToolTipRecentEncounters">近期遭遇</system:String>
     <system:String x:Key="EncounterAlly">己方</system:String>
     <system:String x:Key="EncounterEnemy">敌方</system:String>
     <system:String x:Key="EncounterUnknown">阵营未知</system:String>
@@ -878,7 +872,6 @@
     <system:String x:Key="DashboardMetricAccount">账号</system:String>
     <system:String x:Key="DashboardMetricShip">单船</system:String>
     <system:String x:Key="DashboardKarma">赞誉 {0}</system:String>
-    <system:String x:Key="DashboardKarmaTip">玩家赞誉值：{0}</system:String>
     <system:String x:Key="DashboardMetricBattlesShort">场</system:String>
     <system:String x:Key="DashboardMetricWinrateShort">胜</system:String>
     <system:String x:Key="DashboardMetricDamageShort">伤</system:String>
@@ -901,13 +894,6 @@
     <system:String x:Key="DashboardMetricShipPr">单船 PR</system:String>
     <system:String x:Key="DashboardShipClassCarrier">航母</system:String>
     <system:String x:Key="DashboardShipClassDestroyer">驱逐</system:String>
-    <system:String x:Key="DashboardCoverageInsufficient">覆盖不足，对比仅供参考</system:String>
-    <system:String x:Key="DashboardCoverageValue">有效 {0}/{1}</system:String>
-    <system:String x:Key="DashboardCoverageLowShort">覆盖不足</system:String>
-    <system:String x:Key="DashboardCoverageSufficient">双方数据覆盖充足</system:String>
-    <system:String x:Key="DashboardObservationCoverage">覆盖</system:String>
-    <system:String x:Key="DashboardObservationLowSample">低样本</system:String>
-    <system:String x:Key="DashboardObservationAnomaly">异常</system:String>
     <system:String x:Key="DashboardModeRandom">随机战</system:String>
     <system:String x:Key="DashboardModeRanked">排位战</system:String>
     <system:String x:Key="DashboardModeClan">军团战</system:String>

@@ -10,7 +10,6 @@
     <system:String x:Key="DataGridHeaderStatisticsShip">Ship</system:String>
     <system:String x:Key="DataGridHeaderStatisticsTier">Tier</system:String>
     <system:String x:Key="DataGridHeaderStatisticsPR">PR</system:String>
-    <system:String x:Key="DataGridHeaderTag">Tag</system:String>
     <system:String x:Key="DataGridHeaderStatus">Status</system:String>
     <system:String x:Key="DataGridHeaderServer">Server</system:String>
     <system:String x:Key="DataGridHeaderID">ID</system:String>
@@ -19,9 +18,7 @@
     <system:String x:Key="DataGridHeaderTime">Time</system:String>
     <system:String x:Key="DataGridHeaderMessage">Message</system:String>
     <system:String x:Key="DataGridToolTipAccount">Account</system:String>
-    <system:String x:Key="DataGridToolTipWeighted">Weighted</system:String>
     <system:String x:Key="DataGridToolTipShip">Ship</system:String>
-    <system:String x:Key="DataGridToolTipTier">Same tier</system:String>
     <system:String x:Key="DataGridToolTipPR">PR</system:String>
     <system:String x:Key="DataGridToolTipBattles">Battles</system:String>
     <system:String x:Key="DataGridToolTipWinrate">Winrate</system:String>
@@ -641,7 +638,6 @@
     <system:String x:Key="TierStatsSharePrefix">, share of recognized battles </system:String>
     <system:String x:Key="TierStatsSmallSample">⚠ Fewer than 50 same-tier battles; win rate and PR may fluctuate sharply.</system:String>
     <system:String x:Key="TierStatsLowTierBias">Low-tier and high-tier results differ significantly; see the seal-clubbing badge for details.</system:String>
-    <system:String x:Key="TierStatsReferenceNotice">The reference is supplemental context and never replaces same-tier data.</system:String>
     <system:String x:Key="BtnViewChangelog">View changelog</system:String>
     <system:String x:Key="TextViewChangelogHint">Open release notes for stable and development builds</system:String>
     <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">Include Player Names only if Duplicate Ships Exists</system:String>
@@ -702,7 +698,6 @@
     <system:String x:Key="MsgBoxSoftwareUpdateComplete">Software update complete and will be closed. Run again to use the latest version.</system:String>
     <system:String x:Key="MsgBoxShiplistUpdateComplete">Shiplist update complete.</system:String>
 
-    <system:String x:Key="ToolTipPR">PR (Personal Rating) is calculated from all ship battle records using the WoWS Numbers formula. Data source: expected_values.json.</system:String>
 
     <system:String x:Key="BtnUpdatePRData">Update PR Data</system:String>
 
@@ -710,7 +705,6 @@
     <system:String x:Key="ContextMenuRefreshPlayer">Update This Player</system:String>
     <system:String x:Key="ContextMenuFixedTeammate">Regular Teammate (exclude recent marker)</system:String>
     <system:String x:Key="ContextMenuCustomMarker">Custom marker (★)</system:String>
-    <system:String x:Key="ToolTipRecentEncounters">Recent encounters</system:String>
     <system:String x:Key="EncounterAlly">Ally</system:String>
     <system:String x:Key="EncounterEnemy">Enemy</system:String>
     <system:String x:Key="EncounterUnknown">Unknown side</system:String>
@@ -878,7 +872,6 @@
     <system:String x:Key="DashboardMetricAccount">Account</system:String>
     <system:String x:Key="DashboardMetricShip">Ship</system:String>
     <system:String x:Key="DashboardKarma">Karma {0}</system:String>
-    <system:String x:Key="DashboardKarmaTip">Player karma: {0}</system:String>
     <system:String x:Key="DashboardMetricBattlesShort">Btl</system:String>
     <system:String x:Key="DashboardMetricWinrateShort">WR</system:String>
     <system:String x:Key="DashboardMetricDamageShort">Dmg</system:String>
@@ -901,13 +894,6 @@
     <system:String x:Key="DashboardMetricShipPr">Ship PR</system:String>
     <system:String x:Key="DashboardShipClassCarrier">Carrier</system:String>
     <system:String x:Key="DashboardShipClassDestroyer">Destroyer</system:String>
-    <system:String x:Key="DashboardCoverageInsufficient">Coverage is incomplete; comparison is for reference only</system:String>
-    <system:String x:Key="DashboardCoverageValue">Valid {0}/{1}</system:String>
-    <system:String x:Key="DashboardCoverageLowShort">Low coverage</system:String>
-    <system:String x:Key="DashboardCoverageSufficient">Both teams have sufficient data coverage</system:String>
-    <system:String x:Key="DashboardObservationCoverage">Coverage</system:String>
-    <system:String x:Key="DashboardObservationLowSample">Low sample</system:String>
-    <system:String x:Key="DashboardObservationAnomaly">Issues</system:String>
     <system:String x:Key="DashboardModeRandom">Random battle</system:String>
     <system:String x:Key="DashboardModeRanked">Ranked battle</system:String>
     <system:String x:Key="DashboardModeClan">Clan battle</system:String>
