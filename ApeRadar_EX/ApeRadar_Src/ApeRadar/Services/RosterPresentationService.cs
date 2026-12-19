@@ -151,11 +151,10 @@ namespace ApeRadar.Services
 
             if (!hidden && options.ShowLegacyPerformanceTag && options.LegacyTagVisibility != 2)
             {
-                if (winrate >= 0 && winrate <= Properties.Settings.Default.ApeWinrateThreshold / 100 &&
-                    player.Battles >= Properties.Settings.Default.ApeBattleCountThreshold)
+                var thresholds = WinrateThresholds.Current;
+                if (thresholds.IsLow(winrate, player.Battles))
                     icon = Properties.Settings.Default.ApeIcon;
-                else if (winrate > Properties.Settings.Default.UnicumWinrateThreshold / 100 &&
-                    player.Battles >= Properties.Settings.Default.UnicumBattleCountThreshold)
+                else if (thresholds.IsHigh(winrate, player.Battles))
                     icon = Properties.Settings.Default.UnicumIcon;
             }
 

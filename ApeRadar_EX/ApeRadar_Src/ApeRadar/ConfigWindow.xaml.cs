@@ -33,6 +33,7 @@ namespace ApeRadar
     {
         private readonly string initialMainInterfaceStyle;
         private readonly SettingsDraft settingsDraft;
+        private readonly Battlefield previewBattle;
 
         private void LoadSettings()
         {
@@ -141,23 +142,35 @@ namespace ApeRadar
 
         private WpfTextBox? invalidField;
 
-        private bool TryRate(WpfTextBox field, out double value, double limit = 100)
+        private bool TryThresholds(out WinrateThresholds thresholds, bool showError)
+        {
+            thresholds = default;
+            if (!TryRate(TxtApeWinrateThreshold, out var low, showError: showError) ||
+                !TryGames(TxtApeBattleCountThreshold, out var lowGames, showError) ||
+                !TryRate(TxtUnicumWinrateThreshold, out var high, showError: showError) ||
+                !TryGames(TxtUnicumBattleCountThreshold, out var highGames, showError)) return false;
+            thresholds = new(low, lowGames, high, highGames);
+            return true;
+        }
+
+        private bool TryRate(WpfTextBox field, out double value, double limit = 100, bool showError = true)
         {
             if (double.TryParse(field.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) &&
                 value >= 0 && value <= limit) return true;
-            ShowNumericError(field, limit == 100 ? "InvalidPercent" : "InvalidWeight");
+            if (showError) ShowNumericError(field, limit == 100 ? "InvalidPercent" : "InvalidWeight");
             return false;
         }
 
-        private bool TryGames(WpfTextBox field, out int value)
+        private bool TryGames(WpfTextBox field, out int value, bool showError = true)
         {
             if (int.TryParse(field.Text, out value) && value >= 0) return true;
-            ShowNumericError(field, "InvalidBattles");
+            if (showError) ShowNumericError(field, "InvalidBattles");
             return false;
         }
 
         private void ShowNumericError(WpfTextBox field, string messageKey)
         {
+            ClearNumericError();
             invalidField = field;
             var message = field.Name.StartsWith("TxtWeighted", StringComparison.Ordinal) ? WeightError : ThresholdError;
             message.Text = (string)FindResource(messageKey);
@@ -176,7 +189,7 @@ namespace ApeRadar
         {
             if (invalidField == null) return;
             invalidField.ClearValue(WpfTextBox.BorderBrushProperty);
-            invalidField.ToolTip = null;
+            invalidField.ClearValue(ToolTipProperty);
             invalidField = null;
             WeightError.Visibility = ThresholdError.Visibility = Visibility.Collapsed;
         }
@@ -186,10 +199,7 @@ namespace ApeRadar
             try
             {
                 ClearNumericError();
-                if (TryRate(TxtApeWinrateThreshold, out double ApeWinrateThreshold) &&
-                    TryRate(TxtUnicumWinrateThreshold, out double UnicumWinrateThreshold) &&
-                    TryGames(TxtApeBattleCountThreshold, out int ApeBattleCountThreshold) &&
-                    TryGames(TxtUnicumBattleCountThreshold, out int UnicumBattleCountThreshold) &&
+                if (TryThresholds(out var thresholds, showError: true) &&
                     TryRate(TxtWeightedWinrateAccountSoloWeightMultiplier, out double WeightedWinrateAccountSoloWeightMultiplier, 10000) &&
                     TryRate(TxtWeightedWinrateAccountDiv2WeightMultiplier, out double WeightedWinrateAccountDiv2WeightMultiplier, 10000) &&
                     TryRate(TxtWeightedWinrateAccountDiv3WeightMultiplier, out double WeightedWinrateAccountDiv3WeightMultiplier, 10000) &&
@@ -241,10 +251,10 @@ namespace ApeRadar
                     settingsDraft.Set(nameof(Properties.Settings.WgApplicationId), TxtWgApplicationId.Text.Trim());
                     settingsDraft.Set(nameof(Properties.Settings.YuyukoAPIPushEnabled), ChkBoxEnableYuyukoAPIPush.IsChecked ?? false);
                     settingsDraft.Set(nameof(Properties.Settings.DebugMode), ChkBoxEnableDebugMode.IsChecked ?? false);
-                    settingsDraft.Set(nameof(Properties.Settings.ApeWinrateThreshold), ApeWinrateThreshold);
-                    settingsDraft.Set(nameof(Properties.Settings.UnicumWinrateThreshold), UnicumWinrateThreshold);
-                    settingsDraft.Set(nameof(Properties.Settings.ApeBattleCountThreshold), ApeBattleCountThreshold);
-                    settingsDraft.Set(nameof(Properties.Settings.UnicumBattleCountThreshold), UnicumBattleCountThreshold);
+                    settingsDraft.Set(nameof(Properties.Settings.ApeWinrateThreshold), thresholds.LowPercent);
+                    settingsDraft.Set(nameof(Properties.Settings.UnicumWinrateThreshold), thresholds.HighPercent);
+                    settingsDraft.Set(nameof(Properties.Settings.ApeBattleCountThreshold), thresholds.LowGames);
+                    settingsDraft.Set(nameof(Properties.Settings.UnicumBattleCountThreshold), thresholds.HighGames);
                     settingsDraft.Set(nameof(Properties.Settings.WeightedWinrateAccountSoloWeightMultiplier), WeightedWinrateAccountSoloWeightMultiplier);
                     settingsDraft.Set(nameof(Properties.Settings.WeightedWinrateAccountDiv2WeightMultiplier), WeightedWinrateAccountDiv2WeightMultiplier);
                     settingsDraft.Set(nameof(Properties.Settings.WeightedWinrateAccountDiv3WeightMultiplier), WeightedWinrateAccountDiv3WeightMultiplier);
@@ -463,13 +473,14 @@ namespace ApeRadar
             settingsDraft = new SettingsDraft(Properties.Settings.Default);
             InitializeComponent();
             PlayerMenu.Attach(WatchListGrid, ApplyWatchAction);
-            InitializePreviews();
             Loaded += (_, _) => QueueNavigationFocus();
             if (initializeRuntime)
             {
                 LoadSettings();
                 AutoDetectGamePath();
             }
+            previewBattle = CreatePreviewBattle((string)FindResource("SamplePlayerNote"));
+            InitializePreviews();
             if (initializeRuntime || watchListPath != null) LoadWatchList();
             else RefreshWatchList();
         }
@@ -809,13 +820,18 @@ namespace ApeRadar
         {
             ComboBoxMainInterfaceStyle.SelectionChanged += (_, _) => UpdateSkillPreview();
             ComboBoxRosterPerformanceMetric.SelectionChanged += (_, _) => UpdateSkillPreview();
-            ComboBoxWinrateTypeSelect.SelectionChanged += (_, _) => UpdateSkillPreview();
+            ComboBoxWinrateTypeSelect.SelectionChanged += (_, _) =>
+            {
+                UpdateSkillPreview();
+                UpdateTextPreviews();
+            };
             ChkBoxShowPerformanceRosterColumn.Checked += (_, _) => UpdateSkillPreview();
             ChkBoxShowPerformanceRosterColumn.Unchecked += (_, _) => UpdateSkillPreview();
             ComboBoxSoftwareUpdateChannel.SelectionChanged += (_, _) => UpdateSoftwareUpdateStatus();
-            WinrateSettingsTab.AddHandler(WpfTextBox.TextChangedEvent, new TextChangedEventHandler((_, _) =>
+            WinrateSettingsTab.AddHandler(WpfTextBox.TextChangedEvent, new TextChangedEventHandler((_, e) =>
             {
-                ClearNumericError();
+                if (e.OriginalSource == invalidField || invalidField?.Name.StartsWith("TxtWeighted", StringComparison.Ordinal) == true)
+                    ClearNumericError();
                 UpdateTextPreviews();
             }));
             foreach (var editor in new[] { TxtOutputTextTemplateGeneralStatistics, TxtOutputTextTemplateParticularPlayerStatistics, TxtDelimiter })
@@ -844,46 +860,73 @@ namespace ApeRadar
             SkillPreviewValue.Text = visible ? $"{number}   ·   {FindResource(band)}" : (string)FindResource("HiddenSkillPreview");
         }
 
-        // Previews use fictional data only. Substitutions never write the draft to application settings.
+        private static Battlefield CreatePreviewBattle(string note)
+        {
+            static Player Sample(string name, string ship, string relation, double battles, double account,
+                double weighted, double pr, WatchStatus status = WatchStatus.NONE) =>
+                new(name, "1", Server.ASIA, status)
+                {
+                    ShipName = ship, Relation = relation, Battles = battles,
+                    AccountWinrate = account, WeightedWinrate = weighted, PR = pr
+                };
+
+            var self = Sample("Sora", "Yamato", "0", 5200, .602, .581, 1920);
+            self.ClanTag = "[SEA]";
+            self.ShipBattles = 165;
+            self.ShipWinrate = .576;
+            self.ShipAvgDmgPerBattle = 86400;
+            self.Note = note;
+            var hidden = Sample("Reef", "Hipper", "2", -1, -1, -1, -1);
+            hidden.IsHidden = true;
+            return new Battlefield(
+                [
+                    self,
+                    Sample("Echo", "Kongo", "1", 780, .46, .48, 870),
+                    Sample("Wave", "Mogami", "1", 2900, .59, .57, 1620, WatchStatus.POSITIVE)
+                ],
+                [
+                    Sample("Sky", "Fuso", "2", 240, .45, .43, 770, WatchStatus.NEGTIVE),
+                    Sample("Cloud", "Zao", "2", 6200, .61, .60, 1810),
+                    Sample("Rain", "Fuso", "2", 1400, .49, .51, 955, WatchStatus.CHEATER),
+                    hidden
+                ]);
+        }
+
         private void UpdateTextPreviews()
         {
-            string summary = TxtOutputTextTemplateGeneralStatistics.Text;
-            string delimiter = TxtDelimiter.Text.Length == 0 ? " " : TxtDelimiter.Text;
-            string Entry(string ship, string name) => ChkBoxShortMode.IsChecked == true ? ship : $"{ship}({name})";
-            string Rate(WpfTextBox field) => double.TryParse(field.Text, out double percent) && percent >= 0 && percent <= 100
-                ? (percent / 100).ToString("P1") : "—";
-            summary = summary.Replace("{ApeWinrateThreshold}", Rate(TxtApeWinrateThreshold))
-                .Replace("{UnicumWinrateThreshold}", Rate(TxtUnicumWinrateThreshold));
-            foreach (string team in new[] { "Ally", "Enemy" })
+            var team = TxtOutputTextTemplateGeneralStatistics.Text;
+            bool empty = string.IsNullOrWhiteSpace(team);
+            bool valid = TryThresholds(out var thresholds, showError: false);
+            GeneralStatisticsPreview.Text = empty ? (string)FindResource("TemplateEmptyHint")
+                : !valid ? (string)FindResource("PreviewThresholdError")
+                : TextUtils.FormatTeamSummary(previewBattle, new(team, TxtDelimiter.Text,
+                    ChkBoxShortMode.IsChecked == true, ChkBoxExcludeYourself.IsChecked == true,
+                    ComboBoxWinrateTypeSelect.SelectedIndex == 1, thresholds));
+            TeamPreviewAction.Visibility = empty || !valid ? Visibility.Visible : Visibility.Collapsed;
+            TeamPreviewAction.Content = FindResource(empty ? "UseSampleTemplate" : "CheckThresholds");
+
+            var player = TxtOutputTextTemplateParticularPlayerStatistics.Text;
+            bool blank = string.IsNullOrWhiteSpace(player);
+            ParticularPlayerStatisticsPreview.Text = blank ? (string)FindResource("TemplateEmptyHint")
+                : TextUtils.FormatPlayerSummary(previewBattle.Allies[0], player);
+            PlayerPreviewAction.Visibility = blank ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void PreviewAction_Click(object sender, RoutedEventArgs e)
+        {
+            bool team = sender == TeamPreviewAction;
+            var editor = team ? TxtOutputTextTemplateGeneralStatistics : TxtOutputTextTemplateParticularPlayerStatistics;
+            if (!string.IsNullOrWhiteSpace(editor.Text))
             {
-                bool ally = team == "Ally";
-                summary = summary.Replace("{" + team + "AvgAccountWinrate}", (ally ? .524 : .508).ToString("P2"))
-                    .Replace("{" + team + "AvgWeightedWinrate}", (ally ? .537 : .513).ToString("P2"))
-                    .Replace("{" + team + "AvgBattles}", (ally ? 6184.3 : 6264.8).ToString("F1"))
-                    .Replace("{" + team + "AvgPR}", ally ? "1470" : "1290");
-                foreach (string tag in new[] { "Ape", "Unicum", "Hidden", "PositiveWatch", "NegtiveWatch", "CheaterWatch" })
-                {
-                    string[] players = tag switch
-                    {
-                        "Ape" => new[] { ally ? Entry("Kongo", "Echo") : Entry("Fuso", "Sky") },
-                        "Unicum" when ally && ChkBoxExcludeYourself.IsChecked != true => new[] { Entry("Yamato", "Sora"), Entry("Mogami", "Wave") },
-                        "Unicum" => new[] { ally ? Entry("Mogami", "Wave") : Entry("Zao", "Cloud") },
-                        "Hidden" when !ally => new[] { Entry("Hipper", "Reef") },
-                        "PositiveWatch" when ally => new[] { Entry("Mogami", "Wave") },
-                        _ => Array.Empty<string>()
-                    };
-                    string prefix = "{" + team + tag;
-                    summary = summary.Replace(prefix + "List}", players.Length == 0 ? (string)FindResource("StringNone") : string.Join(delimiter, players))
-                        .Replace(prefix + "Count}", players.Length.ToString());
-                }
+                if (team) TryThresholds(out _, showError: true);
+                return;
             }
-            GeneralStatisticsPreview.Text = TextUtils.SplitOutputText(summary);
-            ParticularPlayerStatisticsPreview.Text = TxtOutputTextTemplateParticularPlayerStatistics.Text
-                .Replace("{PlayerName}", "Sora").Replace("{ClanTag}", "[SEA]").Replace("{ShipName}", "Yamato")
-                .Replace("{AccountBattles}", "5200").Replace("{ShipBattles}", "165")
-                .Replace("{AccountWinrate}", .602.ToString("P2")).Replace("{WeightedWinrate}", .581.ToString("P2"))
-                .Replace("{ShipWinrate}", .576.ToString("P2")).Replace("{ShipAvgDmg}", "86400")
-                .Replace("{PR}", "1920").Replace("{Note}", (string)FindResource("SamplePlayerNote"));
+
+            editor.Text = team
+                ? $"{FindResource("ListItemAllyAvgAccountWinrate")} {{AllyAvgAccountWinrate}} · {FindResource("ListItemEnemyAvgAccountWinrate")} {{EnemyAvgAccountWinrate}}"
+                : $"{{PlayerName}} · {{ShipName}} · {FindResource("ListItemShipWinrate")} {{ShipWinrate}}";
+            editor.Focus();
+            editor.CaretIndex = editor.Text.Length;
         }
 
         private void WatchEdit_Click(object sender, RoutedEventArgs e)

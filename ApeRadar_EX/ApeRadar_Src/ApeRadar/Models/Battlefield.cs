@@ -53,7 +53,20 @@ namespace ApeRadar.Models
             var teams = playerList.ToLookup(p => p.Relation is "0" or "1");
             Allies = PlayerOrder.Sort(teams[true], p => p, 0, weighted).ToList();
             Enemies = PlayerOrder.Sort(teams[false], p => p, 0, weighted).ToList();
+            CalculateAverages();
+        }
 
+        // The settings preview supplies named ships and teams without querying the ship catalog.
+        internal Battlefield(List<Player> allies, List<Player> enemies)
+        {
+            BattleType = "";
+            Allies = allies;
+            Enemies = enemies;
+            CalculateAverages();
+        }
+
+        private void CalculateAverages()
+        {
             // Each metric has its own sample. Zero is a result, -1 denotes missing data.
             AllyAvgAccountWinrate = Allies.Average(p => p.VisibleWinrate(false)) ?? -1;
             EnemyAvgAccountWinrate = Enemies.Average(p => p.VisibleWinrate(false)) ?? -1;

@@ -561,11 +561,10 @@ public sealed class DashboardPresentationTests
 
     private static BattleDashboardViewModel CreateDashboard(params Player[] players)
     {
-        Battlefield battlefield = (Battlefield)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Battlefield));
-        battlefield.BattleType = "RandomBattle";
-        battlefield.BattleStartTime = DateTimeOffset.Now;
-        battlefield.Allies = players.Where(player => player.Relation is "0" or "1").ToList();
-        battlefield.Enemies = players.Where(player => player.Relation is not ("0" or "1")).ToList();
+        Battlefield battlefield = new(
+            players.Where(player => player.Relation is "0" or "1").ToList(),
+            players.Where(player => player.Relation is not ("0" or "1")).ToList())
+        { BattleType = "RandomBattle", BattleStartTime = DateTimeOffset.Now };
         BattleDashboardViewModel dashboard = new();
         dashboard.Update(battlefield, true, DashboardBattleMetadata.Empty);
         return dashboard;

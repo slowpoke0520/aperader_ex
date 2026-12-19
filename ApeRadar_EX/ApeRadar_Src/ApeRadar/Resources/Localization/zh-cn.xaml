@@ -392,6 +392,13 @@
     <system:String x:Key="AccountWeightsDescription">先按单排、双排和三排的权重计算账号胜率。</system:String>
     <system:String x:Key="ShipPercentWeight">单船胜率的最大权重（%）</system:String>
     <system:String x:Key="ShipWeightDescription">单船场次达到设定值后，单船胜率按最大权重计入。</system:String>
+    <system:String x:Key="TemplateEmptyHint">模板为空。可插入一个标签，或先用示例试试。</system:String>
+    <system:String x:Key="UseSampleTemplate">填入示例模板</system:String>
+    <system:String x:Key="PreviewThresholdError">暂时无法预览。请先修正胜率或场次。</system:String>
+    <system:String x:Key="CheckThresholds">检查胜率与场次</system:String>
+    <system:String x:Key="SummaryExclusionHint">只从友方名单和人数中排除自己。平均值仍按全队有效数据计算。</system:String>
+    <system:String x:Key="SummaryNamesHint">短名单只在同队有重名舰艇时附带昵称。主界面隐藏昵称后，摘要只显示船名。</system:String>
+    <system:String x:Key="OutputSampleMasked">输出预览 · 模拟数据　主界面已隐藏昵称和军团，备注按原文输出。</system:String>
     <system:String x:Key="OutputSampleTitle">输出预览 · 模拟数据</system:String>
     <system:String x:Key="SamplePlayerNote">配合默契</system:String>
     <system:String x:Key="InterfaceInUse">正在使用{0}</system:String>
@@ -532,15 +539,11 @@
     </ToolTip>
 
     <ToolTip x:Key="ToolTipGeneralStatistics">
-        <TextBlock>
-            此模板控制开始一场战斗或打开一个replay文件时，在右下角的输出文本框中生成的文本。
-        </TextBlock>
+        <TextBlock MaxWidth="350" TextWrapping="Wrap">在“图表与分析”中查看全场摘要。插入标签后，下方预览会随设置变化。</TextBlock>
     </ToolTip>
 
     <ToolTip x:Key="ToolTipParticularPlayerStatistics">
-        <TextBlock>
-            此模板控制复制一个特定玩家的战绩时（右键单击玩家 -> 复制玩家战绩）得到的文本。
-        </TextBlock>
+        <TextBlock MaxWidth="350" TextWrapping="Wrap">可在玩家详情中复制摘要，也可右键点击阵容中的玩家。手动填写的备注会原样输出。</TextBlock>
     </ToolTip>
 
     <ToolTip x:Key="ToolTipWatchList">
@@ -663,8 +666,8 @@
     <system:String x:Key="TierStatsLowTierBias">低级与高级战绩差异显著，详情请查看“屠幼”标签说明。</system:String>
     <system:String x:Key="BtnViewChangelog">查看更新日志</system:String>
     <system:String x:Key="TextViewChangelogHint">打开稳定版与开发版的更新说明</system:String>
-    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">仅当存在重复船时附带玩家名称</system:String>
-    <system:String x:Key="ChkBoxExcludeYourself">输出文本中排除自己</system:String>
+    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">同队有重复舰船时才显示昵称</system:String>
+    <system:String x:Key="ChkBoxExcludeYourself">名单和人数中排除自己</system:String>
     <system:String x:Key="ChkBoxUnlockOutputTextbox">解锁输出文本框</system:String>
     <system:String x:Key="ChkBoxAutoCopyOutputTextToClipboard">自动复制输出文本到剪贴板</system:String>
     <system:String x:Key="ChkBoxEnableYuyukoAPIPush">启用Yuyuko API推送服务（测试版）</system:String>
