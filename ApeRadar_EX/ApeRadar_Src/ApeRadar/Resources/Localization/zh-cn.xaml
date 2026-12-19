@@ -58,7 +58,7 @@
     <system:String x:Key="BtnHistory">对局历史</system:String>
     <system:String x:Key="MainSessionTitle">本次时段</system:String>
     <system:String x:Key="MainSessionBattles">场次</system:String>
-    <system:String x:Key="MainSessionOpenHint">点击打开个人提升中心</system:String>
+    <system:String x:Key="MainSessionOpenHint">查看本次时段的对局和同船对比</system:String>
     <system:String x:Key="RosterStateHidden">隐藏战绩</system:String>
     <system:String x:Key="RosterStateLoading">等待战绩数据</system:String>
     <system:String x:Key="HistoryWindowTitle">对局历史中心</system:String>
@@ -75,7 +75,6 @@
     <system:String x:Key="HistoryRecordedBattles">记录场次</system:String>
     <system:String x:Key="HistoryWinrate">胜率</system:String>
     <system:String x:Key="HistoryAverageDamage">场均伤害</system:String>
-    <system:String x:Key="HistoryCompleteness">数据完整率</system:String>
     <system:String x:Key="HistoryPrDataVersion">PR 数据版本：</system:String>
     <system:String x:Key="HistoryColumnTime">时间</system:String>
     <system:String x:Key="HistoryColumnMap">地图</system:String>
@@ -98,9 +97,6 @@
     <system:String x:Key="HistoryDamageDetailsHidden">这场对局的伤害分类属于实验性数据，当前已隐藏。可在“设置 → 高级”中开启显示。</system:String>
     <system:String x:Key="HistoryNoRoster">这场对局未保存阵容快照。</system:String>
     <system:String x:Key="HistorySourceCombined">API + Replay</system:String>
-    <system:String x:Key="HistorySourceReplayShort">Replay</system:String>
-    <system:String x:Key="HistorySourceIntervalShort">区间数据</system:String>
-    <system:String x:Key="HistorySourceMetadataShort">待补齐</system:String>
     <system:String x:Key="HistorySourceIntervalHint">这条数据包含 {0} 场的区间统计，不能作为单场成绩。</system:String>
     <system:String x:Key="SettingsSearch">搜索设置</system:String>
     <system:String x:Key="SettingsSearchHelp">Ctrl+F 搜索设置，按 ↑ ↓ 选择，回车定位，Esc 清空</system:String>
@@ -147,6 +143,7 @@
     <system:String x:Key="HistorySessionObservedResults">已记录结果</system:String>
     <system:String x:Key="HistorySampleNone">暂无本次时段数据</system:String>
     <system:String x:Key="HistorySampleNoneHint">完成一场随机战后，这里会开始记录本次时段。</system:String>
+    <system:String x:Key="HistoryKnownResults">已知结果 {0} / {1} 场</system:String>
     <system:String x:Key="HistorySampleVerySmall">样本很少（{0} 场）</system:String>
     <system:String x:Key="HistorySampleVerySmallHint">当前只展示实际结果，不判断趋势；至少 5 场后再观察短期表现。</system:String>
     <system:String x:Key="HistorySampleShort">短期样本（{0} 场）</system:String>
@@ -167,6 +164,7 @@
     <system:String x:Key="HistoryPlayer">玩家</system:String>
     <system:String x:Key="HistoryFavorite">收藏这场对局</system:String>
     <system:String x:Key="HistorySaveReview">保存复盘</system:String>
+    <system:String x:Key="HistorySessionStart">开始</system:String>
     <system:String x:Key="HistorySessionEnd">结束</system:String>
     <system:String x:Key="HistorySessionType">分组方式</system:String>
     <system:String x:Key="HistoryMergeSessions">合并所选时段</system:String>
@@ -181,8 +179,17 @@
     <system:String x:Key="HistorySessionEditFailed">无法调整时段：{0}</system:String>
     <system:String x:Key="HistorySessionManual">人工</system:String>
     <system:String x:Key="HistorySessionAutomatic">自动</system:String>
-    <system:String x:Key="HistoryInsightCollecting">同一舰船在本次时段至少需要 5 场、此前至少需要 20 场有效记录，才能生成可靠对比。目前正在积累数据。</system:String>
-    <system:String x:Key="HistoryInsightComparison">{0} · {1}：本次 {2:0.0}，历史 {3:0.0}（{4:+0.0%;-0.0%;0%}），样本 {5}/{6} 场。</system:String>
+    <system:String x:Key="HistorySessionCount">场次</system:String>
+    <system:String x:Key="HistorySessionRecords">本时段对局</system:String>
+    <system:String x:Key="HistorySessionCompare">同船对比</system:String>
+    <system:String x:Key="HistoryComparing">正在读取此前的同船对局…</system:String>
+    <system:String x:Key="HistoryComparisonHint">样本按“本时段 / 此前”排列，每个指标单独计数。此前为零时不计算变化率。</system:String>
+    <system:String x:Key="HistoryCompareMetric">指标</system:String>
+    <system:String x:Key="HistoryCompareCurrent">本时段</system:String>
+    <system:String x:Key="HistoryCompareEarlier">此前</system:String>
+    <system:String x:Key="HistoryCompareChange">变化</system:String>
+    <system:String x:Key="HistoryCompareSamples">样本</system:String>
+    <system:String x:Key="HistoryInsightCollecting">同一艘舰船的同一项指标，需要本时段至少 5 场、此前至少 20 场有效数据。</system:String>
     <system:String x:Key="HistoryInsightMetricDamage">场均伤害</system:String>
     <system:String x:Key="HistoryInsightMetricPR">平均 PR</system:String>
     <system:String x:Key="HistoryInsightMetricSurvival">生存率</system:String>
@@ -932,7 +939,8 @@
     <system:String x:Key="HistoryShowAllShips">清除舰船筛选</system:String>
     <system:String x:Key="HistoryShowAllDates">查看全部时间</system:String>
     <system:String x:Key="HistoryNoIntervals">当前筛选范围内没有 API 多场合计记录。</system:String>
-    <system:String x:Key="HistoryNoSessions">没有可管理的时段。</system:String>
+    <system:String x:Key="HistoryLoadingSessions">正在读取时段…</system:String>
+    <system:String x:Key="HistoryNoSessions">当前账号还没有时段记录。完成一场随机战后再刷新，或选择其他账号。</system:String>
     <system:String x:Key="HistoryMergeHint">按住 Ctrl 选择同服、同账号的两个或以上时段。</system:String>
     <system:String x:Key="HistorySplitHint">选一个时段，在其中选第二场或之后的对局。</system:String>
     <system:String x:Key="EncounterOutcomeCount">{0} 胜 {1} 负</system:String>
@@ -952,11 +960,13 @@
     <system:String x:Key="HistoryAggregatePr">综合 PR</system:String>
     <system:String x:Key="HistoryNoRecordsInRange">这个时间范围还没有对局记录。</system:String>
     <system:String x:Key="HistoryOpenBattleHint">点击对局或按 Enter 查看详情，按 Esc 返回原行</system:String>
-    <system:String x:Key="HistoryRecordManagement">记录管理</system:String>
     <system:String x:Key="HistoryApiIntervals">API 多场合计</system:String>
     <system:String x:Key="HistoryApiIntervalsHint">API 更新跨过多场时，只能得到合计。它们可能与已记录对局重叠，不累加到单场统计，也不拆分或推算单场成绩。</system:String>
     <system:String x:Key="HistoryIntervalPeriod">采集区间</system:String>
     <system:String x:Key="HistoryIntervalDamage">总伤害</system:String>
+    <system:String x:Key="HistoryBackToSessions">← 返回时段</system:String>
+    <system:String x:Key="HistorySessionDetailsHint">查看这场对局（Enter），按 Esc 返回时段</system:String>
+    <system:String x:Key="HistorySessionDetails">详情</system:String>
     <system:String x:Key="HistoryBackToRecords">← 返回列表</system:String>
     <system:String x:Key="HistoryBattlePosition">本页 {0} / {1}</system:String>
     <system:String x:Key="HistoryPreviousBattle">上一场</system:String>

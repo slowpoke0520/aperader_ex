@@ -127,8 +127,40 @@ public sealed class HistoryAnalysisTests
 
         IReadOnlyList<ImprovementInsight> result = insights.CreateInsights(current, new Dictionary<long, BattleAdvancedMetrics>(), baseline, new Dictionary<long, BattleAdvancedMetrics>(), false);
 
-        Assert.Contains(result, x => x.Metric.EndsWith("|Damage") && x.Kind == ImprovementInsightKind.Positive);
-        Assert.DoesNotContain(result, x => x.Metric == "CollectingData");
+        var damage = Assert.Single(result, x => x.Metric == "Damage");
+        Assert.Equal("Yamato", damage.ShipName);
+        Assert.Equal(ImprovementInsightKind.Positive, damage.Kind);
+        Assert.Equal(.1, damage.Change!.Value, 5);
+        Assert.Equal(5, damage.CurrentSampleCount);
+        Assert.Equal(20, damage.BaselineSampleCount);
+    }
+
+    [Fact]
+    public void Insights_RespectEachMetricsSamplesAndKeepZeroBaselinesWithoutInventingAPercentage()
+    {
+        ImprovementInsightService insights = new(service);
+        var current = Enumerable.Range(1, 5).Select(i => Complete(i, 1, 1000, 1, 1)).ToList();
+        var baseline = Enumerable.Range(100, 20).Select(i => Complete(i, 1, 0, 1, 1)).ToList();
+        var advanced = new Dictionary<long, BattleAdvancedMetrics>();
+        IReadOnlyList<ImprovementInsight> Compare() => insights.CreateInsights(current, advanced, baseline, advanced, false);
+        current[0].ShipName = "Ship | test";
+        current[0].Damage = null;
+        current.Add(Complete(50, 3, 4_000, 3, 1, BattleMetricSource.ApiMerged));
+        Assert.DoesNotContain(Compare(), x => x.Metric == "Damage");
+        current[0].Damage = 1_000;
+        baseline[0].Source = BattleMetricSource.MetadataOnly;
+        baseline.Add(current[0]);
+        Assert.DoesNotContain(Compare(), x => x.Metric == "Damage");
+        baseline[0].Source = BattleMetricSource.ApiExact;
+        var result = Assert.Single(Compare(), x => x.Metric == "Damage");
+        Assert.Equal("Ship | test", result.ShipName);
+        Assert.Equal(5, result.CurrentSampleCount);
+        Assert.Equal(20, result.BaselineSampleCount);
+        Assert.Null(result.Change);
+        Assert.Equal(ImprovementInsightKind.Information, result.Kind);
+        current[1].ShipId = "102";
+        Assert.Empty(ImprovementInsightService.ComparisonShips(current));
+        Assert.Empty(Compare());
     }
 
     private static BattleRecord Complete(long id, int count, long damage, double frags, double wins, BattleMetricSource source = BattleMetricSource.ApiExact) => new()

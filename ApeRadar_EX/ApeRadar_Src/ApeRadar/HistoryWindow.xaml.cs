@@ -80,6 +80,15 @@ namespace ApeRadar
         internal Action<SettingsDestination>? SettingsRequested { get; init; }
         internal void UseCurrentCoordinator() => viewModel.UseCoordinator(historyServices.Coordinator);
         internal void SetAccountContext(string server,string account) => viewModel.SetAccountContext(server,account);
+        internal void SelectSession(BattleSession? session)
+        {
+            if (session != null)
+            {
+                SetAccountContext(session.Server, session.AccountId);
+                viewModel.InitialSessionId = session.Id;
+            }
+            SessionsTab.IsSelected = true;
+        }
 
         private void OpenEncounters(object sender, RoutedEventArgs e)
         {
@@ -132,9 +141,10 @@ namespace ApeRadar
             if (viewModel.IsBusy) return;
             await RefreshOptionsAsync(async () =>
             {
-                await viewModel.InitializeAsync();
+                await viewModel.InitializeAsync(deferRecords: SessionsTab.IsSelected);
                 if (!IsLoaded) return;
                 ready = true;
+                await viewModel.ShowSessionsAsync(SessionsTab.IsSelected, SessionComparisonTab.IsSelected);
                 if (InitialBattleId is long id)
                 {
                     await viewModel.OpenBattleAsync(id);
@@ -254,7 +264,7 @@ namespace ApeRadar
             HistoryTabs.SelectedItem = ManagementTab;
         }
 
-        private void HistoryTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void HistoryTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!ready || !ReferenceEquals(e.Source,HistoryTabs)) return;
             if (HistoryTabs.SelectedIndex == 1 && !trendOwnsShip)
@@ -272,6 +282,13 @@ namespace ApeRadar
                 trendOwnsShip = false;
                 viewModel.SelectedShip = viewModel.Ships.FirstOrDefault(x => x.Value == recordsShip?.Value) ?? viewModel.Ships.FirstOrDefault();
             }
+            await RunSafeAsync(() => viewModel.ShowSessionsAsync(SessionsTab.IsSelected, SessionComparisonTab.IsSelected));
+        }
+
+        private async void SessionViews_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (ready && SessionsTab.IsSelected && ReferenceEquals(e.Source, SessionViews))
+                await RunSafeAsync(() => viewModel.ShowSessionsAsync(true, SessionComparisonTab.IsSelected));
         }
 
         private void HistoryWindow_KeyDown(object sender, KeyEventArgs e)
@@ -291,30 +308,46 @@ namespace ApeRadar
             }
             Dispatcher.InvokeAsync(() =>
             {
-                if (!IsLoaded || !RecordsGrid.IsVisible || viewModel.IsBattleDetailOpen) return;
-                if (viewModel.SelectedBattle is not { } row || !RecordsGrid.Items.Contains(row))
+                DataGrid grid = DetailGrid;
+                if (!IsLoaded || !grid.IsVisible || viewModel.IsBattleDetailOpen) return;
+                int index = BattleIndex;
+                if (index < 0)
                 {
-                    RecordsGrid.Focus();
+                    grid.Focus();
                     return;
                 }
-                RecordsGrid.SetCurrentValue(Selector.SelectedItemProperty, row);
-                RecordsGrid.ScrollIntoView(row, RecordTimeColumn);
-                RecordsGrid.CurrentCell = new DataGridCellInfo(row, RecordTimeColumn);
-                RecordsGrid.UpdateLayout();
-                if (RecordTimeColumn.GetCellContent(row)?.Parent is DataGridCell cell) cell.Focus();
-                else RecordsGrid.Focus();
+                object row = grid.Items[index];
+                var column = grid == SessionBattleGrid ? SessionTimeColumn : RecordTimeColumn;
+                grid.SetCurrentValue(Selector.SelectedItemProperty, row);
+                grid.ScrollIntoView(row, column);
+                grid.CurrentCell = new DataGridCellInfo(row, column);
+                grid.UpdateLayout();
+                if (column.GetCellContent(row)?.Parent is DataGridCell cell) cell.Focus();
+                else grid.Focus();
             }, DispatcherPriority.Loaded);
         }
 
         // Items follows WPF sorting and date groups. Rows retains the database order.
-        private int BattleIndex => viewModel.SelectedBattle is { } row ? RecordsGrid.Items.IndexOf(row) : -1;
+        private DataGrid DetailGrid => SessionsTab.IsSelected ? SessionBattleGrid : RecordsGrid;
+        private int BattleIndex
+        {
+            get
+            {
+                if (viewModel.SelectedBattle is not { } row) return -1;
+                var items = DetailGrid.Items;
+                // A refresh may have replaced the row while its detail was open.
+                for (int i = 0; i < items.Count; i++)
+                    if (items[i] is HistoryRowViewModel item && item.Battle.Id == row.Battle.Id) return i;
+                return -1;
+            }
+        }
 
         private void BattleSelectionChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (!viewModel.IsBattleDetailOpen ||
                 e.PropertyName is not (nameof(HistoryViewModel.SelectedBattle) or nameof(HistoryViewModel.IsBattleDetailOpen))) return;
             int index = BattleIndex;
-            int count = RecordsGrid.Items.Count;
+            int count = DetailGrid.Items.Count;
             PreviousBattleButton.IsEnabled = index > 0;
             NextBattleButton.IsEnabled = index >= 0 && index + 1 < count;
             BattlePosition.Text = index < 0 ? "" : string.Format((string)FindResource("HistoryBattlePosition"), index + 1, count);
@@ -331,8 +364,12 @@ namespace ApeRadar
         private void NavigateBattle(int step)
         {
             int index = BattleIndex;
-            if (index >= 0 && index + step >= 0 && index + step < RecordsGrid.Items.Count)
-                viewModel.SelectedBattle = (HistoryRowViewModel)RecordsGrid.Items[index + step];
+            if (index >= 0 && index + step >= 0 && index + step < DetailGrid.Items.Count)
+                viewModel.SelectedBattle = (HistoryRowViewModel)DetailGrid.Items[index + step];
+        }
+        private void SessionDetail_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { DataContext: HistoryRowViewModel row }) viewModel.SelectedBattle = row;
         }
         private async void DetailFavorite_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(() => viewModel.ToggleFavoriteAsync());
         private async void RowFavorite_Click(object sender, RoutedEventArgs e)
@@ -376,7 +413,7 @@ namespace ApeRadar
         private void RecordsGrid_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || e.OriginalSource is ButtonBase) return;
-            if ((RecordsGrid.CurrentItem ?? RecordsGrid.SelectedItem) is not HistoryRowViewModel row) return;
+            if (sender is not DataGrid grid || (grid.CurrentItem ?? grid.SelectedItem) is not HistoryRowViewModel row) return;
             e.Handled = true;
             if (!e.IsRepeat) viewModel.SelectedBattle = row;
         }
@@ -403,6 +440,11 @@ namespace ApeRadar
         {
             if (!ready) { await InitializeHistoryAsync(); return; }
             if (filterRefreshInProgress || viewModel.IsBusy) return;
+            if (SessionsTab.IsSelected && !viewModel.IsBattleDetailOpen)
+            {
+                if (viewModel.CanRefreshSessions) await RunSafeAsync(viewModel.LoadSessionsAsync);
+                return;
+            }
             await RefreshOptionsAsync(viewModel.RefreshAllAsync);
         }
         private async void RetryReplay_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RetryFailedReplaysAsync);

@@ -589,60 +589,35 @@ namespace ApeRadar.History
             else await AddOrUpdatePendingCheckAsync(check, cancellationToken);
         }
 
-        public async Task<IReadOnlyList<BattleSession>> GetSessionsAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<BattleSession>> GetSessionsAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default) =>
+            ReadSessionsAsync(server, accountId, latestOnly: false, cancellationToken);
+
+        public async Task<BattleSession?> GetLatestSessionAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default) =>
+            (await ReadSessionsAsync(server, accountId, latestOnly: true, cancellationToken)).FirstOrDefault();
+
+        private async Task<IReadOnlyList<BattleSession>> ReadSessionsAsync(string? server, string? accountId, bool latestOnly, CancellationToken token)
         {
-            await EnsureInitialized(cancellationToken);
-            List<BattleSession> sessions = new();
+            await EnsureInitialized(token);
             await using SqliteConnection connection = new(ConnectionString);
-            await connection.OpenAsync(cancellationToken);
+            await connection.OpenAsync(token);
             await using SqliteCommand command = connection.CreateCommand();
+            // Interval totals can overlap individual battles. Even the displayed time range must exclude them.
             command.CommandText = $"""
-                SELECT s.Id,s.Server,{FilterAccountId("s")} AS AccountId,s.AccountName,s.StartedAt,s.EndedAt,s.IsManual,
-                       COALESCE(SUM(MAX(1,b.BattleCount)),0) AS BattleCount
-                FROM BattleSessions s
-                LEFT JOIN Battles b ON b.SessionId=s.Id
-                WHERE ($server='' OR s.Server=$server) AND ($account='' OR {FilterAccountId("s")}=$account)
+                SELECT s.Id,s.Server,{FilterAccountId("s")} AS AccountId,s.AccountName,s.IsManual,
+                       MIN(Battles.StartedAt) AS StartedAt,MAX(Battles.StartedAt) AS EndedAt,COUNT(*) AS BattleCount
+                FROM BattleSessions s JOIN Battles ON Battles.SessionId=s.Id
+                WHERE {SingleBattleFilter} AND ($server='' OR s.Server=$server) AND ($account='' OR {FilterAccountId("s")}=$account)
                 GROUP BY s.Id
-                HAVING COUNT(b.Id)>0
-                ORDER BY s.StartedAt DESC
+                ORDER BY StartedAt DESC,s.Id DESC
+                LIMIT $limit
                 """;
             command.Parameters.AddWithValue("$server", server ?? "");
             command.Parameters.AddWithValue("$account", accountId ?? "");
-            await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken)) sessions.Add(ReadSession(reader));
+            command.Parameters.AddWithValue("$limit", latestOnly ? 1 : -1);
+            List<BattleSession> sessions = new();
+            await using SqliteDataReader reader = await command.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token)) sessions.Add(ReadSession(reader));
             return sessions;
-        }
-
-        public async Task<BattleSession?> GetLatestSessionAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default)
-        {
-            await EnsureInitialized(cancellationToken);
-            await using SqliteConnection connection = new(ConnectionString);
-            await connection.OpenAsync(cancellationToken);
-            await using SqliteCommand command = connection.CreateCommand();
-            List<string> predicates = new();
-            if (!string.IsNullOrWhiteSpace(server))
-            {
-                predicates.Add("s.Server=$server");
-                command.Parameters.AddWithValue("$server", server);
-            }
-            if (!string.IsNullOrWhiteSpace(accountId))
-            {
-                predicates.Add($"{FilterAccountId("s")}=$account");
-                command.Parameters.AddWithValue("$account", accountId);
-            }
-            string where = predicates.Count == 0 ? "" : "WHERE " + string.Join(" AND ", predicates);
-            command.CommandText = $"""
-                SELECT s.Id,s.Server,{FilterAccountId("s")} AS AccountId,s.AccountName,s.StartedAt,s.EndedAt,s.IsManual,
-                       COALESCE(SUM(MAX(1,b.BattleCount)),0) AS BattleCount
-                FROM BattleSessions s
-                INNER JOIN Battles b ON b.SessionId=s.Id
-                {where}
-                GROUP BY s.Id
-                ORDER BY s.StartedAt DESC
-                LIMIT 1
-                """;
-            await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
-            return await reader.ReadAsync(cancellationToken) ? ReadSession(reader) : null;
         }
 
         public async Task<IReadOnlyList<BattleRecord>> GetSessionBattlesAsync(long sessionId, CancellationToken cancellationToken = default)
@@ -652,7 +627,7 @@ namespace ApeRadar.History
             await using SqliteConnection connection = new(ConnectionString);
             await connection.OpenAsync(cancellationToken);
             await using SqliteCommand command = connection.CreateCommand();
-            command.CommandText = "SELECT * FROM Battles WHERE SessionId=$id ORDER BY StartedAt";
+            command.CommandText = $"SELECT * FROM Battles WHERE SessionId=$id AND {SingleBattleFilter} ORDER BY StartedAt,Id";
             command.Parameters.AddWithValue("$id", sessionId);
             await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken)) battles.Add(ReadBattle(reader));

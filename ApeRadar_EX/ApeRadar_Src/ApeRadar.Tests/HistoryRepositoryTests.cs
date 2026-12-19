@@ -62,6 +62,23 @@ public sealed class HistoryRepositoryTests : IDisposable
         Assert.Equal(3, result.BattleCount);
         Assert.Equal(2, result.WinCount);
         Assert.Equal(BattleResult.Unknown, result.Result);
+        Assert.Empty(await repository.GetSessionsAsync());
+        Assert.Null(await repository.GetLatestSessionAsync());
+        Assert.Empty(await repository.GetSessionBattlesAsync(result.SessionId!.Value));
+
+        BattleRecord single = CreateBattle();
+        single.BattleKey = "single-after-interval";
+        single.StartedAt = battle.StartedAt.AddMinutes(15);
+        long singleId = await repository.UpsertDraftAsync(single, [], null);
+        var session = Assert.Single(await repository.GetSessionsAsync());
+        Assert.Equal(result.SessionId, session.Id);
+        Assert.Equal(1, session.BattleCount);
+        Assert.Equal(single.StartedAt, session.StartedAt);
+        Assert.Equal(single.StartedAt, session.EndedAt);
+        Assert.Equal(session.Id, (await repository.GetLatestSessionAsync())!.Id);
+        Assert.Equal(singleId, Assert.Single(await repository.GetSessionBattlesAsync(session.Id)).Id);
+        Assert.Equal(3, Assert.Single(await repository.GetApiIntervalsAsync(new HistoryQuery())).BattleCount);
+        Assert.Equal(2, await repository.CountBattlesAsync(new HistoryQuery()));
     }
 
     [Fact]

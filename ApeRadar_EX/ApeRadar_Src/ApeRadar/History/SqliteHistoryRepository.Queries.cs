@@ -110,11 +110,13 @@ namespace ApeRadar.History
             return "ShipId IN (SELECT value FROM json_each($matchingShips))";
         }
 
+        private static readonly string SingleBattleFilter = $"Battles.BattleCount=1 AND Battles.Source<>{(int)BattleMetricSource.ApiMerged}";
+
         private static void AppendBattleFilters(SqliteCommand command, StringBuilder sql, HistoryQuery query)
         {
             List<string> predicates = new();
             if (query.MatchingShipIds != null) predicates.Add(ShipCategoryPredicate(command, query.MatchingShipIds));
-            if (query.SingleBattlesOnly) predicates.Add("BattleCount=1 AND Source<>3");
+            if (query.SingleBattlesOnly) predicates.Add(SingleBattleFilter);
             if (query.FavoritesOnly) predicates.Add("EXISTS(SELECT 1 FROM BattleReviews r WHERE r.BattleId=Battles.Id AND r.IsFavorite=1)");
             if (!string.IsNullOrWhiteSpace(query.Server))
             {

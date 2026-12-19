@@ -167,6 +167,7 @@ namespace ApeRadar.ViewModels
             await FlushReviewDraftsAsync();
             await repository.SetBattleFavoriteAsync(row.Battle.Id,favorite);
             row.SetFavorite(favorite);
+            OtherRecordRow(row)?.SetFavorite(favorite);
             if (loadedBattleReview?.BattleId==row.Battle.Id)
             {
                 IsFavorite=favorite;
@@ -174,6 +175,10 @@ namespace ApeRadar.ViewModels
             }
             if (reviewDrafts.TryGetValue(row.Battle.Id,out BattleReview? draft)) draft.IsFavorite=favorite;
         }
+
+        // A session row and the paged list can display the same battle.
+        private HistoryRowViewModel? OtherRecordRow(HistoryRowViewModel row) =>
+            Rows.FirstOrDefault(x => x.Battle.Id == row.Battle.Id && !ReferenceEquals(x, row));
 
         public void AddCustomReviewTag()
         {

@@ -104,6 +104,7 @@ public sealed partial class HistoryWindowSmokeTests
     {
         ValidateHistoryRecovery(language);
         ValidateResultChecks(language);
+        ValidateSessionBrowser(language);
         bool previousShipTypeIconSetting = ApeRadar.Properties.Settings.Default.ShowShipTypeIcon;
         ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = true;
         HistoryAnalysisService historyAnalysis = new();
@@ -137,9 +138,14 @@ public sealed partial class HistoryWindowSmokeTests
             examples[1].WinCount = null;
             foreach (BattleRecord example in examples)
                 viewModel.Rows.Add(new HistoryRowViewModel(example, null, null, null));
-            viewModel.ApplyCurrentSession(CreateOneBattleSession());
+            var overview = new SessionOverview(new HistorySummary { RecordedBattles = 1, Winrate = 1, ResultSampleCount = 1 });
             Assert.Equal(HistorySampleTier.VerySmall, HistoryViewModel.ClassifySample(1));
-            Assert.DoesNotContain("100", viewModel.CurrentSessionWinrateText, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(window.FindResource("HistorySessionObservedResults"), overview.ResultLabel);
+            Assert.DoesNotContain("100", overview.Result, StringComparison.OrdinalIgnoreCase);
+            var pending = new SessionOverview(new HistorySummary { RecordedBattles = 8, Winrate = 1, ResultSampleCount = 1 });
+            Assert.Equal(string.Format((string)window.FindResource("HistoryKnownResults"), 1, 8), pending.Sample);
+            Assert.Equal(window.FindResource("HistorySessionObservedResults"), pending.ResultLabel);
+            Assert.Equal(string.Format((string)window.FindResource("HistorySessionSmallResultFormat"), 1, 0, 7), pending.Result);
             window.Show();
             Assert.IsType<TabItem>(window.FindName("ManagementTab")).Visibility = Visibility.Visible;
             foreach ((double width, double height) in new[] { (860d, 620d), (1000d, 700d), (1180d, 760d) })
@@ -154,7 +160,10 @@ public sealed partial class HistoryWindowSmokeTests
                     AssertChildrenDoNotOverlap(window, Assert.IsAssignableFrom<Panel>(window.FindName("HistoryFilters")));
                     AssertChildrenDoNotOverlap(window, Assert.IsAssignableFrom<Panel>(window.FindName("HistoryFooterButtons")));
                     AssertChildrenDoNotOverlap(window, Assert.IsAssignableFrom<Panel>(window.FindName("TrendSummaryCards")));
-                    foreach (ComboBox combo in FindVisualChildren<ComboBox>(window).Where(c => c.SelectedItem != null))
+                    Assert.Equal(!window.SessionsTab.IsSelected, window.HistoryFilters.IsVisible);
+                    Assert.Equal(!window.SessionsTab.IsSelected, window.ClearHistoryFilters.IsVisible);
+                    Assert.Equal(!window.SessionsTab.IsSelected, window.TrendSummaryCards.IsVisible);
+                    foreach (ComboBox combo in FindVisualChildren<ComboBox>(window).Where(c => c.IsVisible && c.SelectedItem != null))
                         AssertSelectorText(combo);
                     SaveSnapshotIfRequested(window, language, width, height, tab);
                     if (tab == 0) ValidateRecordDetails(window, viewModel, language);
@@ -2334,13 +2343,14 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.Equal(Visibility.Collapsed, view.AnalysisDrawer.Visibility);
             Assert.True(view.AnalysisNavButton.IsKeyboardFocused);
 
-            int historyRequests = 0;
-            view.HistoryRequested += (_, _) => historyRequests++;
+            List<bool> sessionRequests = [];
+            view.HistoryRequested += sessionRequests.Add;
             Assert.True(view.SessionCard.Focusable);
             Assert.NotEmpty(System.Windows.Automation.AutomationProperties.GetName(view.SessionCard));
             view.SessionCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             view.CompactSessionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(2, historyRequests);
+            view.HistoryNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal([true, true, false], sessionRequests);
         }
         finally { host.Close(); }
     }
@@ -2388,34 +2398,6 @@ public sealed partial class HistoryWindowSmokeTests
                 : LogicalTreeHelper.GetParent(current);
         }
         return null;
-    }
-
-    private static SessionSummary CreateOneBattleSession()
-    {
-        BattleRecord battle = new()
-        {
-            Id = 1,
-            BattleKey = "ui-sample",
-            StartedAt = DateTimeOffset.Now,
-            Server = "ASIA",
-            AccountId = "1",
-            AccountName = "Sample",
-            ShipId = "101",
-            ShipName = "Yamato",
-            ShipType = "Battleship",
-            BattleCount = 1,
-            Result = BattleResult.Win,
-            WinCount = 1,
-            Damage = 100_000,
-            Frags = 1,
-            Completeness = BattleCompleteness.Complete
-        };
-        return new SessionSummary
-        {
-            Session = new BattleSession { Id = 1, StartedAt = battle.StartedAt, EndedAt = battle.StartedAt, AccountName = battle.AccountName, BattleCount = 1 },
-            Battles = new[] { battle },
-            Metrics = new HistorySummary { RecordedBattles = 1, EffectiveBattles = 1, Winrate = 1, AverageDamage = 100_000, AverageFrags = 1, AveragePr = 1_500, CompletenessRate = 1 }
-        };
     }
 
     private static void ValidatePressFeedback(Button button, string language)

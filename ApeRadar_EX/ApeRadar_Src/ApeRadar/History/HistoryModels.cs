@@ -277,13 +277,19 @@ namespace ApeRadar.History
 
     internal sealed class ImprovementInsight
     {
-        public ImprovementInsightKind Kind { get; init; }
+        public string ShipName { get; init; } = "";
         public string Metric { get; init; } = "";
         public double CurrentValue { get; init; }
         public double BaselineValue { get; init; }
         public int CurrentSampleCount { get; init; }
         public int BaselineSampleCount { get; init; }
-        public string Message { get; init; } = "";
+        public double? Change => BaselineValue == 0 ? null : (CurrentValue - BaselineValue) / Math.Abs(BaselineValue);
+        public ImprovementInsightKind Kind => Change switch
+        {
+            >= .05 => ImprovementInsightKind.Positive,
+            <= -.05 => ImprovementInsightKind.Attention,
+            _ => ImprovementInsightKind.Information
+        };
     }
 
     internal sealed class HistoryTrendPoint
