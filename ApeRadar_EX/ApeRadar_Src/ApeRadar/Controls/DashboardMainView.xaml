@@ -161,6 +161,35 @@
             <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
             <Setter Property="EnableRowVirtualization" Value="True"/>
             <Setter Property="EnableColumnVirtualization" Value="True"/>
+            <Style.Triggers>
+                <Trigger Property="HasItems" Value="False">
+                    <Setter Property="Visibility" Value="Hidden"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EmptyTeam" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="10,0">
+                            <TextBlock Text="{Binding Message}" FontSize="13" TextAlignment="Center"
+                                       TextWrapping="Wrap" Foreground="#465B73" AutomationProperties.LiveSetting="Polite"/>
+                            <Button x:Name="ShowTeam" Content="{DynamicResource DashboardShowTeam}"
+                                    Visibility="{Binding CanShowAll, Converter={StaticResource BoolToVisibility}}"
+                                    Margin="0,10,0,0" Padding="14,0" HorizontalAlignment="Center"
+                                    MinHeight="28" Height="28" FontSize="12"
+                                    Style="{StaticResource PrimaryButtonStyle}" Click="ShowTeam_Click"
+                                    ToolTip="{DynamicResource DashboardResetHint}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Content" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="RosterRowStyle" TargetType="DataGridRow">
             <Style.Triggers>
@@ -649,8 +678,13 @@
                 </Grid>
 
                 <Grid x:Name="RosterTeamsGrid" Grid.Row="3" Margin="0,4,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Style="{StaticResource Card}" BorderBrush="#DAE3EF" BorderThickness="1" ClipToBounds="True"><Grid><Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                        <Border Background="{StaticResource DashboardAllySurface}" BorderBrush="#DCE8FA" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0"><Grid Margin="10,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border BorderBrush="{StaticResource DashboardBlue}" BorderThickness="3,0,0,0" Margin="0,8" Padding="8,0,0,0"><TextBlock Foreground="{StaticResource DashboardBlue}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"><Run Text="{DynamicResource LabelAllies}"/><Run Text=" ("/><Run Text="{Binding AllyTotalCount, Mode=OneWay}"/><Run Text=")"/></TextBlock></Border><StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Button x:Name="AllyAll" Tag="Ally:All" Style="{StaticResource FilterButtonActive}" Click="Filter_Click"/><Button x:Name="AllyMarked" Tag="Ally:Marked" Style="{StaticResource FilterButton}" Click="Filter_Click"/><Button x:Name="AllyLow" Tag="Ally:LowSample" Style="{StaticResource FilterButton}" Click="Filter_Click"/><Button x:Name="AllyAnomaly" Tag="Ally:Anomaly" Style="{StaticResource FilterButton}" Click="Filter_Click"/></StackPanel></Grid></Border>
+                    <Border x:Name="AllyTeam" Grid.Column="0" Style="{StaticResource Card}" BorderBrush="#DAE3EF" BorderThickness="1" ClipToBounds="True"><Grid><Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Border Background="{StaticResource DashboardAllySurface}" BorderBrush="#DCE8FA" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0"><Grid Margin="10,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border BorderBrush="{StaticResource DashboardBlue}" BorderThickness="3,0,0,0" Margin="0,8" Padding="8,0,0,0"><TextBlock Foreground="{StaticResource DashboardBlue}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"><Run Text="{DynamicResource LabelAllies}"/><Run Text=" ("/><Run Text="{Binding AllyTotalCount, Mode=OneWay}"/><Run Text=")"/></TextBlock></Border><StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="AllyAll" Click="Filter_Click"/>
+                                <Button x:Name="AllyMarked" Click="Filter_Click"/>
+                                <Button x:Name="AllyLow" Click="Filter_Click"/>
+                                <Button x:Name="AllyAnomaly" Click="Filter_Click"/>
+                            </StackPanel></Grid></Border>
                         <DataGrid x:Name="AlliesGrid" Grid.Row="1" Style="{StaticResource RosterGrid}" RowStyle="{StaticResource RosterRowStyle}" ItemsSource="{Binding Allies}">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="{DynamicResource DashboardColumnPlayer}" CellTemplate="{StaticResource PlayerTemplate}" Width="*" MinWidth="136"/>
@@ -660,9 +694,15 @@
                                 <DataGridTemplateColumn x:Name="AllyPerformanceColumn" Header="{DynamicResource DashboardColumnPerformance}" CellTemplate="{StaticResource PerformanceTemplate}" CellStyle="{StaticResource DashboardMetricCell}" HeaderStyle="{StaticResource DashboardMetricHeader}" Width="86" MinWidth="86"/>
                             </DataGrid.Columns>
                         </DataGrid>
+                        <ContentControl Grid.Row="1" Style="{StaticResource EmptyTeam}" Content="{Binding AllyHint}"/>
                     </Grid></Border>
-                    <Border Grid.Column="2" Style="{StaticResource Card}" BorderBrush="#DAE3EF" BorderThickness="1" ClipToBounds="True"><Grid><Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                        <Border Background="{StaticResource DashboardEnemySurface}" BorderBrush="#F0DDE3" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0"><Grid Margin="10,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border BorderBrush="{StaticResource DashboardRed}" BorderThickness="3,0,0,0" Margin="0,8" Padding="8,0,0,0"><TextBlock Foreground="{StaticResource DashboardRed}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"><Run Text="{DynamicResource LabelEnemies}"/><Run Text=" ("/><Run Text="{Binding EnemyTotalCount, Mode=OneWay}"/><Run Text=")"/></TextBlock></Border><StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Button x:Name="EnemyAll" Tag="Enemy:All" Style="{StaticResource FilterButtonActive}" Click="Filter_Click"/><Button x:Name="EnemyMarked" Tag="Enemy:Marked" Style="{StaticResource FilterButton}" Click="Filter_Click"/><Button x:Name="EnemyLow" Tag="Enemy:LowSample" Style="{StaticResource FilterButton}" Click="Filter_Click"/><Button x:Name="EnemyAnomaly" Tag="Enemy:Anomaly" Style="{StaticResource FilterButton}" Click="Filter_Click"/></StackPanel></Grid></Border>
+                    <Border x:Name="EnemyTeam" Grid.Column="2" Style="{StaticResource Card}" BorderBrush="#DAE3EF" BorderThickness="1" ClipToBounds="True"><Grid><Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Border Background="{StaticResource DashboardEnemySurface}" BorderBrush="#F0DDE3" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0"><Grid Margin="10,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border BorderBrush="{StaticResource DashboardRed}" BorderThickness="3,0,0,0" Margin="0,8" Padding="8,0,0,0"><TextBlock Foreground="{StaticResource DashboardRed}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"><Run Text="{DynamicResource LabelEnemies}"/><Run Text=" ("/><Run Text="{Binding EnemyTotalCount, Mode=OneWay}"/><Run Text=")"/></TextBlock></Border><StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="EnemyAll" Click="Filter_Click"/>
+                                <Button x:Name="EnemyMarked" Click="Filter_Click"/>
+                                <Button x:Name="EnemyLow" Click="Filter_Click"/>
+                                <Button x:Name="EnemyAnomaly" Click="Filter_Click"/>
+                            </StackPanel></Grid></Border>
                         <DataGrid x:Name="EnemiesGrid" Grid.Row="1" Style="{StaticResource RosterGrid}" RowStyle="{StaticResource RosterRowStyle}" ItemsSource="{Binding Enemies}">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="{DynamicResource DashboardColumnPlayer}" CellTemplate="{StaticResource PlayerTemplate}" Width="*" MinWidth="136"/>
@@ -672,6 +712,7 @@
                                 <DataGridTemplateColumn x:Name="EnemyPerformanceColumn" Header="{DynamicResource DashboardColumnPerformance}" CellTemplate="{StaticResource PerformanceTemplate}" CellStyle="{StaticResource DashboardMetricCell}" HeaderStyle="{StaticResource DashboardMetricHeader}" Width="86" MinWidth="86"/>
                             </DataGrid.Columns>
                         </DataGrid>
+                        <ContentControl Grid.Row="1" Style="{StaticResource EmptyTeam}" Content="{Binding EnemyHint}"/>
                     </Grid></Border>
                 </Grid>
 

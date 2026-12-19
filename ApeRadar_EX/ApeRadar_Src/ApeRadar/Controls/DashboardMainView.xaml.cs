@@ -164,9 +164,8 @@ namespace ApeRadar.Controls
                 ClosePlayerDetail();
                 UpdateFilterLabels();
             }
-            if (e.PropertyName is nameof(BattleDashboardViewModel.AllyFilter) or nameof(BattleDashboardViewModel.EnemyFilter)
-                && sender is BattleDashboardViewModel dashboard)
-                UpdateFilterStyles(dashboard);
+            if (e.PropertyName is nameof(BattleDashboardViewModel.AllyFilter) or nameof(BattleDashboardViewModel.EnemyFilter))
+                UpdateFilterLabels();
         }
 
         private void UpdateCompactMetricWidths()
@@ -201,44 +200,41 @@ namespace ApeRadar.Controls
         private void UpdateFilterLabels()
         {
             if (DataContext is not BattleDashboardViewModel dashboard) return;
-            SetFilterLabel(AllyAll, "DashboardFilterAll", "All", "•", dashboard.AllyTotalCount);
-            SetFilterLabel(AllyMarked, "DashboardFilterMarked", "Marked", "★", dashboard.AllyMarkedCount);
-            SetFilterLabel(AllyLow, "DashboardFilterLowSample", "Low", "↓", dashboard.AllyLowSampleCount);
-            SetFilterLabel(AllyAnomaly, "DashboardFilterAnomaly", "Issues", "!", dashboard.AllyAnomalyCount);
-            SetFilterLabel(EnemyAll, "DashboardFilterAll", "All", "•", dashboard.EnemyTotalCount);
-            SetFilterLabel(EnemyMarked, "DashboardFilterMarked", "Marked", "★", dashboard.EnemyMarkedCount);
-            SetFilterLabel(EnemyLow, "DashboardFilterLowSample", "Low", "↓", dashboard.EnemyLowSampleCount);
-            SetFilterLabel(EnemyAnomaly, "DashboardFilterAnomaly", "Issues", "!", dashboard.EnemyAnomalyCount);
-            UpdateFilterStyles(dashboard);
-        }
 
-        private void SetFilterLabel(Button button, string key, string fallback, string glyph, int? count)
-        {
-            string value = count?.ToString() ?? "—";
-            string label = $"{Find(key, fallback)} {value}";
-            button.IsEnabled = count.HasValue;
-            ToolTipService.SetShowOnDisabled(button, true);
-            button.ToolTip = count.HasValue ? label : FindResource("WatchRetryBeforeEditing");
-            System.Windows.Automation.AutomationProperties.SetName(button, label);
-            button.MinWidth = AlliesGrid.ActualWidth < 340 ? 32 : 48;
-            button.Padding = new Thickness(AlliesGrid.ActualWidth < 340 ? 3 : 5, 0, AlliesGrid.ActualWidth < 340 ? 3 : 5, 0);
-            button.Content = AlliesGrid.ActualWidth < 440 ? $"{glyph}{value}" : label;
-        }
+            void Pair(Button ally, Button enemy, DashboardRosterFilter filter, string labelKey, string glyph)
+            {
+                string label = (string)FindResource(labelKey);
+                Configure(ally, true, filter, label, glyph);
+                Configure(enemy, false, filter, label, glyph);
+            }
 
-        private void UpdateFilterStyles(BattleDashboardViewModel dashboard)
-        {
-            SetFilterStyle(AllyAll, dashboard.AllyFilter == DashboardRosterFilter.All);
-            SetFilterStyle(AllyMarked, dashboard.AllyFilter == DashboardRosterFilter.Marked);
-            SetFilterStyle(AllyLow, dashboard.AllyFilter == DashboardRosterFilter.LowSample);
-            SetFilterStyle(AllyAnomaly, dashboard.AllyFilter == DashboardRosterFilter.Anomaly);
-            SetFilterStyle(EnemyAll, dashboard.EnemyFilter == DashboardRosterFilter.All);
-            SetFilterStyle(EnemyMarked, dashboard.EnemyFilter == DashboardRosterFilter.Marked);
-            SetFilterStyle(EnemyLow, dashboard.EnemyFilter == DashboardRosterFilter.LowSample);
-            SetFilterStyle(EnemyAnomaly, dashboard.EnemyFilter == DashboardRosterFilter.Anomaly);
-        }
+            void Configure(Button button, bool ally, DashboardRosterFilter filter, string label, string glyph)
+            {
+                bool active = (ally ? dashboard.AllyFilter : dashboard.EnemyFilter) == filter;
+                int? count = dashboard.FilterCount(ally, filter);
+                bool unavailable = filter == DashboardRosterFilter.Marked && !count.HasValue;
+                string value = count?.ToString() ?? (unavailable ? "—" : "…");
+                string title = $"{label} {value}";
+                double width = (ally ? AlliesGrid : EnemiesGrid).ActualWidth;
+                button.Tag = filter;
+                button.IsEnabled = !unavailable;
+                button.Style = (Style)FindResource(active ? "FilterButtonActive" : "FilterButton");
+                ToolTipService.SetShowOnDisabled(button, true);
+                button.ToolTip = unavailable ? FindResource("WatchRetryBeforeEditing")
+                    : active && filter != DashboardRosterFilter.All ? $"{title}\n{FindResource("DashboardResetHint")}"
+                    : count.HasValue ? title : $"{label} · {FindResource("RosterStateLoading")}";
+                System.Windows.Automation.AutomationProperties.SetName(button, title);
+                button.MinWidth = width < 340 ? 32 : 48;
+                double padding = width < 340 ? 3 : 5;
+                button.Padding = new Thickness(padding, 0, padding, 0);
+                button.Content = width < 440 ? $"{glyph}{value}" : title;
+            }
 
-        private void SetFilterStyle(Button button, bool active) =>
-            button.Style = (Style)FindResource(active ? "FilterButtonActive" : "FilterButton");
+            Pair(AllyAll, EnemyAll, DashboardRosterFilter.All, "DashboardFilterAll", "•");
+            Pair(AllyMarked, EnemyMarked, DashboardRosterFilter.Marked, "DashboardFilterMarked", "★");
+            Pair(AllyLow, EnemyLow, DashboardRosterFilter.LowSample, "DashboardFilterLowSample", "↓");
+            Pair(AllyAnomaly, EnemyAnomaly, DashboardRosterFilter.Anomaly, "DashboardFilterAnomaly", "!");
+        }
 
         private void UpdateResponsiveLayout()
         {
@@ -321,11 +317,23 @@ namespace ApeRadar.Controls
 
         private void Filter_Click(object sender, RoutedEventArgs e)
         {
-            if (DataContext is not BattleDashboardViewModel dashboard || sender is not Button { Tag: string tag }) return;
-            string[] parts = tag.Split(':');
-            if (parts.Length != 2 || !Enum.TryParse(parts[1], out DashboardRosterFilter filter)) return;
-            dashboard.SetFilter(string.Equals(parts[0], "Ally", StringComparison.OrdinalIgnoreCase), filter);
+            if (DataContext is not BattleDashboardViewModel dashboard ||
+                sender is not Button { Tag: DashboardRosterFilter filter } button) return;
             ClosePlayerDetail();
+            dashboard.SetFilter(AllyTeam.IsAncestorOf(button), filter);
+        }
+
+        private void ShowTeam_Click(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is BattleDashboardViewModel dashboard && sender is Button button)
+                ShowAll(dashboard, AllyTeam.IsAncestorOf(button));
+        }
+
+        private void ShowAll(BattleDashboardViewModel dashboard, bool ally)
+        {
+            ClosePlayerDetail();
+            dashboard.SetFilter(ally, DashboardRosterFilter.All);
+            (ally ? AllyAll : EnemyAll).Focus();
         }
 
         private void Context_Click(object sender, RoutedEventArgs e)
@@ -437,6 +445,13 @@ namespace ApeRadar.Controls
             {
                 SetAnalysisOpen(false);
                 AnalysisNavButton.Focus();
+                e.Handled = true;
+            }
+            else if (DataContext is BattleDashboardViewModel dashboard &&
+                ((AllyTeam.IsKeyboardFocusWithin && dashboard.AllyFilter != DashboardRosterFilter.All) ||
+                 (EnemyTeam.IsKeyboardFocusWithin && dashboard.EnemyFilter != DashboardRosterFilter.All)))
+            {
+                ShowAll(dashboard, AllyTeam.IsKeyboardFocusWithin);
                 e.Handled = true;
             }
         }

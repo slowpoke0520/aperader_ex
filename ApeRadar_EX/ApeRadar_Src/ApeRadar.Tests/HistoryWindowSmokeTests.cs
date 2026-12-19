@@ -1096,6 +1096,7 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.True(window.DashboardView.AlliesGrid.ActualWidth > 0);
             Assert.True(window.DashboardView.EnemiesGrid.ActualWidth > 0);
             SaveWindowSnapshot(window, $"dashboard-{language}-1040x680.png");
+            ValidateTeamFilters(window, battlefield, language);
             ValidateDashboardScaling(window, language);
             SetDashboardViewport(window, 1280, 720);
             players[0].Name = "A_long_player_name_for_real_layout_validation_12345";
