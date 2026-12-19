@@ -253,10 +253,9 @@ internal static class NoteTagsLayoutAssertions
             }
             else
             {
-                RosterPresentationService presentation = new();
                 RosterPresentationOptions options = RosterPresentationOptions.FromCurrentSettings();
-                allies.ItemsSource = presentation.CreateRows(players.Take(12), options);
-                enemies.ItemsSource = presentation.CreateRows(players.Skip(12), options);
+                allies.ItemsSource = RosterPresentationService.CreateRows(players.Take(12), options);
+                enemies.ItemsSource = RosterPresentationService.CreateRows(players.Skip(12), options);
             }
             Layout(window);
         }

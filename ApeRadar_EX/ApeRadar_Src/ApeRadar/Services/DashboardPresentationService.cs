@@ -7,53 +7,14 @@ using System.Windows;
 
 namespace ApeRadar.Services
 {
-    internal sealed record DashboardPresentationSnapshot(
-        IReadOnlyList<DashboardPlayerRowViewModel> Allies,
-        IReadOnlyList<DashboardPlayerRowViewModel> Enemies,
-        DashboardSummary Summary);
-
-    internal interface IDashboardPresentationService
+    internal static class DashboardPresentationService
     {
-        DashboardPresentationSnapshot Create(
-            Battlefield battlefield,
-            DashboardRosterContext context,
-            bool loadCompleted,
-            int sortMode);
-    }
+        internal static List<DashboardPlayerRowViewModel> CreateRows(
+            IEnumerable<Player> players, RosterPresentationOptions options, DashboardRosterContext context, bool completed) =>
+            players.Select(player => new DashboardPlayerRowViewModel(
+                RosterPresentationService.CreateRow(player, options), context, completed)).ToList();
 
-    internal sealed class DashboardPresentationService : IDashboardPresentationService
-    {
-        private readonly IRosterPresentationService rosterPresentationService;
-
-        public DashboardPresentationService(IRosterPresentationService? rosterPresentationService = null)
-        {
-            this.rosterPresentationService = rosterPresentationService ?? new RosterPresentationService();
-        }
-
-        public DashboardPresentationSnapshot Create(
-            Battlefield battlefield,
-            DashboardRosterContext context,
-            bool loadCompleted,
-            int sortMode)
-        {
-            RosterPresentationOptions options = RosterPresentationOptions.FromCurrentSettings();
-            IReadOnlyList<DashboardPlayerRowViewModel> allies = CreateRows(battlefield.Allies, options, context, loadCompleted, sortMode);
-            IReadOnlyList<DashboardPlayerRowViewModel> enemies = CreateRows(battlefield.Enemies, options, context, loadCompleted, sortMode);
-            return new(allies, enemies, BuildSummary(allies, enemies, context));
-        }
-
-        private IReadOnlyList<DashboardPlayerRowViewModel> CreateRows(
-            IEnumerable<Player> players,
-            RosterPresentationOptions options,
-            DashboardRosterContext context,
-            bool loadCompleted,
-            int sortMode)
-        {
-            var baseRows = RosterPresentationService.SortedRows(rosterPresentationService.CreateRows(players, options), sortMode);
-            return baseRows.Select((row, index) => new DashboardPlayerRowViewModel(index + 1, row, context, loadCompleted)).ToArray();
-        }
-
-        private static DashboardSummary BuildSummary(
+        internal static DashboardSummary BuildSummary(
             IReadOnlyList<DashboardPlayerRowViewModel> allies,
             IReadOnlyList<DashboardPlayerRowViewModel> enemies,
             DashboardRosterContext context)

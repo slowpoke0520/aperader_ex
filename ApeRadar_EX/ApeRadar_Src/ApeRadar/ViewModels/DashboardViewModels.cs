@@ -132,7 +132,6 @@ namespace ApeRadar.ViewModels
             }
         }
 
-        public int OriginalOrder { get; }
         public Player Player { get; }
         public PlayerRosterRowViewModel BaseRow { get; }
         public DashboardRosterContext Context { get; }
@@ -190,12 +189,10 @@ namespace ApeRadar.ViewModels
         public string ContextPrLabel => Context == DashboardRosterContext.Account ? Text("DashboardContextAccount", "Account") : Text("DashboardContextTier", "Tier");
 
         public DashboardPlayerRowViewModel(
-            int originalOrder,
             PlayerRosterRowViewModel baseRow,
             DashboardRosterContext context,
             bool loadCompleted)
         {
-            OriginalOrder = originalOrder;
             BaseRow = baseRow;
             Player = baseRow.Player;
             Context = context;
@@ -319,15 +316,14 @@ namespace ApeRadar.ViewModels
 
     internal sealed class BattleDashboardViewModel : INotifyPropertyChanged
     {
-        private readonly IDashboardPresentationService presentationService;
         private Battlefield? battlefield;
         private bool loadCompleted;
         private DashboardRosterContext context = DashboardRosterContext.Account;
         private DashboardRosterFilter allyFilter;
         private DashboardRosterFilter enemyFilter;
         private int sortMode;
-        private IReadOnlyList<DashboardPlayerRowViewModel> allAllies = Array.Empty<DashboardPlayerRowViewModel>();
-        private IReadOnlyList<DashboardPlayerRowViewModel> allEnemies = Array.Empty<DashboardPlayerRowViewModel>();
+        private List<DashboardPlayerRowViewModel> allAllies = [];
+        private List<DashboardPlayerRowViewModel> allEnemies = [];
         private readonly RosterItems<DashboardPlayerRowViewModel> allies = new();
         private readonly RosterItems<DashboardPlayerRowViewModel> enemies = new();
         private DashboardSummary summary = new();
@@ -377,11 +373,6 @@ namespace ApeRadar.ViewModels
             };
         }
 
-        public BattleDashboardViewModel(IDashboardPresentationService presentationService)
-        {
-            this.presentationService = presentationService;
-        }
-
         public void Update(Battlefield newBattlefield, bool completed, DashboardBattleMetadata newMetadata)
         {
             battlefield = newBattlefield;
@@ -426,7 +417,18 @@ namespace ApeRadar.ViewModels
             if (sortMode == value) return;
             sortMode = value;
             NotifyPropertyChanged(nameof(SortMode));
-            Rebuild();
+            ApplyFilters();
+        }
+
+        // Badges and notes affect marked filters, never the team statistics.
+        internal void RefreshMarkers(PlayerRosterRowViewModel replacement)
+        {
+            bool ally = replacement.Player.Relation is "0" or "1";
+            var rows = ally ? allAllies : allEnemies;
+            int index = rows.FindIndex(row => ReferenceEquals(row.Player, replacement.Player));
+            if (index < 0) return;
+            rows[index] = new DashboardPlayerRowViewModel(replacement, context, loadCompleted);
+            ApplyFilter(ally);
         }
 
         public void RefreshPresentation()
@@ -439,16 +441,17 @@ namespace ApeRadar.ViewModels
         {
             if (battlefield == null)
             {
-                allAllies = allEnemies = Array.Empty<DashboardPlayerRowViewModel>();
+                allAllies.Clear();
+                allEnemies.Clear();
                 Summary = new(context);
                 ApplyFilters();
                 return;
             }
 
-            DashboardPresentationSnapshot snapshot = presentationService.Create(battlefield, context, loadCompleted, sortMode);
-            allAllies = snapshot.Allies;
-            allEnemies = snapshot.Enemies;
-            Summary = snapshot.Summary;
+            var options = RosterPresentationOptions.FromCurrentSettings();
+            allAllies = DashboardPresentationService.CreateRows(battlefield.Allies, options, context, loadCompleted);
+            allEnemies = DashboardPresentationService.CreateRows(battlefield.Enemies, options, context, loadCompleted);
+            Summary = DashboardPresentationService.BuildSummary(allAllies, allEnemies, context);
             NotifyCounts();
             ApplyFilters();
         }
@@ -463,8 +466,9 @@ namespace ApeRadar.ViewModels
         {
             var rows = ally ? allAllies : allEnemies;
             DashboardRosterFilter filter = ally ? allyFilter : enemyFilter;
-            var visible = filter == DashboardRosterFilter.All ? rows : rows.Where(row => Matches(row, filter)).ToArray();
-            for (int i = 0; i < visible.Count; i++)
+            var matches = filter == DashboardRosterFilter.All ? rows : rows.Where(row => Matches(row, filter));
+            var visible = PlayerOrder.Sort(matches, row => row.Player, sortMode, Properties.Settings.Default.WinrateTypeUsed != 0).ToArray();
+            for (int i = 0; i < visible.Length; i++)
             {
                 visible[i].StartsShipGroup = SortMode is 0 or 1 or 2 && i > 0 &&
                     !string.Equals(visible[i - 1].Player.ShipType, visible[i].Player.ShipType, StringComparison.OrdinalIgnoreCase);

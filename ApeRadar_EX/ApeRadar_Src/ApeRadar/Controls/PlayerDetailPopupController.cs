@@ -104,6 +104,9 @@ namespace ApeRadar.Controls
             };
             grid.LoadingRow += (_, e) =>
             {
+                // Replacing an item can raise LoadingRow again without an intervening UnloadingRow.
+                e.Row.MouseEnter -= RowEntered;
+                e.Row.MouseLeave -= RowLeft;
                 e.Row.MouseEnter += RowEntered;
                 e.Row.MouseLeave += RowLeft;
             };

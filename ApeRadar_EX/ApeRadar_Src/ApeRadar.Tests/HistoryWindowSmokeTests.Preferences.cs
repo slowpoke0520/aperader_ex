@@ -61,7 +61,8 @@ public sealed partial class HistoryWindowSmokeTests
                 {"dateTime":"19.12.2026 13:45:00","matchGroup":"pvp","mapName":"00_CO_ocean","arenaUniqueId":"1234",
                  "vehicles":[{"id":1,"relation":0,"name":"Self","shipId":"101"},{"id":2,"relation":1,"name":"Ally","shipId":"101"},
                              {"id":3,"relation":2,"name":"Other","shipId":"101"}]}
-                """), _ => new JObject(), (_, _) => Task.CompletedTask, (_, _, _) => true);
+                """), _ => JObject.Parse("""{"ASIA":{"11":{"name":"Ally","customMarker":true}}}"""),
+                (_, _) => Task.CompletedTask, (_, _, _) => true);
             var window = new MainWindow(services, initializeRuntime: false, ownsHistoryServices: false, loader)
             {
                 WindowState = WindowState.Normal, Width = 1366, Height = 740, ShowInTaskbar = false
@@ -114,8 +115,46 @@ public sealed partial class HistoryWindowSmokeTests
                 }
                 if (reopen) return;
 
+            grid.SelectedIndex = 0;
+            var chosen = grid.SelectedItem;
+            grid.CurrentCell = new DataGridCellInfo(chosen, grid.Columns[0]);
+            sort.SelectedValue = "4";
+                Order(4, self);
+            Assert.Same(chosen, grid.Items[1]);
+            Assert.Same(chosen, grid.SelectedItem);
+            Assert.Same(chosen, grid.CurrentCell.Item);
+            var row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromItem(grid.CurrentCell.Item));
+            var popup = dashboard ? view.PlayerDetailPopup : window.PlayerDetailPopup;
+            var card = dashboard ? view.PlayerDetailCardContent : window.PlayerDetailCardContent;
+            PressKey(row, System.Windows.Input.Key.Enter);
+            Assert.True(popup.IsOpen);
+            Assert.Same(ally, Assert.IsType<PlayerDetailCardViewModel>(card.DataContext).Player);
+            PressKey(row, System.Windows.Input.Key.Escape);
+            Assert.False(popup.IsOpen);
+            int loads = 0;
+            void Loaded(object? sender, DataGridRowEventArgs args) => loads++;
+            grid.LoadingRow += Loaded;
+            try
+            {
+                sort.SelectedValue = "6";
+                Order(6, self);
                 sort.SelectedValue = "4";
                 Order(4, self);
+                Assert.Equal(0, loads);
+                Assert.Same(chosen, grid.SelectedItem);
+            }
+            finally { grid.LoadingRow -= Loaded; }
+            if (dashboard)
+            {
+                foreach (var button in new[] { view.AllyMarked, view.TierContext, view.AccountContext, view.AllyAll })
+                {
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Layout();
+                    Assert.Equal(button == view.AllyAll ? 2 : 1, grid.Items.Count);
+                    Assert.Same(ally, Assert.IsType<DashboardPlayerRowViewModel>(grid.SelectedItem).Player);
+                    Assert.Same(grid.SelectedItem, grid.CurrentCell.Item);
+                }
+            }
                 if (!dashboard)
                 {
                     window.ComboBoxMirrored.SelectedValue = "True";
@@ -129,6 +168,8 @@ public sealed partial class HistoryWindowSmokeTests
                 {
                     languages.SelectedValue = locale;
                     Order(4, self);
+                Assert.Same(grid.Items[1], grid.SelectedItem);
+                Assert.Same(grid.SelectedItem, grid.CurrentCell.Item);
                     Assert.Equal(locale, settings.Language);
                     Assert.Equal(locale, languages.SelectedValue);
                     var label = Assert.IsType<ListItem>(sort.SelectedItem).Content;

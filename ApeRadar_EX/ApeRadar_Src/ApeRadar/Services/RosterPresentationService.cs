@@ -9,20 +9,15 @@ using System.Windows;
 
 namespace ApeRadar.Services
 {
-    internal interface IRosterPresentationService
-    {
-        IReadOnlyList<PlayerRosterRowViewModel> CreateRows(IEnumerable<Player> players, RosterPresentationOptions options);
-    }
-
-    internal sealed class RosterPresentationService : IRosterPresentationService
+    internal static class RosterPresentationService
     {
         internal static List<PlayerRosterRowViewModel> SortedRows(IEnumerable<PlayerRosterRowViewModel> rows, int mode) =>
             PlayerOrder.Sort(rows, row => row.Player, mode, Properties.Settings.Default.WinrateTypeUsed != 0).ToList();
 
-        public IReadOnlyList<PlayerRosterRowViewModel> CreateRows(IEnumerable<Player> players, RosterPresentationOptions options) =>
+        internal static IReadOnlyList<PlayerRosterRowViewModel> CreateRows(IEnumerable<Player> players, RosterPresentationOptions options) =>
             players.Select(player => CreateRow(player, options)).ToArray();
 
-        private static PlayerRosterRowViewModel CreateRow(Player player, RosterPresentationOptions options)
+        internal static PlayerRosterRowViewModel CreateRow(Player player, RosterPresentationOptions options)
         {
             double V(double value, RosterMetricKind kind = RosterMetricKind.Neutral) => player.VisibleValue(value, kind == RosterMetricKind.Winrate) ?? -1;
             RosterMetricColumnViewModel account = Column(

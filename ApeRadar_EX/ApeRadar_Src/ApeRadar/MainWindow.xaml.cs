@@ -49,11 +49,9 @@ namespace ApeRadar
         private readonly PlayerDetailPopupController<PlayerRosterRowViewModel> detailPopup;
         private readonly IRosterLoadUseCase rosterLoadUseCase;
         private readonly IRosterHistoryCaptureService rosterHistoryCaptureService;
-        private readonly IRosterPresentationService rosterPresentationService = new RosterPresentationService();
-        private readonly IDashboardPresentationService dashboardPresentationService = new DashboardPresentationService();
         private readonly HistoryServices historyServices;
         private readonly bool ownsHistoryServices;
-        private readonly BattleDashboardViewModel dashboard;
+        private readonly BattleDashboardViewModel dashboard = new();
         private readonly bool useDashboardInterface;
         private DashboardBattleMetadata currentDashboardMetadata = DashboardBattleMetadata.Empty;
 
@@ -274,7 +272,6 @@ namespace ApeRadar
             recentEncounters = encounters ?? (initializeRuntime ? EncounterHistoryStore.Default : null);
             rosterLoadUseCase = loader ?? new RosterLoadUseCase(new BattleRosterCoordinator(), recentEncounters);
             rosterHistoryCaptureService = new RosterHistoryCaptureService(() => this.historyServices.Coordinator);
-            dashboard = new BattleDashboardViewModel(dashboardPresentationService);
             useDashboardInterface = ConfigWindow.NormalizeMainInterfaceStyle(Properties.Settings.Default.MainInterfaceStyle) == "Dashboard";
             InitializeComponent();
             LegacyRoot.Visibility = useDashboardInterface ? Visibility.Collapsed : Visibility.Visible;
@@ -874,8 +871,11 @@ namespace ApeRadar
                 !int.TryParse(selected, out int mode)) return;
             Properties.Settings.Default.PlayerListSortBy = mode;
             SavePreferences();
-            if (useDashboardInterface) dashboard.SetSortMode(mode);
-            else if (DataContext is Battlefield) SwitchSorting(mode, alliesRosterRows, enemiesRosterRows);
+            RosterSelection.Preserve(() =>
+            {
+                if (useDashboardInterface) dashboard.SetSortMode(mode);
+                else if (DataContext is Battlefield) SwitchSorting(mode, alliesRosterRows, enemiesRosterRows);
+            }, AllyRoster, EnemyRoster);
         }
 
         private void SavePreferences()
@@ -958,20 +958,18 @@ namespace ApeRadar
         private void RefreshPlayerList()
         {
             if (DataContext is not Battlefield battlefield) return;
-            if (useDashboardInterface)
+            RosterSelection.Preserve(() =>
             {
-                dashboard.RefreshPresentation();
-                return;
-            }
-            RefreshRosterRows(battlefield);
+                if (useDashboardInterface) dashboard.RefreshPresentation();
+                else RefreshRosterRows(battlefield);
+            }, AllyRoster, EnemyRoster);
         }
 
         private void RefreshRosterRows(Battlefield battlefield)
         {
-            ClosePlayerDetail();
             RosterPresentationOptions options = RosterPresentationOptions.FromCurrentSettings();
-            IReadOnlyList<PlayerRosterRowViewModel> allies = rosterPresentationService.CreateRows(battlefield.Allies, options);
-            IReadOnlyList<PlayerRosterRowViewModel> enemies = rosterPresentationService.CreateRows(battlefield.Enemies, options);
+            IReadOnlyList<PlayerRosterRowViewModel> allies = RosterPresentationService.CreateRows(battlefield.Allies, options);
+            IReadOnlyList<PlayerRosterRowViewModel> enemies = RosterPresentationService.CreateRows(battlefield.Enemies, options);
             SwitchSorting(Properties.Settings.Default.PlayerListSortBy, allies, enemies);
         }
 

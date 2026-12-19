@@ -345,7 +345,7 @@ public sealed class DashboardPresentationTests
     }
 
     [Fact]
-    public void Filter_PreservesOriginalOrderAssignedAfterGlobalSort()
+    public void SortingAndFilteringReuseRowsAndKeepTheFullTeamSummary()
     {
         Player marked = CreatePlayer("Marked", "1", 1_000, 0.45, 800, 10, 0.42, 700);
         marked.IsCustomMarked = true;
@@ -353,13 +353,50 @@ public sealed class DashboardPresentationTests
         Player enemy = CreatePlayer("Enemy", "2", 2_000, 0.50, 1_000, 100, 0.50, 1_000);
         BattleDashboardViewModel dashboard = CreateDashboard(marked, strong, enemy);
         dashboard.SetSortMode(6);
-        int markedOrder = dashboard.Allies.Single(row => row.Player == marked).OriginalOrder;
+        var summary = dashboard.Summary;
+        var markedRow = dashboard.Allies.Single(row => row.Player == marked);
+        var strongRow = dashboard.Allies.Single(row => row.Player == strong);
+        Assert.Same(strongRow, dashboard.Allies[0]);
 
         dashboard.SetFilter(true, DashboardRosterFilter.Marked);
 
         DashboardPlayerRowViewModel filtered = Assert.Single(dashboard.Allies);
         Assert.Same(marked, filtered.Player);
-        Assert.Equal(markedOrder, filtered.OriginalOrder);
+        Assert.Same(markedRow, filtered);
+        dashboard.SetSortMode(7);
+        dashboard.SetFilter(true, DashboardRosterFilter.All);
+        Assert.Same(markedRow, dashboard.Allies[0]);
+        Assert.Same(strongRow, dashboard.Allies[1]);
+        Assert.Same(summary, dashboard.Summary);
+    }
+
+    [Fact]
+    public void ANewMarkerUpdatesOneRowAndCanBringAFilteredPlayerBack()
+    {
+        var first = CreatePlayer("First", "1", 100, .5, 1000, 30, .5, 1000);
+        var second = CreatePlayer("Second", "1", 300, .6, 1400, 50, .5, 1400);
+        var enemy = CreatePlayer("Enemy", "2", 500, .7, 1800, 60, .6, 1800);
+        var dashboard = CreateDashboard(first, second, enemy);
+        dashboard.SetSortMode(6);
+        var stable = dashboard.Allies[0];
+        var opposite = Assert.Single(dashboard.Enemies);
+        var totals = dashboard.Summary;
+        var options = RosterPresentationOptions.FromCurrentSettings();
+        first.Note = "A private note";
+        dashboard.RefreshMarkers(RosterPresentationService.CreateRow(first, options));
+        Assert.Same(stable, dashboard.Allies[0]);
+        Assert.True(dashboard.Allies[1].HasNotes);
+        Assert.Contains(dashboard.Allies[1].StatusBadges, badge => badge.NoteText == first.Note);
+
+        dashboard.SetFilter(true, DashboardRosterFilter.Marked);
+        Assert.Empty(dashboard.Allies);
+        first.IsCustomMarked = true;
+        dashboard.RefreshMarkers(RosterPresentationService.CreateRow(first, options));
+        Assert.Same(first, Assert.Single(dashboard.Allies).Player);
+        Assert.Null(dashboard.AllyHint);
+        Assert.Equal(1, dashboard.FilterCount(true, DashboardRosterFilter.Marked));
+        Assert.Same(opposite, Assert.Single(dashboard.Enemies));
+        Assert.Same(totals, dashboard.Summary);
     }
 
     [Fact]
@@ -529,16 +566,16 @@ public sealed class DashboardPresentationTests
         battlefield.BattleStartTime = DateTimeOffset.Now;
         battlefield.Allies = players.Where(player => player.Relation is "0" or "1").ToList();
         battlefield.Enemies = players.Where(player => player.Relation is not ("0" or "1")).ToList();
-        BattleDashboardViewModel dashboard = new(new DashboardPresentationService());
+        BattleDashboardViewModel dashboard = new();
         dashboard.Update(battlefield, true, DashboardBattleMetadata.Empty);
         return dashboard;
     }
 
     private static DashboardPlayerRowViewModel CreateRow(Player player, bool completed, DashboardRosterContext context = DashboardRosterContext.Account)
     {
-        PlayerRosterRowViewModel baseRow = Assert.Single(new RosterPresentationService().CreateRows(
+        PlayerRosterRowViewModel baseRow = Assert.Single(RosterPresentationService.CreateRows(
             new[] { player }, RosterPresentationOptions.FromCurrentSettings()));
-        return new DashboardPlayerRowViewModel(1, baseRow, context, completed);
+        return new DashboardPlayerRowViewModel(baseRow, context, completed);
     }
 
     private static Player CreatePlayer(
