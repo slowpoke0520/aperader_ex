@@ -138,7 +138,7 @@ namespace ApeRadar.Services
             bool available = value >= 0;
             PlayerSkillBand band = options.PerformanceMetric == RosterPerformanceMetric.PR
                 ? PlayerSkillBandUtils.FromPr(available ? value : -1)
-                : PlayerSkillBandFromWinrate(available ? value : -1);
+                : PlayerSkillBandUtils.FromWinrate(available ? value : -1);
             string background = Properties.Settings.Default.ColorStyle == 0 || !available
                 ? "#B7C0CA"
                 : options.PerformanceMetric == RosterPerformanceMetric.PR
@@ -149,13 +149,10 @@ namespace ApeRadar.Services
             string foreground = "#000000";
             string icon = hidden ? Properties.Settings.Default.HiddenIcon : "";
 
-            if (!hidden && options.ShowLegacyPerformanceTag && options.LegacyTagVisibility != 2)
+            if (!hidden && options.WinrateBadgeVisibility != 2)
             {
-                var thresholds = WinrateThresholds.Current;
-                if (thresholds.IsLow(winrate, player.Battles))
-                    icon = Properties.Settings.Default.ApeIcon;
-                else if (thresholds.IsHigh(winrate, player.Battles))
-                    icon = Properties.Settings.Default.UnicumIcon;
+                icon = WinrateThresholds.Current.Badge(winrate, player.Battles,
+                    Properties.Settings.Default.ApeIcon, Properties.Settings.Default.UnicumIcon);
             }
 
             string metricName = options.PerformanceMetric == RosterPerformanceMetric.PR
@@ -170,23 +167,10 @@ namespace ApeRadar.Services
             string tooltip = !available
                 ? Text("RosterSkillUnavailableTip", "Performance data is unavailable")
                 : string.Format(Text("RosterPerformanceTip", "{0} {1}: {2}"), metricName, formatted, bandText);
-            double iconOpacity = hidden || options.LegacyTagVisibility != 1 ? 1 : 0.55;
+            double iconOpacity = hidden || options.WinrateBadgeVisibility != 1 ? 1 : 0.55;
             return new(options.PerformanceMetric, available ? value : null, band, background, foreground, icon, iconOpacity,
                 tooltip, tooltip);
         }
-
-        private static PlayerSkillBand PlayerSkillBandFromWinrate(double value) => value switch
-        {
-            < 0 => PlayerSkillBand.Unavailable,
-            < 0.47 => PlayerSkillBand.Bad,
-            < 0.49 => PlayerSkillBand.BelowAverage,
-            < 0.52 => PlayerSkillBand.Average,
-            < 0.54 => PlayerSkillBand.Good,
-            < 0.56 => PlayerSkillBand.VeryGood,
-            < 0.60 => PlayerSkillBand.Great,
-            < 0.65 => PlayerSkillBand.Unicum,
-            _ => PlayerSkillBand.SuperUnicum
-        };
 
         private static string SkillBandColor(PlayerSkillBand band) => band switch
         {
@@ -218,7 +202,7 @@ namespace ApeRadar.Services
                 double hue = value <= 0.47 ? 0 : value >= 0.65 ? 0.8 : (value - 0.47) / 0.18 * 0.8;
                 return HslColor(hue, 1, 0.5);
             }
-            return SkillBandColor(PlayerSkillBandFromWinrate(value));
+            return SkillBandColor(PlayerSkillBandUtils.FromWinrate(value));
         }
 
         private static string HslColor(double hue, double saturation, double lightness)

@@ -59,7 +59,8 @@ namespace ApeRadar
             ComboBoxAccountAvgExpVisibility.SelectedIndex = Properties.Settings.Default.AccountAvgExpVisibility;
             ComboBoxShipAvgExpVisibility.SelectedIndex = Properties.Settings.Default.ShipAvgExpVisibility;
             ComboBoxShipAvgDmgVisibility.SelectedIndex = Properties.Settings.Default.ShipAvgDmgVisibility;
-            ComboBoxTagVisibility.SelectedIndex = Properties.Settings.Default.TagVisibility;
+            ComboBoxTagVisibility.SelectedIndex = RosterPresentationOptions.BadgeMode(
+                Properties.Settings.Default.ShowLegacyPerformanceTag, Properties.Settings.Default.TagVisibility);
             ComboBoxPRVisibility.SelectedIndex = Properties.Settings.Default.PRVisibility;
             ChkBoxShortMode.IsChecked = Properties.Settings.Default.OutputTextShortMode;
             ChkBoxExcludeYourself.IsChecked = Properties.Settings.Default.OutputTextExcludeSelf;
@@ -96,7 +97,6 @@ namespace ApeRadar
             ChkBoxShowCachedDataBadges.IsChecked = Properties.Settings.Default.ShowCachedDataBadges;
             ChkBoxShowShipTypeIcon.IsChecked = Properties.Settings.Default.ShowShipTypeIcon;
             ComboBoxRosterDisplayDensity.SelectedValue = RosterDisplayDensityExtensions.Parse(Properties.Settings.Default.RosterDisplayDensity).ToSettingValue();
-            ChkBoxShowLegacyPerformanceTag.IsChecked = Properties.Settings.Default.ShowLegacyPerformanceTag;
             ComboBoxRosterPerformanceMetric.SelectedValue = RosterPerformanceMetricExtensions.Parse(Properties.Settings.Default.RosterPerformanceMetric).ToSettingValue();
             LabelShipListVersionDateStr.Content = $"{ShipInfoUtils.GetShipInfoVersion()} ({ShipInfoUtils.GetShipInfoDate()})";
             if (PRUtils.GetExpectedValuesTime() <= 0)
@@ -242,7 +242,11 @@ namespace ApeRadar
                     settingsDraft.Set(nameof(Properties.Settings.AccountAvgExpVisibility), ComboBoxAccountAvgExpVisibility.SelectedIndex);
                     settingsDraft.Set(nameof(Properties.Settings.ShipAvgExpVisibility), ComboBoxShipAvgExpVisibility.SelectedIndex);
                     settingsDraft.Set(nameof(Properties.Settings.ShipAvgDmgVisibility), ComboBoxShipAvgDmgVisibility.SelectedIndex);
-                    settingsDraft.Set(nameof(Properties.Settings.TagVisibility), ComboBoxTagVisibility.SelectedIndex);
+                    int badge = ComboBoxTagVisibility.SelectedIndex;
+                    var saved = Properties.Settings.Default;
+                    bool changed = badge != RosterPresentationOptions.BadgeMode(saved.ShowLegacyPerformanceTag, saved.TagVisibility);
+                    settingsDraft.Set(nameof(Properties.Settings.TagVisibility), changed ? badge : saved.TagVisibility);
+                    settingsDraft.Set(nameof(Properties.Settings.ShowLegacyPerformanceTag), changed ? badge != 2 : saved.ShowLegacyPerformanceTag);
                     settingsDraft.Set(nameof(Properties.Settings.PRVisibility), ComboBoxPRVisibility.SelectedIndex);
                     settingsDraft.Set(nameof(Properties.Settings.OutputTextShortMode), ChkBoxShortMode.IsChecked ?? false);
                     settingsDraft.Set(nameof(Properties.Settings.OutputTextExcludeSelf), ChkBoxExcludeYourself.IsChecked ?? false);
@@ -277,7 +281,6 @@ namespace ApeRadar
                     settingsDraft.Set(nameof(Properties.Settings.ShowCachedDataBadges), ChkBoxShowCachedDataBadges.IsChecked ?? true);
                     settingsDraft.Set(nameof(Properties.Settings.ShowShipTypeIcon), ChkBoxShowShipTypeIcon.IsChecked ?? false);
                     settingsDraft.Set(nameof(Properties.Settings.RosterDisplayDensity), RosterDisplayDensityExtensions.Parse(ComboBoxRosterDisplayDensity.SelectedValue?.ToString()).ToSettingValue());
-                    settingsDraft.Set(nameof(Properties.Settings.ShowLegacyPerformanceTag), ChkBoxShowLegacyPerformanceTag.IsChecked ?? false);
                     settingsDraft.Set(nameof(Properties.Settings.RosterPerformanceMetric), RosterPerformanceMetricExtensions.Parse(ComboBoxRosterPerformanceMetric.SelectedValue?.ToString()).ToSettingValue());
                     settingsDraft.Set(nameof(Properties.Settings.OutputTextUnlock), ChkBoxTextOutputUnlocked.IsChecked ?? false);
                     settingsDraft.Set(nameof(Properties.Settings.NoteQuickOptions),
@@ -295,7 +298,6 @@ namespace ApeRadar
                         return -2;
                     }
                     UpdateCurrentWatchPlayers();
-                    ShipTypePresentation.RefreshOpenWindows();
                     if (Properties.Settings.Default.DebugMode)
                     {
                         LogUtils.SetLogLevel(log4net.Core.Level.Debug);
@@ -538,7 +540,7 @@ namespace ApeRadar
             bool Matches(SettingMatch item)
             {
                 bool Contains(string? text) => text?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
-                if (Contains(item.Caption) || Contains(item.Section)) return true;
+                if (Contains(item.Caption) || Contains(item.Section) || Contains(AutomationProperties.GetHelpText(item.Target))) return true;
                 return item.Target is ComboBox combo && combo.Items.Cast<object>().Any(option => option switch
                 {
                     ComboBoxItem choice => Contains(choice.Content as string),
@@ -603,7 +605,7 @@ namespace ApeRadar
             if (!target.IsEnabled)
             {
                 if (target == ChkBoxAutoCopy) target = ChkBoxTextOutputUnlocked;
-                if (target == ComboBoxRosterPerformanceMetric || target == ChkBoxShowLegacyPerformanceTag)
+                if (target == ComboBoxRosterPerformanceMetric || target == ComboBoxTagVisibility)
                     target = ChkBoxShowPerformanceRosterColumn;
             }
             NavigateTo(match.Page, target);
@@ -725,11 +727,11 @@ namespace ApeRadar
                     ComboBoxAccountAvgExpVisibility.SelectedIndex = Default<int>(nameof(Properties.Settings.AccountAvgExpVisibility));
                     ComboBoxShipAvgExpVisibility.SelectedIndex = Default<int>(nameof(Properties.Settings.ShipAvgExpVisibility));
                     ComboBoxShipAvgDmgVisibility.SelectedIndex = Default<int>(nameof(Properties.Settings.ShipAvgDmgVisibility));
-                    ComboBoxTagVisibility.SelectedIndex = Default<int>(nameof(Properties.Settings.TagVisibility));
+                    ComboBoxTagVisibility.SelectedIndex = RosterPresentationOptions.BadgeMode(
+                        Default<bool>(nameof(Properties.Settings.ShowLegacyPerformanceTag)), Default<int>(nameof(Properties.Settings.TagVisibility)));
                     ComboBoxPRVisibility.SelectedIndex = Default<int>(nameof(Properties.Settings.PRVisibility));
                     ChkBoxShowShipTypeIcon.IsChecked = Default<bool>(nameof(Properties.Settings.ShowShipTypeIcon));
                     ComboBoxRosterDisplayDensity.SelectedValue = RosterDisplayDensityExtensions.Parse(Default<string>(nameof(Properties.Settings.RosterDisplayDensity))).ToSettingValue();
-                    ChkBoxShowLegacyPerformanceTag.IsChecked = Default<bool>(nameof(Properties.Settings.ShowLegacyPerformanceTag));
                     ComboBoxRosterPerformanceMetric.SelectedValue = RosterPerformanceMetricExtensions.Parse(Default<string>(nameof(Properties.Settings.RosterPerformanceMetric))).ToSettingValue();
                     ChkBoxShowAccountRosterColumn.IsChecked = Default<bool>(nameof(Properties.Settings.ShowAccountRosterColumn));
                     ChkBoxShowShipRosterColumn.IsChecked = Default<bool>(nameof(Properties.Settings.ShowShipRosterColumn));
@@ -820,6 +822,9 @@ namespace ApeRadar
         {
             ComboBoxMainInterfaceStyle.SelectionChanged += (_, _) => UpdateSkillPreview();
             ComboBoxRosterPerformanceMetric.SelectionChanged += (_, _) => UpdateSkillPreview();
+            ComboBoxTagVisibility.SelectionChanged += (_, _) => UpdateSkillPreview();
+            TxtApeIcon.TextChanged += (_, _) => UpdateSkillPreview();
+            TxtUnicumIcon.TextChanged += (_, _) => UpdateSkillPreview();
             ComboBoxWinrateTypeSelect.SelectionChanged += (_, _) =>
             {
                 UpdateSkillPreview();
@@ -832,6 +837,7 @@ namespace ApeRadar
             {
                 if (e.OriginalSource == invalidField || invalidField?.Name.StartsWith("TxtWeighted", StringComparison.Ordinal) == true)
                     ClearNumericError();
+                UpdateSkillPreview();
                 UpdateTextPreviews();
             }));
             foreach (var editor in new[] { TxtOutputTextTemplateGeneralStatistics, TxtOutputTextTemplateParticularPlayerStatistics, TxtDelimiter })
@@ -852,12 +858,21 @@ namespace ApeRadar
             if (selected != initialMainInterfaceStyle)
                 ActiveInterfaceHint.Text += " · " + FindResource("MainInterfaceRestartHint");
             bool visible = ChkBoxShowPerformanceRosterColumn.IsChecked == true;
-            ComboBoxRosterPerformanceMetric.IsEnabled = ChkBoxShowLegacyPerformanceTag.IsEnabled = visible;
+            ComboBoxRosterPerformanceMetric.IsEnabled = ComboBoxTagVisibility.IsEnabled = visible;
+            BadgePreview.Visibility = visible && ComboBoxTagVisibility.SelectedIndex is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
             bool usePr = !Equals(ComboBoxRosterPerformanceMetric.SelectedValue, "Winrate");
             bool weighted = ComboBoxWinrateTypeSelect.SelectedIndex == 1;
-            string number = usePr ? "PR 1700" : weighted ? "WWR 55.0%" : "WR 52.0%";
-            string band = usePr || weighted ? "RosterSkillVeryGood" : "RosterSkillGood";
-            SkillPreviewValue.Text = visible ? $"{number}   ·   {FindResource(band)}" : (string)FindResource("HiddenSkillPreview");
+            Player sample = previewBattle.Allies[0];
+            double rate = weighted ? sample.WeightedWinrate : sample.AccountWinrate;
+            bool valid = TryThresholds(out var thresholds, showError: false);
+            string icon = valid ? thresholds.Badge(rate, sample.Battles, TxtApeIcon.Text, TxtUnicumIcon.Text) : "";
+            BadgePreview.Text = icon.Length > 0 ? icon : (string)FindResource(valid ? "SampleWithoutBadge" : "CheckThresholds");
+            BadgePreview.Opacity = icon.Length > 0 && ComboBoxTagVisibility.SelectedIndex == 1 ? 0.55 : 1;
+            string number = usePr ? $"PR {sample.PR:0}" : $"{(weighted ? "WWR" : "WR")} {rate:p1}";
+            var band = usePr ? PlayerSkillBandUtils.FromPr(sample.PR) : PlayerSkillBandUtils.FromWinrate(rate);
+            SkillPreviewValue.Text = visible
+                ? $"{number}   ·   {RosterPresentationService.SkillBandText(band)}"
+                : (string)FindResource("HiddenSkillPreview");
         }
 
         private static Battlefield CreatePreviewBattle(string note)

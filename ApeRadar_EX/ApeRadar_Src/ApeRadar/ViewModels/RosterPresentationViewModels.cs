@@ -59,6 +59,19 @@ namespace ApeRadar.ViewModels
             < 2450 => PlayerSkillBand.Unicum,
             _ => PlayerSkillBand.SuperUnicum
         };
+
+        internal static PlayerSkillBand FromWinrate(double value) => value switch
+        {
+            < 0 => PlayerSkillBand.Unavailable,
+            < 0.47 => PlayerSkillBand.Bad,
+            < 0.49 => PlayerSkillBand.BelowAverage,
+            < 0.52 => PlayerSkillBand.Average,
+            < 0.54 => PlayerSkillBand.Good,
+            < 0.56 => PlayerSkillBand.VeryGood,
+            < 0.60 => PlayerSkillBand.Great,
+            < 0.65 => PlayerSkillBand.Unicum,
+            _ => PlayerSkillBand.SuperUnicum
+        };
     }
 
     internal enum RosterDisplayDensity
@@ -268,8 +281,7 @@ namespace ApeRadar.ViewModels
         int PersonalRatingVisibility,
         bool ShowTierPerformance,
         RosterDisplayDensity DisplayDensity = RosterDisplayDensity.Standard,
-        bool ShowLegacyPerformanceTag = false,
-        int LegacyTagVisibility = 2,
+        int WinrateBadgeVisibility = 2,
         bool ShowAccountColumn = true,
         bool ShowShipColumn = true,
         bool ShowPerformanceColumn = true,
@@ -290,6 +302,9 @@ namespace ApeRadar.ViewModels
 
         private static int Lines(int visibility, int count = 1) => visibility == 2 ? 0 : count;
 
+        // Older profiles store an on/off switch as well as a display style.
+        internal static int BadgeMode(bool enabled, int style) => enabled && style != 2 ? (style == 1 ? 1 : 0) : 2;
+
         public static RosterPresentationOptions FromCurrentSettings() => new(
             Properties.Settings.Default.AccountWinrateVisibility,
             Properties.Settings.Default.WeightedWinrateVisibility,
@@ -300,8 +315,7 @@ namespace ApeRadar.ViewModels
             Properties.Settings.Default.PRVisibility,
             Properties.Settings.Default.ShowTierPerformanceStats,
             RosterDisplayDensityExtensions.Parse(Properties.Settings.Default.RosterDisplayDensity),
-            Properties.Settings.Default.ShowLegacyPerformanceTag,
-            Properties.Settings.Default.TagVisibility,
+            BadgeMode(Properties.Settings.Default.ShowLegacyPerformanceTag, Properties.Settings.Default.TagVisibility),
             Properties.Settings.Default.ShowAccountRosterColumn,
             Properties.Settings.Default.ShowShipRosterColumn,
             Properties.Settings.Default.ShowPerformanceRosterColumn,
