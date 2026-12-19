@@ -25,8 +25,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="Resources\Image\wows-numbers-icon.png" />
-    <None Remove="Resources\Image\wows-official-icon.png" />
     <None Remove="Resources\Image\ShipTypes\*.png" />
   </ItemGroup>
 
@@ -92,8 +90,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Resources\Image\wows-numbers-icon.png" />
-    <Resource Include="Resources\Image\wows-official-icon.png" />
     <Resource Include="Resources\Image\ShipTypes\*.png" />
   </ItemGroup>
 

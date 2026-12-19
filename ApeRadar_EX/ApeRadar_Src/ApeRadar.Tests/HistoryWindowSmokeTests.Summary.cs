@@ -4,6 +4,7 @@ using ApeRadar.Services;
 using ApeRadar.Utils;
 using ApeRadar.ViewModels;
 using Newtonsoft.Json.Linq;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -37,7 +38,10 @@ public sealed partial class HistoryWindowSmokeTests
         }
 
         var window = new MainWindow(services, initializeRuntime: false, ownsHistoryServices: false, loader, clipboard: Write)
-        { WindowState = WindowState.Normal, Width = 960, Height = 680, ShowInTaskbar = false };
+        {
+            WindowState = WindowState.Normal, Width = 960, Height = 680, ShowInTaskbar = false,
+            WatchListPath = Path.Combine(Path.GetTempPath(), $"ApeRadar.PlayerMenu.{Guid.NewGuid():N}.json")
+        };
         var charts = window.Analysis;
         var view = window.DashboardView;
         var toggle = dashboard ? view.AnalysisNavButton : window.BtnToggleAnalysis;
@@ -156,12 +160,14 @@ public sealed partial class HistoryWindowSmokeTests
             Click(Assert.Single(FindVisualChildren<Button>(row), b => b.Name == "OpenPlayerDetail"));
             Assert.False(card.CopyFeedback.IsVisible);
             Click(card.CloseButton);
+            ValidateRosterCommands(window, grid, writes, style, language);
             Assert.Equal(6, requests.Requests.Count);
             Assert.Equal(RosterLoadState.Complete, window.RosterStatus.State);
         }
         finally
         {
             window.Close();
+            File.Delete(window.WatchListPath);
             previous.Restore(settings, new[] { "OutputTextAutoCopy", "OutputTextUnlock", "PlayerNamesVisibility",
                 "OutputTextTemplateGeneralStatistics", "OutputTextTemplateParticularPlayerStatistics" });
         }

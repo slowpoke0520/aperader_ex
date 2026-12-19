@@ -29,7 +29,7 @@ namespace ApeRadar.Services
             var settings = Properties.Settings.Default;
             return new(filename, settings.GamePath, settings.Server, settings.SecondaryServer,
                 settings.SecondaryServerEnabled, settings.APITypeSelection, settings.MaximumRetryAttemptsOnError,
-                forceRefresh, @".\WatchList.json") { StatisticsOptions = PlayerStatisticsOptions.Capture() };
+                forceRefresh, WatchListUtils.DefaultPath) { StatisticsOptions = PlayerStatisticsOptions.Capture() };
         }
     }
 

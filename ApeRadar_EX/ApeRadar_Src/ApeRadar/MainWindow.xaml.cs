@@ -320,17 +320,15 @@ namespace ApeRadar
             NotificationMessageUtils.NotificationMessageCollection.CollectionChanged += NotificationsChanged;
             DashboardView.RefreshRequested += (_, _) => BtnRefresh_Click(DashboardView, new RoutedEventArgs());
             DashboardView.RecoveryRequested += RecoverRoster;
-            PlayerDetailCardContent.RefreshRequested += RefreshPlayer;
             DashboardView.OpenReplayRequested += (_, _) => BtnOpen_Click(DashboardView, new RoutedEventArgs());
             DashboardView.HistoryRequested += OpenHistory;
             DashboardView.EncountersRequested += (_, _) => OpenEncounters();
-            PlayerDetailCardContent.EncounterRequested += OpenEncounters;
             DashboardView.SettingsRequested += OpenSettings;
             DashboardView.UpdateRequested += (_, _) => BtnSoftwareUpdate_Click(DashboardView, new RoutedEventArgs());
             DashboardView.ScreenshotRequested += (_, _) => BtnScreenshot_Click(DashboardView, new RoutedEventArgs());
             DashboardView.SortModeChanged += DashboardSortModeChanged;
             DashboardView.LanguageChanged += DashboardLanguageChanged;
-            DashboardView.PlayerActionRequested += DashboardPlayerActionRequested;
+            InitializePlayerActions();
             Analysis.Initialize(RosterStatus, runtimeEnabled);
             InitializeSummary();
             Analysis.OpenReplay.Click += BtnOpen_Click;
@@ -747,7 +745,7 @@ namespace ApeRadar
 
         private void ApplyRosterMetadata(RosterLoadMetadata metadata)
         {
-            ClearCopyFeedback();
+            ClearFeedback();
             currentDashboardMetadata = new(
                 HistoryMapNameLocalizer.GetDisplayName(metadata.RawMapName),
                 FormatBattleMode(metadata.BattleType),
@@ -858,33 +856,17 @@ namespace ApeRadar
         {
             ClosePlayerDetail();
             DashboardView.CloseTransientUi();
-            Battlefield? battle = DataContext as Battlefield;
-            Player? self = battle?.Allies.FirstOrDefault(player => player.Relation == "0");
-            if (self != null && !PlayerEncounter.ValidPlayer($"{self.Server}:{self.ID}", self.ID))
-                self = null;
-
-            string? playerKey = null;
-            if (target != null)
+            Player? self = EncounterAccount();
+            if (target != null && !CanOpenEncounter(self, target))
             {
-                playerKey = $"{target.Server}:{target.ID}";
-                if (self == null || battle == null || !target.IsOtherPlayer ||
-                    !PlayerEncounter.ValidPlayer(playerKey, target.ID) ||
-                    (target.Server == self.Server && target.ID == self.ID) ||
-                    (!battle.Allies.Contains(target) && !battle.Enemies.Contains(target)))
-                {
-                    MessageBox.Show(this, (string)FindResource("EncounterNoId"), (string)FindResource("EncounterTitle"),
-                        MessageBoxButton.OK, MessageBoxImage.Information);
-                    return;
-                }
+                MessageBox.Show(this, (string)FindResource("EncounterNoId"), (string)FindResource("EncounterTitle"),
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
             }
+            string? playerKey = target == null ? null : $"{target.Server}:{target.ID}";
 
             EncounterWindow window = new(historyServices, self?.Server.ToString(), self?.ID, playerKey) { Owner = this };
             window.Show();
-        }
-
-        private void ContextMenuOpenEncounter_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem { DataContext: Player player }) OpenEncounters(player);
         }
 
         private async Task InitializeHistoryAsync()
@@ -1005,20 +987,6 @@ namespace ApeRadar
             }
         }
 
-        private void ContextMenuCheckOnWoWSNumbers_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            Process.Start("explorer.exe", $"{ServerExt.GetWoWSNumbersUrlStringByServer(p!.Server)}/player/{p.ID}%2C{p.Name}/");
-        }
-
-        private void ContextMenuCheckOnWoWSOfficialSite_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            Process.Start("explorer.exe", $"https://profile.{ServerExt.GetFullUrlStringByServer(p!.Server)}/statistics/{p.ID}/");
-        }
-
         private void BtnScreenshot_Click(object sender, RoutedEventArgs e)
         {
             int gridH = (int)MainWindowGrid.ActualHeight;
@@ -1061,110 +1029,6 @@ namespace ApeRadar
             }
         }
 
-        private void ContextMenuCopyPlayerStatistics_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem { DataContext: Player player }) CopyPlayerSummary(player);
-        }
-
-        private void ContextMenuRefreshPlayer_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem { DataContext: Player player }) RefreshPlayer(player);
-        }
-
-        private void ContextMenuFixedTeammate_Click(object sender, RoutedEventArgs e)
-        {
-            Player? p = (sender as MenuItem)?.DataContext as Player;
-            if (p == null || !p.CanBeFixedTeammate)
-            {
-                return;
-            }
-
-            EncounterHistoryUtils.ToggleFixedTeammate(p);
-            if (DataContext is Battlefield battlefield && currentBattleID != "")
-            {
-                EncounterHistoryUtils.ApplyRecentEncounterMarkers(battlefield.Allies.Concat(battlefield.Enemies), currentBattleID, currentBattleStartTime);
-                RefreshPlayerList();
-            }
-        }
-
-        private void ContextMenuCustomMarker_Click(object sender, RoutedEventArgs e)
-        {
-            Player? p = (sender as MenuItem)?.DataContext as Player;
-            if (p?.CanManageWatchList != true)
-            {
-                return;
-            }
-
-            p.IsCustomMarked = !p.IsCustomMarked;
-            WatchListUtils.SaveCustomMarker(p, @".\WatchList.json");
-            RefreshPlayerList();
-        }
-
-        private void ContextMenuAddToWatchListPositive_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            if (p?.CanManageWatchList != true) return;
-            p.WatchStatus = WatchStatus.POSITIVE;
-            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
-        }
-
-        private void ContextMenuAddToWatchListNegtive_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            if (p?.CanManageWatchList != true) return;
-            p.WatchStatus = WatchStatus.NEGTIVE;
-            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
-        }
-
-        private void ContextMenuAddToWatchListCheater_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            if (p?.CanManageWatchList != true) return;
-            p.WatchStatus = WatchStatus.CHEATER;
-            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
-        }
-
-        private void ContextMenuRemoveFromWatchList_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            if (p?.CanManageWatchList != true) return;
-            p.WatchStatus = WatchStatus.NONE;
-            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
-        }
-
-        private void ContextMenuEditNote_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            if (p?.CanManageWatchList != true) return;
-            NoteEditWindow noteEditWindow = new(p.Name)
-            {
-                Owner = this,
-                NoteText = p.Note
-            };
-            if (noteEditWindow.ShowDialog() == true)
-            {
-                p.Note = noteEditWindow.NoteText;
-                WatchListUtils.SaveWatchListNote(p, @".\WatchList.json");
-                RefreshPlayerList();
-            }
-        }
-
-        private void ContextMenuClearNote_Click(object sender, RoutedEventArgs e)
-        {
-            MenuItem? menu = sender as MenuItem;
-            Player? p = menu!.DataContext as Player;
-            if (p?.CanManageWatchList != true || string.IsNullOrWhiteSpace(p.Note)) return;
-            if (!NoteEditWindow.ConfirmClear(this, p.Name)) return;
-            p.Note = "";
-            WatchListUtils.SaveWatchListNote(p, @".\WatchList.json");
-            RefreshPlayerList();
-        }
-
         private void RefreshPlayerList()
         {
             if (DataContext is not Battlefield battlefield) return;
@@ -1174,27 +1038,6 @@ namespace ApeRadar
                 return;
             }
             RefreshRosterRows(battlefield);
-        }
-
-        private void DashboardPlayerActionRequested(object? sender, DashboardPlayerActionEventArgs e)
-        {
-            MenuItem proxy = new() { DataContext = e.Player };
-            switch (e.Action)
-            {
-                case DashboardPlayerAction.Encounter: OpenEncounters(e.Player); break;
-                case DashboardPlayerAction.Refresh: RefreshPlayer(e.Player); break;
-                case DashboardPlayerAction.Copy: CopyPlayerSummary(e.Player); break;
-                case DashboardPlayerAction.Official: ContextMenuCheckOnWoWSOfficialSite_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.Numbers: ContextMenuCheckOnWoWSNumbers_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.CustomMarker: ContextMenuCustomMarker_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.FixedTeammate: ContextMenuFixedTeammate_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.EditNote: ContextMenuEditNote_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.ClearNote: ContextMenuClearNote_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.WatchPositive: ContextMenuAddToWatchListPositive_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.WatchNegative: ContextMenuAddToWatchListNegtive_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.WatchCheater: ContextMenuAddToWatchListCheater_Click(proxy, new RoutedEventArgs()); break;
-                case DashboardPlayerAction.WatchRemove: ContextMenuRemoveFromWatchList_Click(proxy, new RoutedEventArgs()); break;
-            }
         }
 
         private void RefreshRosterRows(Battlefield battlefield)
@@ -1235,7 +1078,7 @@ namespace ApeRadar
 
         protected override void OnClosed(EventArgs e)
         {
-            ClearCopyFeedback();
+            ClearFeedback();
             PropertyChangedEventManager.RemoveHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
                 nameof(Properties.Settings.PlayerNamesVisibility));
             if (rosterTimer != null)

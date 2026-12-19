@@ -10,8 +10,8 @@ namespace ApeRadar;
 
 partial class MainWindow
 {
-    private readonly DispatcherTimer copyTimer = new() { Interval = TimeSpan.FromSeconds(3) };
-    private TextBlock? visibleCopyFeedback;
+    private readonly DispatcherTimer feedbackTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private TextBlock? visibleFeedback;
 
     private void InitializeSummary()
     {
@@ -25,9 +25,7 @@ partial class MainWindow
             }
             CopySummary(Analysis.Summary.Text, "SummaryCopied", Analysis.SummaryFeedback);
         };
-        var card = useDashboardInterface ? DashboardView.PlayerDetailCardContent : PlayerDetailCardContent;
-        card.CopyRequested += player => CopyPlayerSummary(player, card.CopyFeedback);
-        copyTimer.Tick += (_, _) => ClearCopyFeedback();
+        feedbackTimer.Tick += (_, _) => ClearFeedback();
     }
 
     private void RefreshSummary()
@@ -41,7 +39,6 @@ partial class MainWindow
 
     private void CopySummary(string text, string successKey, TextBlock? feedback = null, bool automatic = false)
     {
-        ClearCopyFeedback();
         if (automatic && Analysis.SummaryPanel.IsVisible) feedback = Analysis.SummaryFeedback;
         string key;
         if (string.IsNullOrWhiteSpace(text))
@@ -53,13 +50,18 @@ partial class MainWindow
         }
         else key = automatic && feedback == null ? "SummaryAutoCopyFailed" : "SummaryCopyFailed";
 
-        bool success = key == successKey;
+        ShowFeedback(key, key == successKey, feedback);
+    }
+
+    private void ShowFeedback(string key, bool success, TextBlock? feedback = null)
+    {
+        ClearFeedback();
         NotificationMessageUtils.CreateMessage(success ? MessageType.INFO : MessageType.ERROR, (string)FindResource(key));
-        visibleCopyFeedback = feedback ?? CopyFeedback;
-        visibleCopyFeedback.SetResourceReference(TextBlock.ForegroundProperty, success ? "PrimaryBrush" : "ErrorBrush");
-        visibleCopyFeedback.SetResourceReference(TextBlock.TextProperty, key);
-        visibleCopyFeedback.Visibility = Visibility.Visible;
-        copyTimer.Start();
+        visibleFeedback = feedback ?? CopyFeedback;
+        visibleFeedback.SetResourceReference(TextBlock.ForegroundProperty, success ? "PrimaryBrush" : "ErrorBrush");
+        visibleFeedback.SetResourceReference(TextBlock.TextProperty, key);
+        visibleFeedback.Visibility = Visibility.Visible;
+        feedbackTimer.Start();
     }
 
     private bool TryWriteSummary(string text)
@@ -77,11 +79,11 @@ partial class MainWindow
         }
     }
 
-    private void ClearCopyFeedback()
+    private void ClearFeedback()
     {
-        copyTimer.Stop();
-        if (visibleCopyFeedback == null) return;
-        visibleCopyFeedback.Visibility = Visibility.Collapsed;
-        visibleCopyFeedback = null;
+        feedbackTimer.Stop();
+        if (visibleFeedback == null) return;
+        visibleFeedback.Visibility = Visibility.Collapsed;
+        visibleFeedback = null;
     }
 }

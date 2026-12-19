@@ -75,14 +75,14 @@ namespace ApeRadar.Models
             };
         }
 
-        public static string GetWoWSNumbersUrlStringByServer(Server server)
+        public static string? GetWoWSNumbersUrlStringByServer(Server server)
         {
             return server switch
             {
                 Server.EU => "https://wows-numbers.com",
                 Server.NA => "https://na.wows-numbers.com",
                 Server.ASIA => "https://asia.wows-numbers.com",
-                _ => throw new ArgumentException(),
+                _ => null,
             };
         }
     }

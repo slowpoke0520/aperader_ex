@@ -12,35 +12,6 @@ using System.Windows.Input;
 
 namespace ApeRadar.Controls
 {
-    internal enum DashboardPlayerAction
-    {
-        Refresh,
-        Copy,
-        Official,
-        Numbers,
-        CustomMarker,
-        FixedTeammate,
-        EditNote,
-        ClearNote,
-        WatchPositive,
-        WatchNegative,
-        WatchCheater,
-        Encounter,
-        WatchRemove
-    }
-
-    internal sealed class DashboardPlayerActionEventArgs : EventArgs
-    {
-        public DashboardPlayerAction Action { get; }
-        public Player Player { get; }
-
-        public DashboardPlayerActionEventArgs(DashboardPlayerAction action, Player player)
-        {
-            Action = action;
-            Player = player;
-        }
-    }
-
     public partial class DashboardMainView : UserControl
     {
         private readonly PlayerDetailPopupController<DashboardPlayerRowViewModel> detailPopup;
@@ -66,7 +37,6 @@ namespace ApeRadar.Controls
         internal event EventHandler? ScreenshotRequested;
         internal event Action<int>? SortModeChanged;
         internal event Action<string>? LanguageChanged;
-        internal event EventHandler<DashboardPlayerActionEventArgs>? PlayerActionRequested;
 
         public DashboardMainView()
         {
@@ -74,10 +44,6 @@ namespace ApeRadar.Controls
             detailPopup = new PlayerDetailPopupController<DashboardPlayerRowViewModel>(
                 PlayerDetailPopup, PlayerDetailBorder, PlayerDetailCardContent, this, AlliesGrid, EnemiesGrid,
                 row => new PlayerDetailCardViewModel(row.Player, row.StatusBadges), openIfTargetHovered: true);
-            PlayerDetailCardContent.RefreshRequested += player =>
-                PlayerActionRequested?.Invoke(this, new DashboardPlayerActionEventArgs(DashboardPlayerAction.Refresh, player));
-            PlayerDetailCardContent.EncounterRequested += player =>
-                PlayerActionRequested?.Invoke(this, new DashboardPlayerActionEventArgs(DashboardPlayerAction.Encounter, player));
             DataContextChanged += DashboardMainView_DataContextChanged;
             Loaded += (_, _) =>
             {
@@ -447,91 +413,6 @@ namespace ApeRadar.Controls
         private void Update_Click(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke(this, EventArgs.Empty);
         private void Screenshot_Click(object sender, RoutedEventArgs e) => ScreenshotRequested?.Invoke(this, EventArgs.Empty);
         private void Help_Click(object sender, RoutedEventArgs e) => Process.Start("explorer.exe", "https://lxdev.org/aperadar/");
-
-        private void RosterGrid_LoadingRow(object sender, DataGridRowEventArgs e)
-        {
-            // A ContextMenu stored in a shared Style setter can resolve to
-            // DependencyProperty.UnsetValue when virtualized rows are reused. Give every
-            // realized row its own menu so right-click and Shift+F10 are always safe.
-            if (e.Row.ContextMenu == null)
-                e.Row.ContextMenu = CreatePlayerContextMenu();
-        }
-
-        private ContextMenu CreatePlayerContextMenu()
-        {
-            ContextMenu menu = new();
-            menu.Opened += (_, _) =>
-            {
-                if (menu.PlacementTarget is not DataGridRow { DataContext: DashboardPlayerRowViewModel row }) return;
-                var player = row.Player;
-                foreach (var item in menu.Items.OfType<MenuItem>())
-                {
-                    if (!Enum.TryParse(item.Tag as string, out DashboardPlayerAction action)) continue;
-                    item.IsEnabled = action switch
-                    {
-                        DashboardPlayerAction.FixedTeammate => player.CanBeFixedTeammate,
-                        DashboardPlayerAction.WatchRemove => player.CanManageWatchList && player.WatchStatus != WatchStatus.NONE,
-                        DashboardPlayerAction.ClearNote => player.CanManageWatchList && !string.IsNullOrWhiteSpace(player.Note),
-                        DashboardPlayerAction.CustomMarker or DashboardPlayerAction.EditNote => player.CanManageWatchList,
-                        DashboardPlayerAction.WatchPositive => player.CanManageWatchList && player.WatchStatus != WatchStatus.POSITIVE,
-                        DashboardPlayerAction.WatchNegative => player.CanManageWatchList && player.WatchStatus != WatchStatus.NEGTIVE,
-                        DashboardPlayerAction.WatchCheater => player.CanManageWatchList && player.WatchStatus != WatchStatus.CHEATER,
-                        DashboardPlayerAction.Refresh => player.CanRefreshData && RefreshButton.IsEnabled && Status?.IsBusy != true,
-                        DashboardPlayerAction.Official or DashboardPlayerAction.Numbers
-                            or DashboardPlayerAction.Encounter => player.Identity.HasAccountId,
-                        _ => true
-                    };
-                    item.IsChecked = action switch
-                    {
-                        DashboardPlayerAction.FixedTeammate => player.IsFixedTeammate,
-                        DashboardPlayerAction.CustomMarker => player.IsCustomMarked,
-                        DashboardPlayerAction.WatchPositive => player.WatchStatus == WatchStatus.POSITIVE,
-                        DashboardPlayerAction.WatchNegative => player.WatchStatus == WatchStatus.NEGTIVE,
-                        DashboardPlayerAction.WatchCheater => player.WatchStatus == WatchStatus.CHEATER,
-                        _ => false
-                    };
-                }
-            };
-            AddPlayerMenuItem(menu, "EncounterOpen", DashboardPlayerAction.Encounter);
-            AddPlayerMenuItem(menu, "ContextMenuRefreshPlayer", DashboardPlayerAction.Refresh);
-            AddPlayerMenuItem(menu, "ContextMenuCopyPlayerStatistics", DashboardPlayerAction.Copy);
-            menu.Items.Add(new Separator());
-            AddPlayerMenuItem(menu, "ContextMenuCheckOnWoWSOfficialSite", DashboardPlayerAction.Official);
-            AddPlayerMenuItem(menu, "ContextMenuCheckOnWoWSNumbers", DashboardPlayerAction.Numbers);
-            menu.Items.Add(new Separator());
-            AddPlayerMenuItem(menu, "ContextMenuCustomMarker", DashboardPlayerAction.CustomMarker);
-            AddPlayerMenuItem(menu, "ContextMenuFixedTeammate", DashboardPlayerAction.FixedTeammate);
-            AddPlayerMenuItem(menu, "ContextMenuEditNote", DashboardPlayerAction.EditNote);
-            AddPlayerMenuItem(menu, "ContextMenuClearNote", DashboardPlayerAction.ClearNote);
-            menu.Items.Add(new Separator());
-            AddPlayerMenuItem(menu, "ContextMenuAddToWatchListPositive", DashboardPlayerAction.WatchPositive);
-            AddPlayerMenuItem(menu, "ContextMenuAddToWatchListNegtive", DashboardPlayerAction.WatchNegative);
-            AddPlayerMenuItem(menu, "ContextMenuAddToWatchListCheater", DashboardPlayerAction.WatchCheater);
-            AddPlayerMenuItem(menu, "ContextMenuRemoveFromWatchList", DashboardPlayerAction.WatchRemove);
-            return menu;
-        }
-
-        private void AddPlayerMenuItem(ContextMenu menu, string resourceKey, DashboardPlayerAction action)
-        {
-            MenuItem item = new() { Tag = action.ToString(), Icon = FindResource($"MenuGlyph{action}") };
-            item.SetResourceReference(HeaderedItemsControl.HeaderProperty, resourceKey);
-            if (action == DashboardPlayerAction.Encounter)
-                item.SetBinding(VisibilityProperty, new System.Windows.Data.Binding("PlacementTarget.DataContext.Player.IsOtherPlayer")
-                {
-                    Source = menu,
-                    Converter = (BooleanToVisibilityConverter)FindResource("BoolToVisibility")
-                });
-            item.Click += PlayerMenu_Click;
-            menu.Items.Add(item);
-        }
-
-        private void PlayerMenu_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is not MenuItem { Tag: string tag } item || !Enum.TryParse(tag, out DashboardPlayerAction action)) return;
-            ContextMenu? menu = ItemsControl.ItemsControlFromItemContainer(item) as ContextMenu;
-            if (menu?.PlacementTarget is not DataGridRow { DataContext: DashboardPlayerRowViewModel row }) return;
-            PlayerActionRequested?.Invoke(this, new DashboardPlayerActionEventArgs(action, row.Player));
-        }
 
         private void ClosePlayerDetail() => detailPopup.Close();
 

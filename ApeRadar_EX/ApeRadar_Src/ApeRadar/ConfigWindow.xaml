@@ -15,13 +15,6 @@
         PreviewKeyDown="Settings_PreviewKeyDown">
     <Window.Resources>
         <cvt:ComboBoxSecondaryServerVisibilityConverter x:Key="CvtSecondaryServer"/>
-        <cvt:ContextMenuItemCheckOnWoWSNumbersIsEnabledConverter x:Key="CvtContextMenuItemWoWSNumbersIsEnabled"/>
-        <cvt:ContextMenuItemAddToWatchListPositiveIsEnabledConverter x:Key="CvtContextMenuItemAddToWatchListPositiveIsEnabled"/>
-        <cvt:ContextMenuItemAddToWatchListNegtiveIsEnabledConverter x:Key="CvtContextMenuItemAddToWatchListNegtiveIsEnabled"/>
-        <cvt:ContextMenuItemAddToWatchListCheaterIsEnabledConverter x:Key="CvtContextMenuItemAddToWatchListCheaterIsEnabled"/>
-        <cvt:ContextMenuItemRemoveFromWatchListIsEnabledConverter x:Key="CvtContextMenuItemRemoveFromWatchListIsEnabled"/>
-        <cvt:ContextMenuItemEditNoteIsEnabledConverter x:Key="CvtContextMenuItemEditNoteIsEnabled"/>
-        <cvt:ContextMenuItemClearNoteIsEnabledConverter x:Key="CvtContextMenuItemClearNoteIsEnabled"/>
         <cvt:ServerNameConverter x:Key="CvtServerName"/>
         <cvt:WeightedWinratePieChartWeightConverter x:Key="CvtWeightedWinratePieChartWeight"/>
         <DataTemplate x:Key="ServerHeaderTemplate">
@@ -51,26 +44,6 @@
         <DataTemplate x:Key="NoteTemplate">
             <controls:NoteTagsControl Note="{Binding Note}" Compact="True" MaximumVisibleTags="3" VerticalAlignment="Center" Margin="2,0,0,0"/>
         </DataTemplate>
-        <ContextMenu x:Key="RowMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem x:Name="ContextMenuAddToWatchListPositive" Header="{DynamicResource ContextMenuAddToWatchListPositive}" Click="ContextMenuAddToWatchListPositive_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemAddToWatchListPositiveIsEnabled}}"/>
-            <MenuItem x:Name="ContextMenuAddToWatchListNegtive" Header="{DynamicResource ContextMenuAddToWatchListNegtive}" Click="ContextMenuAddToWatchListNegtive_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemAddToWatchListNegtiveIsEnabled}}"/>
-            <MenuItem x:Name="ContextMenuAddToWatchListCheater" Header="{DynamicResource ContextMenuAddToWatchListCheater}" Click="ContextMenuAddToWatchListCheater_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemAddToWatchListCheaterIsEnabled}}"/>
-            <MenuItem x:Name="ContextMenuRemoveFromWatchList" Header="{DynamicResource ContextMenuRemoveFromWatchList}" Click="ContextMenuRemoveFromWatchList_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemRemoveFromWatchListIsEnabled}}"/>
-            <MenuItem x:Name="ContextMenuEditNote" Header="{DynamicResource ContextMenuEditNote}" Click="ContextMenuEditNote_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemEditNoteIsEnabled}}"/>
-            <MenuItem x:Name="ContextMenuClearNote" Header="{DynamicResource ContextMenuClearNote}" Click="ContextMenuClearNote_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemClearNoteIsEnabled}}"/>
-            <Separator/>
-            <MenuItem x:Name="ContextMenuCheckOnWoWSOfficialSite" Header="{DynamicResource ContextMenuCheckOnWoWSOfficialSite}" Click="ContextMenuCheckOnWoWSOfficialSite_Click">
-                <MenuItem.Icon>
-                    <Image Source="/Resources/Image/wows-official-icon.png"/>
-                </MenuItem.Icon>
-            </MenuItem>
-            <MenuItem x:Name="ContextMenuCheckOnWoWSNumbers" Header="{DynamicResource ContextMenuCheckOnWoWSNumbers}" Click="ContextMenuCheckOnWoWSNumbers_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemWoWSNumbersIsEnabled}}">
-                <MenuItem.Icon>
-                    <Image Source="/Resources/Image/wows-numbers-icon.png"/>
-                </MenuItem.Icon>
-            </MenuItem>
-        </ContextMenu>
-
         <Style TargetType="Label">
             <Setter Property="Foreground" Value="{StaticResource HeadingBrush}"/>
             <Setter Property="Padding" Value="4,3"/>
@@ -200,7 +173,6 @@
         </ControlTemplate>
         <Style x:Key="DataGridPlayerListRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
             <Setter Property="Height" Value="42"/>
-            <Setter Property="ContextMenu" Value="{StaticResource RowMenu}"/>
         </Style>
     </Window.Resources>
     <Grid Margin="{StaticResource PageMargin}">
@@ -763,7 +735,7 @@
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Button x:Name="WatchEditButton" Content="{DynamicResource WatchEdit}" Margin="6,4" MinHeight="28" Padding="6,3"
-                                                        Foreground="{StaticResource SelectionTextBrush}" Click="ContextMenuEditNote_Click"/>
+                                                        Foreground="{StaticResource SelectionTextBrush}" IsEnabled="{Binding CanManageWatchList}" Click="WatchEdit_Click"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
