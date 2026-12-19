@@ -3,14 +3,41 @@ using ApeRadar.History;
 using ApeRadar.Models;
 using ApeRadar.Utils;
 using System;
-using System.IO;
 using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
 
 namespace ApeRadar;
 
 partial class MainWindow
 {
     internal string WatchListPath { get; init; } = WatchListUtils.DefaultPath;
+
+    private bool WatchListAvailable => dashboard.WatchListAvailable;
+
+    private void SetWatchAvailability(bool available)
+    {
+        dashboard.SetWatchAvailability(available);
+        WatchWarning.Visibility = available ? Visibility.Collapsed : Visibility.Visible;
+        WatchWarningText.SetResourceReference(TextBlock.TextProperty, "WatchReadFailed");
+    }
+
+    private void RetryWatchList_Click(object sender, RoutedEventArgs e) => ReloadWatchList();
+
+    private void ReloadWatchList()
+    {
+        if (DataContext is not Battlefield battle) return;
+        if (!WatchListUtils.TryApply(battle.Allies.Concat(battle.Enemies), () => WatchListUtils.ReadWatchList(WatchListPath)))
+        {
+            WatchWarningText.SetResourceReference(TextBlock.TextProperty, "WatchReadRetryFailed");
+            return;
+        }
+
+        SetWatchAvailability(true);
+        RefreshPlayerList();
+        if (!Analysis.HasEditedSummary) RefreshSummary();
+        ShowFeedback("WatchReloaded", true);
+    }
 
     private void InitializePlayerActions()
     {
@@ -37,6 +64,9 @@ partial class MainWindow
 
     private string? RosterActionReason(Player player, PlayerAction action) => action switch
     {
+        PlayerAction.CustomMarker or PlayerAction.ClearNote or PlayerAction.EditNote or
+        PlayerAction.WatchRemove or PlayerAction.WatchCheater or PlayerAction.WatchPositive or
+        PlayerAction.WatchNegative when !WatchListAvailable => "WatchRetryBeforeEditing",
         PlayerAction.Refresh when !BtnRefresh.IsEnabled || RosterStatus.IsBusy => "PlayerRefreshBusy",
         PlayerAction.Encounter when !CanOpenEncounter(EncounterAccount(), player) => "EncounterNoId",
         _ => null
@@ -66,8 +96,7 @@ partial class MainWindow
                 write(change, WatchListPath);
                 return true;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
-                ArgumentException or InvalidCastException or FormatException or Newtonsoft.Json.JsonException or OverflowException)
+            catch (Exception ex) when (WatchListUtils.IsDataError(ex))
             {
                 if (action != PlayerAction.EditNote) ShowFeedback("PlayerActionSaveFailed", false);
                 return false;

@@ -114,7 +114,20 @@
     </Window.Resources>
 
     <Grid x:Name="MainWindowGrid" PreviewKeyDown="MainWindowGrid_PreviewKeyDown">
-    <Grid x:Name="LegacyRoot" Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Border x:Name="WatchWarning" Visibility="Collapsed" Background="{StaticResource SurfaceMutedBrush}"
+                BorderBrush="{StaticResource WarningBrush}" BorderThickness="3,0,0,0" Padding="12,4">
+            <DockPanel>
+                <Button x:Name="RetryWatchList" DockPanel.Dock="Right" Content="{DynamicResource WatchRetryRead}"
+                        Click="RetryWatchList_Click" Margin="12,0,0,0" Padding="10,3" MinHeight="28"/>
+                <TextBlock x:Name="WatchWarningText" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Text="{DynamicResource WatchReadFailed}"/>
+            </DockPanel>
+        </Border>
+    <Grid x:Name="LegacyRoot" Grid.Row="1" Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -289,8 +302,8 @@
         </Popup>
     </Grid>
 
-    <controls:DashboardMainView x:Name="DashboardView" Visibility="Collapsed"/>
-    <Border Panel.ZIndex="50" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="14,0,14,74"
+    <controls:DashboardMainView x:Name="DashboardView" Grid.Row="1" Visibility="Collapsed"/>
+    <Border Grid.Row="1" Panel.ZIndex="50" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="14,0,14,74"
             MaxWidth="460" IsHitTestVisible="False" Padding="14,8" CornerRadius="6" Background="{StaticResource SurfaceBrush}"
             BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Visibility="{Binding ElementName=CopyFeedback, Path=Visibility}">
         <TextBlock x:Name="CopyFeedback" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>

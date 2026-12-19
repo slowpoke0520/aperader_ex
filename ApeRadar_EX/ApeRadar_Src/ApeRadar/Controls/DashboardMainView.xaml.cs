@@ -159,7 +159,7 @@ namespace ApeRadar.Controls
             if (e.PropertyName is nameof(BattleDashboardViewModel.Context) or nameof(BattleDashboardViewModel.ContextHeader))
                 UpdateContextHeader();
             // Rebuild publishes one new summary after replacing both unfiltered teams.
-            if (e.PropertyName == nameof(BattleDashboardViewModel.Summary))
+            if (e.PropertyName is nameof(BattleDashboardViewModel.Summary) or nameof(BattleDashboardViewModel.WatchListAvailable))
             {
                 ClosePlayerDetail();
                 UpdateFilterLabels();
@@ -212,14 +212,17 @@ namespace ApeRadar.Controls
             UpdateFilterStyles(dashboard);
         }
 
-        private void SetFilterLabel(Button button, string key, string fallback, string glyph, int count)
+        private void SetFilterLabel(Button button, string key, string fallback, string glyph, int? count)
         {
-            string label = $"{Find(key, fallback)} {count}";
-            button.ToolTip = label;
+            string value = count?.ToString() ?? "—";
+            string label = $"{Find(key, fallback)} {value}";
+            button.IsEnabled = count.HasValue;
+            ToolTipService.SetShowOnDisabled(button, true);
+            button.ToolTip = count.HasValue ? label : FindResource("WatchRetryBeforeEditing");
             System.Windows.Automation.AutomationProperties.SetName(button, label);
             button.MinWidth = AlliesGrid.ActualWidth < 340 ? 32 : 48;
             button.Padding = new Thickness(AlliesGrid.ActualWidth < 340 ? 3 : 5, 0, AlliesGrid.ActualWidth < 340 ? 3 : 5, 0);
-            button.Content = AlliesGrid.ActualWidth < 440 ? $"{glyph}{count}" : label;
+            button.Content = AlliesGrid.ActualWidth < 440 ? $"{glyph}{value}" : label;
         }
 
         private void UpdateFilterStyles(BattleDashboardViewModel dashboard)

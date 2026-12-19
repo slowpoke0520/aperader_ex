@@ -41,7 +41,7 @@ namespace ApeRadar.Services
         Server Server,
         IReadOnlyList<Player> Players);
 
-    internal sealed record RosterRefreshResult(BattleRosterLoadResult RosterResult, int UpdatedCount);
+    internal sealed record RosterRefreshResult(BattleRosterLoadResult RosterResult, int UpdatedCount, bool WatchListUnavailable = false);
 
     internal sealed class RosterBackgroundRefreshOperation(Task<RosterRefreshResult?> completion, TaskCompletionSource signal)
     {
@@ -60,7 +60,8 @@ namespace ApeRadar.Services
         Server Server,
         BattleRosterLoadResult RosterResult,
         RosterHistoryCaptureRequest? HistoryCapture,
-        RosterBackgroundRefreshOperation? BackgroundRefresh);
+        RosterBackgroundRefreshOperation? BackgroundRefresh,
+        bool WatchListUnavailable);
 
     internal interface IRosterLoadUseCase : IDisposable
     {
@@ -121,12 +122,13 @@ namespace ApeRadar.Services
             // A failed name lookup has no account to annotate until the first successful retry.
             var resolved = result.Players.Where(p => entries.Any(entry => !entry.HasAccountId && entry.MatchesResult(p.Identity))
                 && !p.Availability.IsUnavailable && !p.IsDataStale).ToArray();
+            bool watchListUnavailable = false;
             if (resolved.Length > 0)
             {
-                ApplyWatchList(resolved, watchListReader(command.WatchListFilename));
+                watchListUnavailable = !WatchListUtils.TryApply(resolved, () => watchListReader(command.WatchListFilename));
                 applyEncounterMarkers(resolved, battleId, battle.BattleStartTime);
             }
-            return MergeRefresh(battle.Allies.Concat(battle.Enemies), request, result);
+            return MergeRefresh(battle.Allies.Concat(battle.Enemies), request, result) with { WatchListUnavailable = watchListUnavailable };
         }
 
         private static RosterRefreshResult MergeRefresh(IEnumerable<Player> current, BattleRosterRequest request,
@@ -190,7 +192,7 @@ namespace ApeRadar.Services
                         if (!IsCurrent(currentGeneration)) return null;
 
                         var players = rosterResult.Players;
-                        ApplyWatchList(players, prepared.WatchList);
+                        bool watchListAvailable = WatchListUtils.TryApply(players, () => watchListReader(command.WatchListFilename));
                         string battleId = CreateBattleId(prepared.Arena, prepared.Server, prepared.BattleStartTime);
                         applyEncounterMarkers(players, battleId, prepared.BattleStartTime);
                         RosterHistoryCaptureRequest? historyCapture = IsRandomBattle(prepared.BattleType)
@@ -232,7 +234,8 @@ namespace ApeRadar.Services
                             prepared.Server,
                             rosterResult,
                             historyCapture,
-                            backgroundRefresh);
+                            backgroundRefresh,
+                            WatchListUnavailable: !watchListAvailable);
                     }
                     catch (OperationCanceledException) when (loadToken.IsCancellationRequested)
                     {
@@ -300,12 +303,11 @@ namespace ApeRadar.Services
             }
             Server secondaryServer = ServerExt.GetServerByName(command.SecondaryServerName);
             LogUtils.WriteInfo($"secondaryServer={ServerExt.GetNameByServer(secondaryServer)}");
-            JObject watchList = watchListReader(command.WatchListFilename);
             string rawMapName = arena["mapDisplayName"]?.Value<string>() ?? arena["mapName"]?.Value<string>() ?? "";
             BattleRosterRequest request = BattleRosterRequest.FromArena(vehicles, server,
                 command.SecondaryServerEnabled ? secondaryServer : null,
                 APITypeExt.GetAPITypeByName(command.ApiTypeName), command.ForceRefresh, command.StatisticsOptions);
-            return new PreparedRosterLoad(arena, watchList, battleType, battleStartTime, rawMapName, server, request);
+            return new PreparedRosterLoad(arena, battleType, battleStartTime, rawMapName, server, request);
         }
 
         private async Task<RosterRefreshResult?> RefreshStalePlayersAsync(
@@ -350,21 +352,8 @@ namespace ApeRadar.Services
             mode.Equals("random", StringComparison.OrdinalIgnoreCase) ||
             mode.Equals("RandomBattle", StringComparison.OrdinalIgnoreCase);
 
-        private static void ApplyWatchList(IEnumerable<Player> players, JObject watchList)
-        {
-            foreach (Player player in players)
-            {
-                if (!player.Identity.HasAccountId || watchList[ServerExt.GetNameByServer(player.Server)]!.SelectToken(player.ID) == null) continue;
-                player.WatchStatus = WatchStatusExt.GetStatusByName(
-                    watchList[ServerExt.GetNameByServer(player.Server)]![player.ID]!["status"]!.Value<string>()!);
-                player.Note = WatchListUtils.GetPlayerNote(watchList, player.Server, player.ID);
-                player.IsCustomMarked = WatchListUtils.GetPlayerCustomMarker(watchList, player.Server, player.ID);
-            }
-        }
-
         private sealed record PreparedRosterLoad(
             JObject Arena,
-            JObject WatchList,
             string BattleType,
             DateTimeOffset BattleStartTime,
             string RawMapName,

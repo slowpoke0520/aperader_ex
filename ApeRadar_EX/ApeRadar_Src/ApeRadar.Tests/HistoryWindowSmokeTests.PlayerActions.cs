@@ -42,6 +42,86 @@ public sealed partial class HistoryWindowSmokeTests
         Assert.False(menu.IsOpen);
     }
 
+    private static void ValidateWatchRecovery(MainWindow window, DataGrid grid, string style, string language)
+    {
+        string path = window.WatchListPath;
+        var player = Assert.Single(Assert.IsType<Battlefield>(window.DataContext).Enemies);
+        var settings = new ConfigWindow(initializeRuntime: false, watchListPath: path) { Owner = window, ShowInTaskbar = false };
+        settings.ConfigTabs.SelectedItem = settings.WatchListTab;
+        settings.Show();
+        void Layout()
+        {
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            settings.UpdateLayout();
+        }
+
+        try
+        {
+            Layout();
+            Assert.True(settings.RetryWatchLoad.IsVisible);
+            Assert.False(settings.WatchEmptyMessage.IsVisible);
+            Assert.True(settings.BtnSave.IsEnabled);
+            Assert.False(settings.WatchSearchPanel.IsVisible);
+            Assert.Equal(window.FindResource("WatchSettingsFile"), settings.WatchReadMessage.Text);
+            if (window.DashboardView.IsVisible)
+            {
+                Assert.False(window.DashboardView.EnemyMarked.IsEnabled);
+                Assert.Contains("—", window.DashboardView.EnemyMarked.Content.ToString());
+                Assert.Single(grid.Items.Cast<object>());
+            }
+            Assert.True(window.WatchWarning.IsVisible && window.RetryWatchList.IsEnabled);
+            Assert.Equal(81, player.Battles);
+            Assert.Equal("Marked —", window.Analysis.Summary.Text);
+            Assert.Equal(window.FindResource("WatchReadFailed"), window.WatchWarningText.Text);
+            SaveWindowSnapshot(settings, $"watch-settings-{language}-retry.png");
+            settings.RetryWatchLoad.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.RetryWatchList.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout();
+            Assert.True(settings.RetryWatchLoad.IsVisible);
+            Assert.Equal(window.FindResource("WatchReadRetryFailed"), window.WatchWarningText.Text);
+            Assert.Equal(window.FindResource("WatchReadRetryFailed"), settings.WatchReadMessage.Text);
+            Assert.Equal("{broken", File.ReadAllText(path));
+            Assert.Empty(player.Note);
+
+            File.WriteAllText(path, """{"ASIA":{"20":{"name":"Guest","note":"Restored","status":"Positive","customMarker":true}}}""");
+            settings.RetryWatchLoad.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout();
+            Assert.False(settings.RetryWatchLoad.IsVisible);
+            Assert.True(settings.WatchSearchBox.IsVisible && settings.WatchSearchBox.IsEnabled);
+            Assert.Equal("Restored", Assert.IsType<Player>(Assert.Single(settings.WatchListGrid.Items.Cast<object>())).Note);
+            Assert.False(settings.WatchUndoButton.IsVisible);
+        }
+        finally { settings.Close(); }
+
+        window.UpdateLayout();
+        var unavailableMenu = OpenPlayerMenu(grid);
+        Assert.False(Command(unavailableMenu, PlayerAction.CustomMarker).IsEnabled);
+        Assert.Equal(window.FindResource("WatchRetryBeforeEditing"), Command(unavailableMenu, PlayerAction.WatchRemove).ToolTip);
+        Assert.True(Command(unavailableMenu, PlayerAction.Refresh).IsEnabled);
+        unavailableMenu.IsOpen = false;
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        SaveWindowSnapshot(window, $"watch-{style}-{language}-retry.png");
+        window.RetryWatchList.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.False(window.WatchWarning.IsVisible);
+        Assert.Equal(window.FindResource("WatchReloaded"), window.CopyFeedback.Text);
+        if (window.DashboardView.IsVisible)
+        {
+            Assert.True(window.DashboardView.EnemyMarked.IsEnabled);
+            Assert.Contains("1", window.DashboardView.EnemyMarked.Content.ToString());
+        }
+        Assert.Equal(81, player.Battles);
+        Assert.Equal(WatchStatus.POSITIVE, player.WatchStatus);
+        Assert.Equal("Restored", player.Note);
+        Assert.Equal("Marked 1", window.Analysis.Summary.Text);
+        Assert.True(player.IsCustomMarked);
+        var menu = OpenPlayerMenu(grid);
+        Assert.True(Command(menu, PlayerAction.WatchPositive).IsChecked);
+        Assert.True(Command(menu, PlayerAction.CustomMarker).IsChecked);
+        menu.IsOpen = false;
+    }
+
     private static void ValidateWatchMenu(ConfigWindow settings)
     {
         var grid = settings.WatchListGrid;
@@ -121,11 +201,11 @@ public sealed partial class HistoryWindowSmokeTests
         Assert.Equal(before, File.ReadAllText(path));
         InvokeCommand(OpenPlayerMenu(grid), PlayerAction.CustomMarker);
         Assert.True(guest.IsCustomMarked);
-        Assert.True(WatchListUtils.GetPlayerCustomMarker(WatchListUtils.ReadWatchList(path), Server.ASIA, "20"));
+        Assert.True(WatchListUtils.ReadWatchList(path)["ASIA"]!["20"]!.Value<bool>("customMarker"));
         Assert.False(window.CopyFeedback.IsVisible);
         VerifyNoteRetry(window, grid, path, style, language);
         Assert.Equal("Note draft", guest.Note);
-        Assert.Equal("Note draft", WatchListUtils.GetPlayerNote(WatchListUtils.ReadWatchList(path), Server.ASIA, "20"));
+        Assert.Equal("Note draft", WatchListUtils.ReadWatchList(path)["ASIA"]!["20"]!.Value<string>("note"));
         menu = OpenPlayerMenu(grid);
         Assert.True(Command(menu, PlayerAction.CustomMarker).IsChecked);
         Assert.Equal(window.FindResource("ContextMenuUnsetCustomMarker"), Command(menu, PlayerAction.CustomMarker).Header);
