@@ -937,13 +937,14 @@
     <system:String x:Key="HistoryOnlyFavorites">Favorites only</system:String>
     <system:String x:Key="HistoryAggregatePr">Aggregate PR</system:String>
     <system:String x:Key="HistoryNoRecordsInRange">No battles in this date range.</system:String>
-    <system:String x:Key="HistoryOpenBattleHint">Select a battle for details. Esc to return.</system:String>
+    <system:String x:Key="HistoryOpenBattleHint">Click a battle or press Enter for details. Esc returns to the row.</system:String>
     <system:String x:Key="HistoryRecordManagement">Manage records</system:String>
     <system:String x:Key="HistoryApiIntervals">API intervals</system:String>
     <system:String x:Key="HistoryApiIntervalsHint">API capture periods can overlap recorded battles. Their totals are preserved separately, excluded from battle statistics, and never split into invented results.</system:String>
     <system:String x:Key="HistoryIntervalPeriod">Capture period</system:String>
     <system:String x:Key="HistoryIntervalDamage">Total damage</system:String>
     <system:String x:Key="HistoryBackToRecords">← Back to list</system:String>
+    <system:String x:Key="HistoryBattlePosition">{0} / {1} on page</system:String>
     <system:String x:Key="HistoryPreviousBattle">Previous battle</system:String>
     <system:String x:Key="HistoryNextBattle">Next battle</system:String>
     <system:String x:Key="HistoryDataDetails">Source and additional data</system:String>

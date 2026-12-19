@@ -279,7 +279,10 @@
                                 <TextBlock Text="{Binding IntervalNotice}" TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}"/>
                             </Button>
                             <Grid Grid.Row="2">
-                                <DataGrid x:Name="RecordsGrid" ItemsSource="{Binding Source={StaticResource RecordsView}}" SelectedItem="{Binding SelectedBattle, Mode=TwoWay}" PreviewMouseLeftButtonDown="RecordsGrid_MouseDown">
+                                <DataGrid x:Name="RecordsGrid" ItemsSource="{Binding Source={StaticResource RecordsView}}"
+                                          SelectedItem="{Binding SelectedBattle, Mode=OneWay}" IsSynchronizedWithCurrentItem="False"
+                                          PreviewMouseLeftButtonDown="RecordsGrid_MouseDown" PreviewKeyDown="RecordsGrid_PreviewKeyDown"
+                                          AutomationProperties.HelpText="{DynamicResource HistoryOpenBattleHint}">
                                     <DataGrid.Style>
                                         <Style TargetType="DataGrid" BasedOn="{StaticResource Table}">
                                             <Style.Triggers>
@@ -311,7 +314,7 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="{DynamicResource HistoryColumnTime}" Binding="{Binding Time}" ElementStyle="{StaticResource Cell}" Width="68" SortMemberPath="Battle.StartedAt" MinWidth="68"/>
+                                        <DataGridTextColumn x:Name="RecordTimeColumn" Header="{DynamicResource HistoryColumnTime}" Binding="{Binding Time}" ElementStyle="{StaticResource Cell}" Width="68" SortMemberPath="Battle.StartedAt" MinWidth="68"/>
                                         <DataGridTextColumn Header="{DynamicResource HistoryColumnMap}" Binding="{Binding MapName}" ElementStyle="{StaticResource Cell}" Width="*" MinWidth="90"/>
                                         <DataGridTextColumn Header="{DynamicResource HistoryColumnShip}" Binding="{Binding ShipName}" ElementStyle="{StaticResource Cell}" Width="*" MinWidth="125"/>
                                         <DataGridTemplateColumn Header="{DynamicResource HistoryColumnResult}" CellTemplate="{StaticResource ResultCell}" Width="70" SortMemberPath="Battle.Result" MinWidth="70"/>
@@ -517,10 +520,11 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <DockPanel Margin="0,0,0,6">
-                    <Button Click="BackToRecords_Click" DockPanel.Dock="Left"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource PlainButton}"><Setter Property="Content" Value="{DynamicResource HistoryBackToRecords}"/><Style.Triggers><DataTrigger Binding="{Binding SelectedIndex, ElementName=HistoryTabs}" Value="1"><Setter Property="Content" Value="{DynamicResource HistoryBackToTrends}"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
+                    <Button x:Name="BackToRecordsButton" Click="BackToRecords_Click" DockPanel.Dock="Left"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource PlainButton}"><Setter Property="Content" Value="{DynamicResource HistoryBackToRecords}"/><Style.Triggers><DataTrigger Binding="{Binding SelectedIndex, ElementName=HistoryTabs}" Value="1"><Setter Property="Content" Value="{DynamicResource HistoryBackToTrends}"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="{DynamicResource HistoryPreviousBattle}" Click="PreviousBattle_Click" IsEnabled="{Binding CanGoPreviousBattle}" Margin="0,0,8,0"/>
-                        <Button Content="{DynamicResource HistoryNextBattle}" Click="NextBattle_Click" IsEnabled="{Binding CanGoNextBattle}" Margin="0"/>
+                        <Button x:Name="PreviousBattleButton" Content="{DynamicResource HistoryPreviousBattle}" Click="PreviousBattle_Click" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="BattlePosition" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,0,12,0"/>
+                        <Button x:Name="NextBattleButton" Content="{DynamicResource HistoryNextBattle}" Click="NextBattle_Click" Margin="0"/>
                     </StackPanel>
                 </DockPanel>
                 <DockPanel Grid.Row="1" x:Name="BattleDetailOverview" Margin="0,0,0,10">

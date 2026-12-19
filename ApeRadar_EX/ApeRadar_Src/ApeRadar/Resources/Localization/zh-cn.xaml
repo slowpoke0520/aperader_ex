@@ -937,13 +937,14 @@
     <system:String x:Key="HistoryOnlyFavorites">只看收藏</system:String>
     <system:String x:Key="HistoryAggregatePr">综合 PR</system:String>
     <system:String x:Key="HistoryNoRecordsInRange">这个时间范围还没有对局记录。</system:String>
-    <system:String x:Key="HistoryOpenBattleHint">点击对局查看详情，按 Esc 返回列表</system:String>
+    <system:String x:Key="HistoryOpenBattleHint">点击对局或按 Enter 查看详情，按 Esc 返回原行</system:String>
     <system:String x:Key="HistoryRecordManagement">记录管理</system:String>
     <system:String x:Key="HistoryApiIntervals">API 多场合计</system:String>
     <system:String x:Key="HistoryApiIntervalsHint">API 更新跨过多场时，只能得到合计。它们可能与已记录对局重叠，不累加到单场统计，也不拆分或推算单场成绩。</system:String>
     <system:String x:Key="HistoryIntervalPeriod">采集区间</system:String>
     <system:String x:Key="HistoryIntervalDamage">总伤害</system:String>
     <system:String x:Key="HistoryBackToRecords">← 返回列表</system:String>
+    <system:String x:Key="HistoryBattlePosition">本页 {0} / {1}</system:String>
     <system:String x:Key="HistoryPreviousBattle">上一场</system:String>
     <system:String x:Key="HistoryNextBattle">下一场</system:String>
     <system:String x:Key="HistoryDataDetails">数据来源与补充信息</system:String>

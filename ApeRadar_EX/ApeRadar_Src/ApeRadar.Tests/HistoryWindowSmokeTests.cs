@@ -382,7 +382,6 @@ public sealed partial class HistoryWindowSmokeTests
         Grid body = Assert.IsType<Grid>(window.FindName("BattleDetailBody"));
         Assert.False(body.IsVisible);
         double collapsedListHeight = records.ActualHeight;
-        var originalSelection = records.SelectedItem;
         vm.SelectedBattle = vm.Rows[2];
         Assert.True(vm.BattleDetailLoadTask.IsCompletedSuccessfully);
         window.UpdateLayout();
@@ -446,6 +445,94 @@ public sealed partial class HistoryWindowSmokeTests
         Assert.True(records.Columns.Sum(x => x.ActualWidth) <= records.ActualWidth + 1,
             "Record columns must fit the minimum window width.");
         vm.SelectedBattle = null;
+        if (window.Width == 860) ValidateRecordNavigation(window, vm, language);
+    }
+
+    private static void ValidateRecordNavigation(HistoryWindow window, HistoryViewModel vm, string language)
+    {
+        DataGrid records = window.RecordsGrid;
+        void Layout()
+        {
+            window.UpdateLayout();
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+        Layout();
+        records.Items.SortDescriptions.Add(new System.ComponentModel.SortDescription(
+            "Battle.Damage", System.ComponentModel.ListSortDirection.Descending));
+        Layout();
+        var order = records.Items.Cast<HistoryRowViewModel>().ToArray();
+        Assert.Same(vm.Rows[^1], order[0]);
+        records.ScrollIntoView(order[0]);
+        records.CurrentCell = new DataGridCellInfo(order[0], window.RecordTimeColumn);
+        records.SetCurrentValue(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, order[0]);
+        Layout();
+        Assert.False(vm.IsBattleDetailOpen);
+        Assert.Null(vm.SelectedBattle);
+        DataGridRow row = Assert.IsType<DataGridRow>(records.ItemContainerGenerator.ContainerFromItem(order[0]));
+        Button star = Assert.Single(FindVisualChildren<Button>(row));
+        bool favorite = order[0].IsFavorite;
+        star.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(!favorite, order[0].IsFavorite);
+        Assert.False(vm.IsBattleDetailOpen);
+        star.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        PressKey(row, System.Windows.Input.Key.Enter);
+        Assert.True(vm.IsBattleDetailOpen);
+        Assert.Same(order[0], vm.SelectedBattle);
+        Assert.False(window.PreviousBattleButton.IsEnabled);
+        Assert.True(window.NextBattleButton.IsEnabled);
+        Assert.True(window.BackToRecordsButton.IsKeyboardFocused);
+        window.NextBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Same(order[1], vm.SelectedBattle);
+        Assert.True(window.PreviousBattleButton.IsEnabled);
+        Assert.Contains($"2 / {order.Length}", window.BattlePosition.Text);
+        window.PreviousBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Same(order[0], vm.SelectedBattle);
+        for (int i = 1; i < order.Length; i++)
+        {
+            window.NextBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(order[i], vm.SelectedBattle);
+        }
+        Assert.False(window.NextBattleButton.IsEnabled);
+        window.BackToRecordsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout();
+        Assert.True(records.IsVisible);
+        Assert.Same(order[^1], records.CurrentItem);
+        Assert.Same(order[^1], records.SelectedItem);
+        var lastRow = Assert.IsType<DataGridRow>(records.ItemContainerGenerator.ContainerFromItem(order[^1]));
+        Assert.True(lastRow.IsKeyboardFocusWithin);
+        var time = Assert.IsType<TextBlock>(window.RecordTimeColumn.GetCellContent(order[^1]));
+        Assert.Same(window.FindResource("TextPrimaryBrush"), time.Foreground);
+        SaveWindowSnapshot(window, $"history-{language}-sorted-return.png");
+        void Arrow(System.Windows.Input.Key key)
+        {
+            var focused = Assert.IsAssignableFrom<UIElement>(System.Windows.Input.Keyboard.FocusedElement);
+            var args = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(focused), Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
+            focused.RaiseEvent(args);
+            Layout();
+            Assert.False(vm.IsBattleDetailOpen);
+        }
+        Arrow(System.Windows.Input.Key.Up);
+        Assert.Same(order[^2], records.CurrentItem);
+        Arrow(System.Windows.Input.Key.Down);
+        Assert.Same(order[^1], records.CurrentItem);
+        var click = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+            Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseDownEvent };
+        time.RaiseEvent(click);
+        Layout();
+        Assert.True(click.Handled);
+        Assert.True(vm.IsBattleDetailOpen);
+        Assert.Same(order[^1], vm.SelectedBattle);
+        vm.SelectedBattle = new HistoryRowViewModel(HistoryPagingTests.Record(500), null, null, null);
+        Assert.False(window.NextBattleButton.IsEnabled || window.PreviousBattleButton.IsEnabled);
+        Assert.Empty(window.BattlePosition.Text);
+        window.NextBattleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(500, vm.SelectedBattle!.Battle.Id);
+        vm.SelectedBattle = null;
+        records.Items.SortDescriptions.Clear();
+        records.ScrollIntoView(vm.Rows[0]);
+        Layout();
     }
 
     private static void ValidateMainWindowLayout(string language, HistoryServices historyServices)
