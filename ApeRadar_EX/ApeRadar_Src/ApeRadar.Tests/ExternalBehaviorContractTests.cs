@@ -15,6 +15,29 @@ public sealed class ExternalBehaviorContractTests : IDisposable
 
     public ExternalBehaviorContractTests() => Directory.CreateDirectory(root);
 
+    [Theory]
+    [InlineData("Selected realm: eu\n", Server.EU)]
+    [InlineData("[info] Selected realm: na\r\nstartup\r\n", Server.NA)]
+    [InlineData("Selected realm: eu\r\nSelected realm: asia", Server.ASIA)]
+    [InlineData("Selected realm:  CN  \r\n", Server.CN)]
+    public void AutoServerReadsLastRealmWithWindowsOrIncompleteLineEndings(string log, Server expected)
+    {
+        string path = Path.Combine(root, "clientrunner.log");
+        File.WriteAllText(path, log);
+        Assert.Equal(expected, ServerExt.AutoDetectServer(path));
+    }
+
+    [Theory]
+    [InlineData("no realm")]
+    [InlineData("Selected realm: eu\nSelected realm: unsupported\n")]
+    public void AutoServerRejectsAnUnknownLatestRealmInsteadOfReusingThePreviousAccount(string log)
+    {
+        string path = Path.Combine(root, "clientrunner.log");
+        File.WriteAllText(path, log);
+        var error = Assert.Throws<Exception>(() => ServerExt.AutoDetectServer(path));
+        Assert.Equal("ServerAutoDetectionFailed", error.Message);
+    }
+
     [Fact]
     public void ArenaInfo_PlainJsonPreservesCurrentAndUnknownFields()
     {
