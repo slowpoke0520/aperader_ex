@@ -25,7 +25,7 @@ namespace ApeRadar.Properties {
         
         [global::System.Configuration.ApplicationScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("2.1.1-ex.12-dev.25")]
+        [global::System.Configuration.DefaultSettingValueAttribute("2.1.1-ex.12-dev.29")]
         public string SoftwareVersion {
             get {
                 return ((string)(this["SoftwareVersion"]));
@@ -34,7 +34,7 @@ namespace ApeRadar.Properties {
         
         [global::System.Configuration.ApplicationScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("20261103")]
+        [global::System.Configuration.DefaultSettingValueAttribute("20261216")]
         public string SoftwareDate {
             get {
                 return ((string)(this["SoftwareDate"]));
@@ -524,7 +524,7 @@ namespace ApeRadar.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("我方上等马：{AllyUnicumList}。我方下等马：{AllyApeList}。我方隐藏马：{AllyHiddenList}。敌方上等马：{EnemyUni" +
-            "cumList}。敌方下等马：{EnemyApeList}。敌方隐藏马：{EnemyHiddenList}。战绩插件加群1012624096。")]
+            "cumList}。敌方下等马：{EnemyApeList}。敌方隐藏马：{EnemyHiddenList}。")]
         public string OutputTextTemplateGeneralStatistics {
             get {
                 return ((string)(this["OutputTextTemplateGeneralStatistics"]));
@@ -597,7 +597,7 @@ namespace ApeRadar.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("{ClanTag} {PlayerName}（{ShipName}），账号{AccountBattles}场 {AccountWinrate}胜率，单船{Ship" +
-            "Battles}场 {ShipWinrate}胜率 {ShipAvgDmg}场均。战绩插件加群1012624096。")]
+            "Battles}场 {ShipWinrate}胜率 {ShipAvgDmg}场均。")]
         public string OutputTextTemplateParticularPlayerStatistics {
             get {
                 return ((string)(this["OutputTextTemplateParticularPlayerStatistics"]));
@@ -808,7 +808,7 @@ namespace ApeRadar.Properties {
         }
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool YuyukoAPIPushEnabled {
             get {
                 return ((bool)(this["YuyukoAPIPushEnabled"]));

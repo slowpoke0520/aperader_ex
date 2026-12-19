@@ -50,7 +50,7 @@
     <system:String x:Key="BtnDefault">Default</system:String>
     <system:String x:Key="BtnInsert">Insert</system:String>
     <system:String x:Key="BtnBrowse">Browse</system:String>
-    <TextBlock x:Key="BtnCheckForUpdates" TextAlignment="Center">Check &amp;<LineBreak/>Update</TextBlock>
+    <TextBlock x:Key="BtnCheckForUpdates" TextAlignment="Center">Check for updates</TextBlock>
     <TextBlock x:Key="BtnUpdateShipList" TextAlignment="Center">Update<LineBreak/>Ship List</TextBlock>
     <system:String x:Key="BtnRefresh">Refresh</system:String>
     <system:String x:Key="BtnAnalysis">Charts &amp; analysis</system:String>
@@ -166,7 +166,7 @@
     <system:String x:Key="HistorySplitBeforeBattle">Split before selected battle</system:String>
     <system:String x:Key="HistorySelectTwoSessions">Select at least two sessions for the same server and account.</system:String>
     <system:String x:Key="HistoryMergeConfirmation">Merge the selected sessions? Battle data will not be deleted.</system:String>
-    <system:String x:Key="HistorySelectSplitBattle">Select the first battle of the new session on the right.</system:String>
+    <system:String x:Key="HistorySelectSplitBattle">Choose a battle after the opening battle to start a new session.</system:String>
     <system:String x:Key="HistorySplitConfirmation">Split the session before the selected battle?</system:String>
     <system:String x:Key="HistoryReviewSaved">Battle review saved.</system:String>
     <system:String x:Key="HistorySessionsMerged">Selected sessions merged.</system:String>
@@ -199,6 +199,25 @@
     <system:String x:Key="HistoryAllServers">All servers</system:String>
     <system:String x:Key="HistoryAllAccounts">All accounts</system:String>
     <system:String x:Key="HistoryAllShips">All ships</system:String>
+    <system:String x:Key="HistoryShipClass">Ship type</system:String>
+    <system:String x:Key="HistoryShipTier">Tier</system:String>
+    <system:String x:Key="HistoryShipNation">Nation or region</system:String>
+    <system:String x:Key="HistoryAllShipTypes">All ship types</system:String>
+    <system:String x:Key="HistoryAllShipTiers">All tiers</system:String>
+    <system:String x:Key="HistoryAllShipNations">All nations</system:String>
+    <system:String x:Key="ShipNation_usa">U.S.A.</system:String>
+    <system:String x:Key="ShipNation_japan">Japan</system:String>
+    <system:String x:Key="ShipNation_germany">Germany</system:String>
+    <system:String x:Key="ShipNation_russia">U.S.S.R.</system:String>
+    <system:String x:Key="ShipNation_united_kingdom">U.K.</system:String>
+    <system:String x:Key="ShipNation_france">France</system:String>
+    <system:String x:Key="ShipNation_italy">Italy</system:String>
+    <system:String x:Key="ShipNation_pan_asia">Pan-Asia</system:String>
+    <system:String x:Key="ShipNation_europe">Europe</system:String>
+    <system:String x:Key="ShipNation_pan_america">Pan-America</system:String>
+    <system:String x:Key="ShipNation_netherlands">Netherlands</system:String>
+    <system:String x:Key="ShipNation_commonwealth">Commonwealth</system:String>
+    <system:String x:Key="ShipNation_spain">Spain</system:String>
     <system:String x:Key="HistoryLoadedStatus">Loaded {0} records.</system:String>
     <system:String x:Key="HistoryLoadFailed">Unable to load history: {0}</system:String>
     <system:String x:Key="HistoryRetryReplayStarted">Replay rescan started.</system:String>
@@ -292,13 +311,13 @@
     <system:String x:Key="LabelHiddenIcon">Hidden / Unavailable</system:String>
     <system:String x:Key="LabelWatchIcon">on Watch List</system:String>
     <system:String x:Key="LabelColumnVisibility">Column Visibility</system:String>
-    <system:String x:Key="LabelColumnVisibilityAccount">Account</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccount">Account win rate and games</system:String>
     <system:String x:Key="LabelColumnVisibilityWeighted">Weighted</system:String>
-    <system:String x:Key="LabelColumnVisibilityShip">Ship</system:String>
+    <system:String x:Key="LabelColumnVisibilityShip">Ship win rate and games</system:String>
     <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Account Avg. Exp.</system:String>
     <system:String x:Key="LabelColumnVisibilityShipAvgExp">Ship Avg. Exp.</system:String>
     <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Ship Avg. Dmg.</system:String>
-    <system:String x:Key="LabelColumnVisibilityTag">Tag</system:String>
+    <system:String x:Key="LabelColumnVisibilityTag">Win rate badges</system:String>
     <system:String x:Key="LabelColumnVisibilityPR">PR</system:String>
     <system:String x:Key="LabelFontSize">Font Size</system:String>
     <system:String x:Key="LabelFontSizePlayerColumn">Player Column</system:String>
@@ -344,10 +363,33 @@
     <system:String x:Key="LabelNote">Note: </system:String>
     <system:String x:Key="LabelNoteOnly">Notes Only</system:String>
     <system:String x:Key="LabelPositive">Positive</system:String>
-    <system:String x:Key="LabelNegtive">Negtive</system:String>
+    <system:String x:Key="LabelNegtive">Negative</system:String>
     <system:String x:Key="LabelCheater">Cheater / Bot</system:String>
     <system:String x:Key="LabelAPIType">API Type</system:String>
 
+    <system:String x:Key="SettingsCommonDisplay">Both interfaces</system:String>
+    <system:String x:Key="SkillPreview">Skill preview</system:String>
+    <system:String x:Key="RosterDisplayScope">Dashboard rows adapt to the window. Text uses fixed sizes. Same-tier stats appear in player details and also in a separate column in Legacy.</system:String>
+    <system:String x:Key="LegacySettingsOnly">Legacy only · Density, text size and metrics</system:String>
+    <system:String x:Key="LegacySettingScope">Roster text may shrink to fit. Output size applies to the text below the Legacy charts.</system:String>
+    <system:String x:Key="SettingRetries">Maximum retries on error</system:String>
+    <system:String x:Key="RateAtMost">Win rate at most</system:String>
+    <system:String x:Key="RateAbove">Win rate above</system:String>
+    <system:String x:Key="GamesAtLeast">and games at least</system:String>
+    <system:String x:Key="AccountWeightsDescription">First, weight the account win rate by solo, two-player and three-player games.</system:String>
+    <system:String x:Key="ShipPercentWeight">Max ship weight (%)</system:String>
+    <system:String x:Key="ShipWeightDescription">Ship win rate reaches its maximum weight at this number of ship battles.</system:String>
+    <system:String x:Key="OutputSampleTitle">Output preview · Sample data</system:String>
+    <system:String x:Key="SamplePlayerNote">Good teamwork</system:String>
+    <system:String x:Key="InterfaceInUse">Currently using {0}</system:String>
+    <system:String x:Key="HiddenSkillPreview">Skill column hidden</system:String>
+    <system:String x:Key="InvalidPercent">Enter a number from 0 to 100.</system:String>
+    <system:String x:Key="InvalidBattles">Enter a whole number of games, 0 or more.</system:String>
+    <system:String x:Key="InvalidWeight">Enter a weight from 0 to 10000.</system:String>
+    <system:String x:Key="InvalidTotal">At least one account weight must be above zero.</system:String>
+    <system:String x:Key="GameModeWeights">Account win rate weights</system:String>
+    <system:String x:Key="CurrentStyleLegacy">Legacy</system:String>
+    <system:String x:Key="CurrentStyleDashboard">Dashboard</system:String>
     <system:String x:Key="TabHeaderGeneral">General</system:String>
     <system:String x:Key="TabHeaderAppearance">Appearance</system:String>
     <system:String x:Key="TabHeaderWinrateAndTag">Winrate &amp; Tag</system:String>
@@ -355,6 +397,25 @@
     <system:String x:Key="TabHeaderTextOutputGeneralStatistics">(General Statistics)</system:String>
     <system:String x:Key="TabHeaderTextOutputParticularPlayerStatistics">(Particular Player Statistics)</system:String>
     <system:String x:Key="TabHeaderWatchList">Watch List</system:String>
+    <system:String x:Key="WatchSearch">Search by name, ID, note or server</system:String>
+    <system:String x:Key="WatchSearchClear">Clear search</system:String>
+    <system:String x:Key="WatchCategory">Category</system:String>
+    <system:String x:Key="WatchNoCategory">Unclassified</system:String>
+    <system:String x:Key="WatchFilterNotes">Notes only</system:String>
+    <system:String x:Key="WatchFilterMarked">Starred</system:String>
+    <system:String x:Key="WatchResultFormat">{0} of {1} players</system:String>
+    <system:String x:Key="WatchEdit">Edit</system:String>
+    <system:String x:Key="WatchEmpty">No players yet. Right-click a player in the battle roster to add a tag or a note.</system:String>
+    <system:String x:Key="WatchNotFound">No matches. Try another category or search term.</system:String>
+    <system:String x:Key="WatchSaveHint">Click Save below to apply changes to this list.</system:String>
+    <system:String x:Key="WatchPending">Unsaved edits. Cancel discards these changes.</system:String>
+    <system:String x:Key="WatchUndo">Undo list edits</system:String>
+    <system:String x:Key="WatchNoteLimit">Not enough room. The note limit is {0} characters.</system:String>
+    <system:String x:Key="WatchQuickSaveFailed">Unable to save quick notes. Please try again.</system:String>
+    <system:String x:Key="WatchSaveFailed">Cannot save the watch list. Check whether the file changed or reopen Settings.</system:String>
+    <system:String x:Key="WatchQuickApply">Apply to draft</system:String>
+    <system:String x:Key="WatchQuickHint">Confirm to save your changes or cancel to discard them.</system:String>
+    <system:String x:Key="WatchDraftHint">Confirm to return to the list, then click Save in Settings.</system:String>
     <system:String x:Key="TabHeaderAdvanced">Advanced</system:String>
 
     <ToolTip x:Key="ToolTipGamePath">
@@ -485,15 +546,7 @@
         </TextBlock>
     </ToolTip>
 
-    <ToolTip x:Key="ToolTipEnableYuyukoAPIPush">
-        <TextBlock>
-            Push battle data to other devices by Yuyuko API for a more convenient way to view. (The client is under development)
-            <LineBreak/>
-            If selected, the essential data of each battle (the list of player names, UIDs, clans, and ship IDs etc.) will be sent to the Yuyuko server.
-            <LineBreak/>
-            No personal information is collected. 
-        </TextBlock>
-    </ToolTip>
+    <system:String x:Key="PushDataExplanation">Send both teams’ names, account IDs, clans, ships, servers and battle time to Yuyuko after each battle loads for viewing on other devices.</system:String>
 
     <ToolTip x:Key="ToolTipDebugMode">
         <TextBlock>
@@ -556,7 +609,7 @@
     <system:String x:Key="SoftwareUpdateStatusInitial">Current {0} · not checked yet</system:String>
     <system:String x:Key="SoftwareUpdateStatusChecking">Checking for updates to {0}…</system:String>
     <system:String x:Key="SoftwareUpdateStatusUpToDate">Current {0} · up to date · {2}</system:String>
-    <system:String x:Key="SoftwareUpdateStatusAvailable">Current {0} · available {1} · published {3} · checked {2}</system:String>
+    <system:String x:Key="SoftwareUpdateStatusAvailable">Version {1} is available. Save your settings, then select Update app in the main window.</system:String>
     <system:String x:Key="SoftwareUpdateStatusStarted">Updating from {0} to {1}</system:String>
     <system:String x:Key="SoftwareUpdateStatusAlreadyRunning">Update check already running · {2}</system:String>
     <system:String x:Key="SoftwareUpdateStatusNetworkError">Network connection failed · last check {2}</system:String>
@@ -566,10 +619,10 @@
     <system:String x:Key="SoftwareUpdateStatusHashInvalid">Install package has no valid SHA-256 · {2}</system:String>
     <system:String x:Key="SoftwareUpdateStatusCancelled">Update check cancelled · {2}</system:String>
     <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">Check for Updates on Startup</system:String>
-    <system:String x:Key="ToolTipCheckForUpdatesOnStartup">Checks the selected channel at startup and only notifies you; it never installs automatically. You can still use Check &amp; Update when disabled.</system:String>
+    <system:String x:Key="ToolTipCheckForUpdatesOnStartup">Startup checks only show notifications. Save your settings and use Update app in the main window to install a release.</system:String>
     <system:String x:Key="ChkBoxShowExperimentalReplayMetrics">Show experimental Replay metrics</system:String>
     <system:String x:Key="ToolTipShowExperimentalReplayMetrics">Shows damage-taken and breakdown values that are not yet verified across every game version. Experimental values are labelled and missing values never count as zero.</system:String>
-    <system:String x:Key="ChkBoxShowTierPerformanceStats">Same-tier data column (off by default)</system:String>
+    <system:String x:Key="ChkBoxShowTierPerformanceStats">Show same-tier stats</system:String>
     <system:String x:Key="ToolTipShowTierPerformanceStats">Shows total battles, win rate, and PR at the tier of each player's current ship. Fewer than 50 same-tier battles are flagged and nearby tiers appear only as tooltip context. This adds no API requests.</system:String>
     <system:String x:Key="ChkBoxShowShipTypeIcon">Show ship type icon after ship names</system:String>
     <system:String x:Key="ToolTipShowShipTypeIcon">Uses the official World of Warships Wiki icons for aircraft carriers, battleships, cruisers, destroyers, and submarines. Off by default.</system:String>
@@ -661,6 +714,38 @@
     <system:String x:Key="EncounterAlly">Ally</system:String>
     <system:String x:Key="EncounterEnemy">Enemy</system:String>
     <system:String x:Key="EncounterUnknown">Unknown side</system:String>
+    <system:String x:Key="EncounterTitle">Player encounters</system:String>
+    <system:String x:Key="EncounterNav">Encounters</system:String>
+    <system:String x:Key="EncounterOpen">View encounters</system:String>
+    <system:String x:Key="EncounterNoId">An account ID is missing. The player could not be verified.</system:String>
+    <system:String x:Key="EncounterOwner">My account</system:String>
+    <system:String x:Key="EncounterScope">{0:yyyy-MM-dd} – {1:yyyy-MM-dd}  ·  {2:N0} battles with identified players  ·  {3:N0} repeat players</system:String>
+    <system:String x:Key="EncounterSearch">Search name, alias or ID</system:String>
+    <system:String x:Key="EncounterHideFixed">Hide regular teammates</system:String>
+    <system:String x:Key="EncounterIncludeSingles">Include one-time encounters</system:String>
+    <system:String x:Key="EncounterTotal">Met</system:String>
+    <system:String x:Key="EncounterCount">{0:N0} players</system:String>
+    <system:String x:Key="EncounterTogether">Allies</system:String>
+    <system:String x:Key="EncounterAgainst">Opponents</system:String>
+    <system:String x:Key="EncounterWinRate">My win rate  {0:P1}  ·  {1}/{2} wins</system:String>
+    <system:String x:Key="EncounterNoResult">Win rate  —</system:String>
+    <system:String x:Key="EncounterFirstLast">First {0:yyyy-MM-dd}    Last {1:yyyy-MM-dd}</system:String>
+    <system:String x:Key="EncounterFormer">Also seen as  {0}</system:String>
+    <system:String x:Key="EncounterMyShip">My ship</system:String>
+    <system:String x:Key="EncounterTheirShip">Their ship</system:String>
+    <system:String x:Key="EncounterMyResult">My result</system:String>
+    <system:String x:Key="EncounterShared">Shared battles</system:String>
+    <system:String x:Key="EncounterDetail">Details</system:String>
+    <system:String x:Key="EncounterRule">Only single battles with identified players in saved rosters are included. Pending results count as encounters but do not affect win rates.</system:String>
+    <system:String x:Key="EncounterLoading">Loading rosters…</system:String>
+    <system:String x:Key="EncounterNone">No identified players for this account yet. Record a random battle with the radar running.</system:String>
+    <system:String x:Key="EncounterNoMatch">No matching players. Clear the search or adjust the filters on the left.</system:String>
+    <system:String x:Key="EncounterNoAccount">No matching account. Record a random battle with the radar running or choose another account.</system:String>
+    <system:String x:Key="EncounterNoPlayer">No encounters with this player are on file for this account.</system:String>
+    <system:String x:Key="EncounterHidden">Player names are hidden. Show player names to view encounters.</system:String>
+    <system:String x:Key="EncounterMissing">This battle is no longer available. Refresh the encounters list.</system:String>
+    <system:String x:Key="EncounterSearchAll">Search includes players met only once</system:String>
+    <system:String x:Key="EncounterClear">Clear search</system:String>
     <system:String x:Key="EncounterLegacyDetails">Legacy record (side and ship unavailable)</system:String>
     <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">Check Details on WoWS Official Site</system:String>
     <system:String x:Key="ContextMenuCheckOnWoWSNumbers">Check Details on WoWS Numbers</system:String>
@@ -672,7 +757,7 @@
     <system:String x:Key="ContextMenuClearNote">Clear Note</system:String>
 
     <system:String x:Key="NoteEditWindowTitle">Edit Note</system:String>
-    <system:String x:Key="NoteEditWindowPlayerName">Player: </system:String>
+    <system:String x:Key="NoteEditWindowPlayerName" xml:space="preserve">Player: </system:String>
     <system:String x:Key="NoteEditWindowContentLabel">Note</system:String>
     <system:String x:Key="NoteTagsHint">Separate tags with spaces. Colors are assigned automatically in order.</system:String>
     <system:String x:Key="NoteQuickOptionsTitle">Quick notes</system:String>
@@ -693,16 +778,16 @@
     <system:String x:Key="NotificationMessageCacheCleared">Cache cleared.</system:String>
     <system:String x:Key="BtnClearCache">Clear Cache</system:String>
 
-    <system:String x:Key="LabelRosterDisplay">Roster display</system:String>
+    <system:String x:Key="LabelRosterDisplay">Roster density</system:String>
     <system:String x:Key="RosterDensityStandard">Standard</system:String>
     <system:String x:Key="RosterDensityCompact">Compact</system:String>
     <system:String x:Key="RosterDensityComfortable">Comfortable</system:String>
-    <system:String x:Key="ExpanderLegacyDisplay">Compatibility display (legacy performance icons)</system:String>
-    <system:String x:Key="ChkBoxShowLegacyPerformanceTag">Show legacy performance badge</system:String>
+    <system:String x:Key="ExpanderLegacyDisplay">Custom badges</system:String>
+    <system:String x:Key="ChkBoxShowLegacyPerformanceTag">Show win rate badges</system:String>
     <system:String x:Key="ToolTipShowLegacyPerformanceTag">Show the original monkey or medal as a small badge at the end of the status area. Off by default.</system:String>
     <system:String x:Key="ChkBoxShowAccountRosterColumn">Account data column</system:String>
     <system:String x:Key="ChkBoxShowShipRosterColumn">Ship data column</system:String>
-    <system:String x:Key="ChkBoxShowPerformanceRosterColumn">Account PR skill block</system:String>
+    <system:String x:Key="ChkBoxShowPerformanceRosterColumn">Show skill column</system:String>
     <system:String x:Key="ChkBoxShowRecentEncounterBadges">Recent encounter badges</system:String>
     <system:String x:Key="ChkBoxShowFixedTeammateBadges">Regular teammate badges</system:String>
     <system:String x:Key="ChkBoxShowCachedDataBadges">Cached-data badges</system:String>
@@ -750,7 +835,7 @@
     <system:String x:Key="RosterSkillSuperUnicum">Super unicum</system:String>
     <system:String x:Key="RosterSkillTip">Account PR {0:0}: {1}</system:String>
     <system:String x:Key="RosterSkillUnavailableTip">Account PR unavailable</system:String>
-    <system:String x:Key="LabelRosterPerformanceMetric">Skill color basis:</system:String>
+    <system:String x:Key="LabelRosterPerformanceMetric">Rating based on</system:String>
     <system:String x:Key="RosterPerformancePR">Account PR</system:String>
     <system:String x:Key="RosterPerformanceWinrate">Win rate</system:String>
     <system:String x:Key="RosterPerformanceAccountWinrate">Account win rate</system:String>
@@ -838,12 +923,13 @@
     <system:String x:Key="DashboardBadgePartialTip">Available statistics are shown; missing metrics use a dash</system:String>
     <system:String x:Key="RosterPrShipShort">Ship</system:String>
     <system:String x:Key="DashboardMetricCoverageTip">Per metric: valid/all allied players · valid/all enemy players</system:String>
-    <system:String x:Key="DashboardSummaryAccount">Account overview</system:String>
-    <system:String x:Key="DashboardSummaryTier">Tier overview</system:String>
-    <system:String x:Key="DashboardSummaryShip">Current ship</system:String>
-    <system:String x:Key="DashboardSummaryMetrics">Win rate / PR</system:String>
-    <system:String x:Key="DashboardSummaryWinrate">Avg win rate</system:String>
-    <system:String x:Key="DashboardSummaryPr">Avg PR</system:String>
+    <system:String x:Key="DashboardHistoricalAverages">Team historical averages</system:String>
+    <system:String x:Key="DashboardDifferenceLegend">Diff = allies − enemies</system:String>
+    <system:String x:Key="DashboardComparisonValidPlayers">Valid players</system:String>
+    <system:String x:Key="DashboardMetricAllyShort">A</system:String>
+    <system:String x:Key="DashboardMetricEnemyShort">E</system:String>
+    <system:String x:Key="DashboardWinrateDifferenceTip">Win rate difference in percentage points</system:String>
+    <system:String x:Key="DashboardPrDifferenceTip">Difference in PR points</system:String>
     <system:String x:Key="DashboardHiddenStatsCount">{0} hidden</system:String>
     <system:String x:Key="DashboardHiddenStatsWarningTip">More than 3 players on this team hide their statistics. Summaries include available data only.</system:String>
     <system:String x:Key="DashboardBattlesCompact">b</system:String>
@@ -851,8 +937,29 @@
     <system:String x:Key="HistoryRangemonth">Last 30 days</system:String>
     <system:String x:Key="HistoryRangeall">All time</system:String>
     <system:String x:Key="HistoryRangecustom">Custom dates</system:String>
+    <system:String x:Key="HistoryWins">Wins</system:String>
+    <system:String x:Key="HistoryRollingCount">Last {0} battles</system:String>
+    <system:String x:Key="HistoryTrendPerBattle">Each point shows one battle.</system:String>
+    <system:String x:Key="HistoryTrendRolling">Each point uses up to {0} battles ending at that point.</system:String>
+    <system:String x:Key="HistoryTrendAll">Each point includes all valid battles up to that point.</system:String>
+    <system:String x:Key="HistoryNoFavorites">No favorite battles match these filters.</system:String>
+    <system:String x:Key="HistoryNoShipMatches">No battles match the selected ships and filters.</system:String>
+    <system:String x:Key="HistoryNoBattles">No battles recorded for the selected accounts.</system:String>
+    <system:String x:Key="HistoryShowAllBattles">Show all battles</system:String>
+    <system:String x:Key="HistoryShowAllShips">Clear ship filters</system:String>
+    <system:String x:Key="HistoryShowAllDates">Show all dates</system:String>
+    <system:String x:Key="HistoryNoIntervals">No combined API records match these filters.</system:String>
+    <system:String x:Key="HistoryNoSessions">No sessions to manage.</system:String>
+    <system:String x:Key="HistoryMergeHint">Ctrl-select two or more sessions from the same server and account.</system:String>
+    <system:String x:Key="HistorySplitHint">Select one session, then a battle after its first.</system:String>
+    <system:String x:Key="EncounterOutcomeCount">{0}W {1}L</system:String>
+    <system:String x:Key="EncounterDrawCount">{0}D</system:String>
+    <system:String x:Key="EncounterNonWinCount">{0} non-wins</system:String>
+    <system:String x:Key="EncounterUnknownCount">{0} unknown</system:String>
+    <system:String x:Key="EncounterRateOnly">Our win rate {0:P1}</system:String>
+    <system:String x:Key="EncounterNoBattles">No battles</system:String>
     <system:String x:Key="HistoryPerBattle">Each battle</system:String>
-    <system:String x:Key="HistoryMetricSample">{0} valid battles</system:String>
+    <system:String x:Key="HistoryMetricSample">{0} valid</system:String>
     <system:String x:Key="HistoryMissingMetricsNotice">{0} battles have missing metrics. Each statistic excludes its missing values.</system:String>
     <system:String x:Key="HistoryIntervalNotice">{0} API intervals saved separately. View →</system:String>
     <system:String x:Key="HistoryNoReplayNotice">No parsed replay is available for replay details.</system:String>
@@ -862,7 +969,6 @@
     <system:String x:Key="HistoryAggregatePr">Aggregate PR</system:String>
     <system:String x:Key="HistoryNoRecordsInRange">No battles in this date range.</system:String>
     <system:String x:Key="HistoryOpenBattleHint">Select a battle to view its details</system:String>
-    <system:String x:Key="HistoryTrendCalculationHint">Rates default to the last 5 battles; other metrics show each battle</system:String>
     <system:String x:Key="HistoryRecordManagement">Manage records</system:String>
     <system:String x:Key="HistoryApiIntervals">API intervals</system:String>
     <system:String x:Key="HistoryApiIntervalsHint">API capture periods can overlap recorded battles. Their totals are preserved separately, excluded from battle statistics, and never split into invented results.</system:String>
@@ -882,6 +988,23 @@
     <system:String x:Key="DashboardOpenGamePathSettings">Open game path settings</system:String>
     <system:String x:Key="DashboardOpenRosterSettings">Roster display settings</system:String>
     <system:String x:Key="DashboardOpenUpdateSettings">Version and update channel settings</system:String>
+    <system:String x:Key="UpdatePromptTitle">Update available</system:String>
+    <system:String x:Key="UpdatePromptBody">Update from {0} to {1}? Installing closes and restarts ApeRadar. Finish your battle and save your settings first.</system:String>
+    <system:String x:Key="InstallNow">Install and restart</system:String>
+    <system:String x:Key="UpdateLater">Later</system:String>
+    <system:String x:Key="CheckInProgress">Checking…</system:String>
+    <system:String x:Key="RemoveNoteTitle">Clear player note</system:String>
+    <system:String x:Key="RemoveNoteBody">Clear the note for {0}? This cannot be undone.</system:String>
+    <system:String x:Key="RemoveNoteAccept">Clear note</system:String>
+    <system:String x:Key="ConfirmDismiss">Cancel</system:String>
+    <system:String x:Key="ChartDensityGuide">Win rate distribution · Peaks show where more players cluster</system:String>
+    <system:String x:Key="DashboardPoints">pp</system:String>
+    <system:String x:Key="DashboardWait">Waiting for a battle</system:String>
+    <system:String x:Key="DashboardWaitHint">The roster appears when a battle starts. You can also open a replay.</system:String>
+    <system:String x:Key="DashboardSetupHint">Set the game folder to detect new battles automatically.</system:String>
+    <system:String x:Key="DashboardSetup">Set game folder</system:String>
+    <system:String x:Key="DashboardAgain">Retry</system:String>
+    <system:String x:Key="DashboardLogs">Notifications</system:String>
     <system:String x:Key="DashboardOpenNotifications">View notification history</system:String>
     <system:String x:Key="DashboardCloseAnalysis">Close charts and analysis (Esc)</system:String>
     <system:String x:Key="DashboardInterfaceLanguage">Interface language</system:String>

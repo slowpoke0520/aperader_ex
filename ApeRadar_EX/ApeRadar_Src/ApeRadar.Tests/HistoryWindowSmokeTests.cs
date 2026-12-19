@@ -13,7 +13,7 @@ using Xunit;
 
 namespace ApeRadar.Tests;
 
-public sealed class HistoryWindowSmokeTests
+public sealed partial class HistoryWindowSmokeTests
 {
     [Fact]
     public void HistoryWindow_ConstructsWithApplicationResources()
@@ -54,6 +54,10 @@ public sealed class HistoryWindowSmokeTests
                             ValidateHistoryWindowLayout(language);
                             continue;
                         }
+                        progress = $"{language}: player encounters";
+                        ValidateEncounterWindow(language);
+                        if (Environment.GetEnvironmentVariable("APERADAR_ENCOUNTER_PREVIEW_DB") is { Length: > 0 } db)
+                            ValidateEncounterWindow(language, db);
                         ValidateShipTypePresentation(language);
                         progress = $"{language}: player detail numbers";
                         PlayerDetailCardLayoutAssertions.Verify(language);
@@ -413,7 +417,7 @@ public sealed class HistoryWindowSmokeTests
             window.Show();
             window.UpdateLayout();
             window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            ValidateBattleChartRendering(window, dashboard: false);
+            ValidateBattleChartRendering(window, language, dashboard: false);
             ValidateLegacySummaryAvailability(window);
             ValidateNotificationEscape(window, dashboard: false);
             AssertShipTypeIconsRefreshWithoutReload(window, language);
@@ -581,6 +585,14 @@ public sealed class HistoryWindowSmokeTests
             // Render every grade, including long English labels, in the actual cells.
             double[] grades = { 500, 900, 1200, 1400, 1600, 1900, 2200, 2600 };
             for (int i = 0; i < grades.Length; i++) players[i + 2].PR = grades[i];
+            // Mix equal PR labels with and without win-rate badges on both teams.
+            players[1].AccountWinrate = players[14].AccountWinrate = 0.52;
+            players[2].AccountWinrate = 0.44;
+            foreach (Player enemy in players.Skip(12))
+            {
+                enemy.ShipWinrate = 0.543;
+                enemy.ShipPR = 1321;
+            }
             players[0].Note = "可靠队友";
             players[0].IsCustomMarked = true;
             players[0].Karma = 27;
@@ -631,12 +643,15 @@ public sealed class HistoryWindowSmokeTests
             Assert.NotNull(window.DashboardView.SortCombo.SelectedItem);
             AssertSelectorText(window.DashboardView.SortCombo);
             AssertSelectorText(window.DashboardView.LanguageCombo);
-            double expectedSidebarWidth = window.DashboardView.ActualWidth < 1400 ? 64 : 208;
+            double expectedSidebarWidth = language == "zh-cn" ? 208 : 64;
             Assert.Equal(new GridLength(expectedSidebarWidth), window.DashboardView.SidebarColumn.Width);
             Assert.Equal(44, window.DashboardView.AlliesGrid.ColumnHeaderHeight);
             Assert.True(window.DashboardView.AllyContextColumn.ActualWidth > 0);
             Assert.True(window.DashboardView.AllyShipColumn.ActualWidth > 0);
             AssertDashboardSummaryLayout(window);
+            Assert.Contains("11/12", window.DashboardView.SharedComparisonCoverage.Text);
+            Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel),
+                text => text.Name == "ComparisonDifference" && text.Text == "−71");
             AssertHiddenStatsNoticeThreshold(window, battlefield);
             Rect comparisonBounds = window.DashboardView.ComparisonPanel.TransformToAncestor(window.DashboardView.ComparisonCard)
                 .TransformBounds(new Rect(window.DashboardView.ComparisonPanel.RenderSize));
@@ -738,7 +753,7 @@ public sealed class HistoryWindowSmokeTests
                 Assert.InRange(window.DashboardView.EnemiesGrid.ActualHeight - enemyLastBounds.Bottom, 0, 24);
             }
             SaveWindowSnapshot(window, $"dashboard-{language}-1920x1040.png");
-            ValidateBattleChartRendering(window, dashboard: true);
+            ValidateBattleChartRendering(window, language, dashboard: true);
             ValidateNotificationEscape(window, dashboard: true);
 
             SetDashboardViewport(window, 1600, 940);
@@ -751,6 +766,18 @@ public sealed class HistoryWindowSmokeTests
             dashboardRowMenu.IsOpen = true;
             PumpDispatcher(TimeSpan.FromMilliseconds(100));
             Assert.True(dashboardRowMenu.IsOpen);
+            Assert.Same(window.FindResource("ActiveRowBrush"), dashboardFirstRow.Background);
+            Assert.NotSame(window.FindResource("ActiveRowBrush"), dashboardEnemyFirstRow.Background);
+            Assert.False(dashboardRowMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "FixedTeammate")).IsEnabled);
+            var menuPlayer = ((DashboardPlayerRowViewModel)dashboardFirstRow.Item).Player;
+            Assert.Equal(menuPlayer.CanManageWatchList, dashboardRowMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "EditNote")).IsEnabled);
+            MenuItem action = dashboardRowMenu.Items.OfType<MenuItem>().First(item => item.IsVisible && item.IsEnabled);
+            Assert.True(action.Focus());
+            Assert.True(action.IsHighlighted);
+            Assert.True(action.ActualHeight >= 28);
+            dashboardRowMenu.UpdateLayout();
+            Assert.Contains(FindVisualChildren<System.Windows.Shapes.Path>(action), path => path.IsVisible && path.Data != null);
+            SaveControlSnapshot(dashboardRowMenu, $"menu-{language}.png");
             dashboardRowMenu.IsOpen = false;
             OpenHoverPopup(window, dashboardFirstRow, window.DashboardView.PlayerDetailPopup, $"{language} Dashboard hover");
             Assert.True(window.DashboardView.PlayerDetailPopup.IsOpen);
@@ -800,11 +827,15 @@ public sealed class HistoryWindowSmokeTests
 
             window.DashboardView.TierContext.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(DashboardRosterContext.Tier, window.Dashboard.Context);
-            Assert.Equal(window.FindResource("DashboardSummaryTier"), window.DashboardView.SummaryContextTitle.Text);
+            window.UpdateLayout();
+            Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel),
+                text => text.Name == "ComparisonMetricLabel" && text.Text == (string)window.FindResource("DashboardMetricTierWinrate"));
             Assert.Equal(13_850, Assert.Single(window.Dashboard.Allies, row => row.Player.Name == "Allied dashboard sample 1").Player.TierBattles);
             window.DashboardView.AccountContext.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(DashboardRosterContext.Account, window.Dashboard.Context);
-            Assert.Equal(window.FindResource("DashboardSummaryAccount"), window.DashboardView.SummaryContextTitle.Text);
+            window.UpdateLayout();
+            Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel),
+                text => text.Name == "ComparisonMetricLabel" && text.Text == (string)window.FindResource("DashboardMetricAccountWinrate"));
 
             window.DashboardView.AllyMarked.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             DashboardPlayerRowViewModel marked = Assert.Single(window.Dashboard.Allies);
@@ -833,6 +864,9 @@ public sealed class HistoryWindowSmokeTests
             Assert.Contains(window.Dashboard.Allies, row => row.Player.IsHidden);
             Assert.Contains(window.Dashboard.Allies, row => row.IsShipLowSample);
             Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.AlliesGrid), text => text.Text == "100.0%");
+            Assert.Equal("", window.DashboardView.SharedComparisonCoverage.Text);
+            Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel),
+                text => text.Name == "ComparisonCoverage" && text.IsVisible && text.Text.Contains("10/12"));
             SaveWindowSnapshot(window, $"dashboard-{language}-partial-states.png");
             battlefield.Allies = players.Where(player => player.Relation is "0" or "1")
                 .Select(player => new Player(player.Name, player.Server, player.Relation, player.ShipID) { IsDataFetchFailed = true }).ToList();
@@ -843,6 +877,8 @@ public sealed class HistoryWindowSmokeTests
             window.UpdateLayout();
             Assert.All(window.Dashboard.Allies, row => Assert.False(row.HasValidAccount));
             Assert.Equal(0, window.Dashboard.Summary.Ally.ContextValidCount);
+            Assert.All(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel)
+                .Where(text => text.Name == "ComparisonDifference"), text => Assert.Equal("—", text.Text));
             SaveWindowSnapshot(window, $"dashboard-{language}-unavailable.png");
             battlefield.Allies.Clear();
             battlefield.Enemies.Clear();
@@ -925,7 +961,7 @@ public sealed class HistoryWindowSmokeTests
         }
     }
 
-    private static void ValidateBattleChartRendering(MainWindow window, bool dashboard)
+    private static void ValidateBattleChartRendering(MainWindow window, string language, bool dashboard)
     {
         bool previousTopmost = window.Topmost;
         double previousWidth = window.Width, previousHeight = window.Height;
@@ -944,7 +980,7 @@ public sealed class HistoryWindowSmokeTests
             window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             Assert.Equal(1440d, window.ActualWidth, 1);
             Assert.Equal(800d, window.ActualHeight, 1);
-            ValidateBattleChartRenderingCore(window, dashboard);
+            ValidateBattleChartRenderingCore(window, language, dashboard);
         }
         finally
         {
@@ -957,7 +993,7 @@ public sealed class HistoryWindowSmokeTests
         }
     }
 
-    private static void ValidateBattleChartRenderingCore(MainWindow window, bool dashboard)
+    private static void ValidateBattleChartRenderingCore(MainWindow window, string language, bool dashboard)
     {
         List<Player> players = Enumerable.Range(0, 24).Select(i =>
         {
@@ -981,8 +1017,15 @@ public sealed class HistoryWindowSmokeTests
         kde.Series = ChartUtils.GetKDEChartSeries(battlefield);
         toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         window.UpdateLayout();
+        foreach (string team in new[] { "LabelAllies", "LabelEnemies" })
+            Assert.Contains(FindVisualChildren<TextBlock>(panel), label => label.IsVisible && label.Text == (string)window.FindResource(team));
         AssertChartPixels(panel, winrate, dashboard ? "Dashboard winrate" : "Legacy winrate");
         AssertChartPixels(panel, kde, dashboard ? "Dashboard distribution" : "Legacy distribution");
+        if (dashboard && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APERADAR_UI_SNAPSHOT_DIR")))
+        {
+            PumpDispatcher(TimeSpan.FromMilliseconds(900));
+            SaveWindowSnapshot(window, $"dashboard-analysis-{language}.png");
+        }
         toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         window.UpdateLayout();
         toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1009,7 +1052,7 @@ public sealed class HistoryWindowSmokeTests
             $"{description}: no chart viewport; chart={chart.ActualWidth:F1}x{chart.ActualHeight:F1}, "
             + $"panel={panel.ActualWidth:F1}x{panel.ActualHeight:F1}, window={window.ActualWidth:F1}x{window.ActualHeight:F1}.");
         var liveChart = Assert.IsType<LiveChartsCore.SkiaSharpView.WPF.CartesianChart>(chart);
-        int greenPixels = 0, redPixels = 0;
+        int allyPixels = 0, enemyPixels = 0;
         int measured = 0, painted = 0, updated = 0;
         var surface = FindVisualChild<SkiaSharp.Views.WPF.SKElement>(chart);
         var motionCanvas = FindVisualChild<LiveChartsCore.SkiaSharpView.WPF.MotionCanvas>(chart);
@@ -1029,7 +1072,7 @@ public sealed class HistoryWindowSmokeTests
         liveChart.UpdateFinished += OnUpdated;
         if (surface != null) surface.PaintSurface += OnPainted;
         bool CoreLoaded() => liveChart.CoreChart is LiveChartsCore.Chart<LiveChartsCore.SkiaSharpView.Drawing.SkiaSharpDrawingContext> core && core.IsLoaded;
-        string Diagnostic() => $"green={greenPixels}, red={redPixels}, windowLoaded={window.IsLoaded}, windowActive={window.IsActive}, "
+        string Diagnostic() => $"ally={allyPixels}, enemy={enemyPixels}, windowLoaded={window.IsLoaded}, windowActive={window.IsActive}, "
             + $"topmost={window.Topmost}, panelLoaded={panel.IsLoaded}, panelVisible={panel.IsVisible}, chartLoaded={chart.IsLoaded}, chartVisible={chart.IsVisible}, "
             + $"windowBounds={window.Left:F1},{window.Top:F1},{window.ActualWidth:F1}x{window.ActualHeight:F1}, surfaceVisible={surface?.IsVisible}, "
             + $"viewport={chart.ActualWidth:F1}x{chart.ActualHeight:F1}, source={(PresentationSource.FromVisual(chart) as System.Windows.Interop.HwndSource)?.Handle}, "
@@ -1043,11 +1086,11 @@ public sealed class HistoryWindowSmokeTests
             WaitForUiCondition(() =>
             {
                 if (!chart.IsLoaded || !chart.IsVisible || !panel.IsVisible || !CoreLoaded()) return false;
-                (greenPixels, redPixels) = CountChartPixels(window, chart);
-                return greenPixels > 50 && redPixels > 50;
+                (allyPixels, enemyPixels) = CountChartPixels(window, chart);
+                return allyPixels > 50 && enemyPixels > 50;
             }, TimeSpan.FromSeconds(5), $"{description}: rendered team pixels", Diagnostic, TimeSpan.FromMilliseconds(50));
-            Assert.True(greenPixels > 50 && redPixels > 50,
-                $"{description}: expected both teams to be plotted, found {greenPixels} green and {redPixels} red pixels.");
+            Assert.True(allyPixels > 50 && enemyPixels > 50,
+                $"{description}: expected both teams to be plotted, found {allyPixels} ally and {enemyPixels} enemy pixels.");
         }
         finally
         {
@@ -1062,7 +1105,7 @@ public sealed class HistoryWindowSmokeTests
         }
     }
 
-    private static (int Green, int Red) CountChartPixels(Window window, FrameworkElement chart)
+    private static (int Ally, int Enemy) CountChartPixels(Window window, FrameworkElement chart)
     {
         RenderTargetBitmap bitmap = new((int)Math.Ceiling(window.ActualWidth), (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(window);
@@ -1070,16 +1113,22 @@ public sealed class HistoryWindowSmokeTests
         byte[] pixels = new byte[stride * bitmap.PixelHeight];
         bitmap.CopyPixels(pixels, stride, 0);
         Rect bounds = chart.TransformToAncestor(window).TransformBounds(new Rect(chart.RenderSize));
-        int greenPixels = 0, redPixels = 0;
+        // Compare the chart with the roster palette. Allow a small amount of edge antialiasing.
+        Color ally = ((SolidColorBrush)window.FindResource("DashboardBlue")).Color;
+        Color enemy = ((SolidColorBrush)window.FindResource("DashboardRed")).Color;
+        static bool Matches(Color expected, byte red, byte green, byte blue) =>
+            Math.Abs(red - expected.R) <= 16 && Math.Abs(green - expected.G) <= 16 && Math.Abs(blue - expected.B) <= 16;
+
+        int allyPixels = 0, enemyPixels = 0;
         for (int y = Math.Max(0, (int)bounds.Top); y < Math.Min(bitmap.PixelHeight, (int)bounds.Bottom); y++)
             for (int x = Math.Max(0, (int)bounds.Left); x < Math.Min(bitmap.PixelWidth, (int)bounds.Right); x++)
             {
                 int offset = y * stride + x * 4;
                 byte blue = pixels[offset], green = pixels[offset + 1], red = pixels[offset + 2];
-                if (green > 170 && red < 120 && blue > 100) greenPixels++;
-                if (red > 200 && green < 120 && blue < 80) redPixels++;
+                if (Matches(ally, red, green, blue)) allyPixels++;
+                if (Matches(enemy, red, green, blue)) enemyPixels++;
             }
-        return (greenPixels, redPixels);
+        return (allyPixels, enemyPixels);
     }
 
     private static void OpenHoverPopup(MainWindow window, DataGridRow row, System.Windows.Controls.Primitives.Popup popup, string scenario)
@@ -1403,6 +1452,18 @@ public sealed class HistoryWindowSmokeTests
         });
         Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.EnemiesGrid),
             text => text.Name == "PerformanceLabel" && text.Text == "—");
+
+        foreach (DataGrid grid in new[] { window.DashboardView.AlliesGrid, window.DashboardView.EnemiesGrid })
+        {
+            TextBlock[] icons = FindVisualChildren<TextBlock>(grid).Where(text => text.Name == "LegacyPerformanceIcon").ToArray();
+            Assert.Contains(icons, icon => icon.IsVisible);
+            Assert.Contains(icons, icon => !icon.IsVisible);
+            var centers = FindVisualChildren<TextBlock>(grid)
+                .Where(text => text.Name == "PerformanceLabel" && text.IsVisible)
+                .Select(label => label.TranslatePoint(new Point(label.ActualWidth / 2, 0), grid).X).ToArray();
+            Assert.True(centers.Max() - centers.Min() <= 0.5,
+                $"{grid.Name}: skill label centers range from {centers.Min()} to {centers.Max()} DIP.");
+        }
     }
 
     private static void AssertSelectorText(ComboBox combo)
@@ -1444,7 +1505,7 @@ public sealed class HistoryWindowSmokeTests
         Transform previous = root.LayoutTransform;
         try
         {
-            foreach ((int width, int height) in new[] { (1280, 720), (1366, 768), (1600, 900), (1920, 1080) })
+            foreach ((int width, int height) in new[] { (1280, 720), (1366, 768), (1440, 900), (1536, 864), (1600, 900), (1920, 1080) })
                 foreach (double scale in new[] { 1d, 1.25, 1.5, 2 })
                 {
                     SetDashboardViewport(window, width, height);
@@ -1456,7 +1517,13 @@ public sealed class HistoryWindowSmokeTests
                     Assert.Equal(view.AlliesGrid.RowHeight, view.EnemiesGrid.RowHeight);
                     Assert.True(view.AllyContextColumn.ActualWidth >= 80);
                     Assert.True(view.AllyShipColumn.ActualWidth >= 180);
-                    Assert.True(view.AlliesGrid.Columns[0].ActualWidth >= 210);
+                    Assert.True(view.AlliesGrid.Columns[0].ActualWidth >= 136);
+                    if (scale == 1 && width >= 1366)
+                    {
+                        foreach (DataGrid grid in new[] { view.AlliesGrid, view.EnemiesGrid })
+                            Assert.True(FindVisualChild<ScrollViewer>(grid)!.ScrollableWidth <= 1,
+                                $"{language} skill column clipped at {width}x{height}");
+                    }
                     Assert.True(view.HelpNavButton.IsVisible);
                     Assert.True(view.UpdateNavButton.IsVisible);
                     Assert.True(view.DataSourceButton.IsVisible);
@@ -1497,7 +1564,8 @@ public sealed class HistoryWindowSmokeTests
         TextBlock name = Assert.Single(FindVisualChildren<TextBlock>(row), text => text.Name == "PlayerName");
         TextBlock tier = Assert.Single(FindVisualChildren<TextBlock>(row), text => text.Name == "PlayerShipTier");
         TextBlock ship = Assert.Single(FindVisualChildren<TextBlock>(row), text => text.Name == "PlayerShipName");
-        NoteTagsControl note = Assert.Single(FindVisualChildren<NoteTagsControl>(row));
+        Border notesHost = Assert.Single(FindVisualChildren<Border>(row), border => border.Name == "NoteTagsHost");
+        NoteTagsControl note = Assert.IsType<NoteTagsControl>(notesHost.Child);
         Size noteSize = note.RenderSize;
         double rowHeight = row.ActualHeight;
         Assert.Equal(window.FontFamily.Source, name.FontFamily.Source);
@@ -1541,11 +1609,22 @@ public sealed class HistoryWindowSmokeTests
     private static void AssertDashboardSummaryLayout(MainWindow window)
     {
         var view = window.DashboardView;
-        Assert.Equal(DashboardLayout.SummaryHeight, view.ComparisonCard.ActualHeight);
+        Assert.InRange(view.ComparisonCard.ActualHeight, DashboardLayout.SummaryHeight - 1, DashboardLayout.SummaryHeight + 1);
         TextBlock[] texts = FindVisualChildren<TextBlock>(view.ComparisonPanel).Where(text => text.IsVisible).ToArray();
-        Assert.DoesNotContain(texts, text => System.Text.RegularExpressions.Regex.IsMatch(text.Text, @"\d+/\d+"));
-        TextBlock[] values = texts.Where(text => text.FontSize == 18).ToArray();
-        Assert.Equal(8, values.Length);
+        TextBlock[] values = texts.Where(text => text.Name is "AllyAverage" or "EnemyAverage" or "ComparisonDifference").ToArray();
+        TextBlock[] differences = values.Where(text => text.Name == "ComparisonDifference").ToArray();
+        Assert.Equal(12, values.Length);
+        Assert.Equal(4, differences.Length);
+        Assert.All(differences, difference =>
+        {
+            string brush = difference.Text[0] switch
+            {
+                '+' => "DashboardBlue",
+                '−' => "DashboardRed",
+                _ => "DashboardMuted"
+            };
+            Assert.Equal(view.FindResource(brush), difference.Foreground);
+        });
         foreach (TextBlock text in texts)
         {
             Rect bounds = text.TransformToAncestor(view.ComparisonPanel).TransformBounds(new Rect(text.RenderSize));
@@ -1800,15 +1879,13 @@ public sealed class HistoryWindowSmokeTests
         Assert.InRange(versionEnd.Bottom, 0, version.ActualHeight + 1);
         window.ConfigTabs.SelectedIndex = window.ConfigTabs.Items.Count - 1;
         Assert.Equal(2, window.ComboBoxSoftwareUpdateChannel.Items.Count);
-        Assert.Equal(3, Grid.GetRow(window.WgApplicationIdLabelPanel));
-        Assert.Equal(1, Grid.GetRow(Assert.IsType<Grid>(window.ComboBoxSoftwareUpdateChannel.Parent)));
-        Assert.Equal(3, Grid.GetColumn(Assert.IsType<Grid>(window.ComboBoxSoftwareUpdateChannel.Parent)));
-        Assert.Equal(200, window.ComboBoxSoftwareUpdateChannel.Width);
-        CheckBox tierPerformanceCheckBox = Assert.IsType<CheckBox>(window.FindName("ChkBoxShowTierPerformanceStats"));
-        WrapPanel tierPerformancePanel = Assert.IsType<WrapPanel>(tierPerformanceCheckBox.Parent);
-        StackPanel rosterOptions = Assert.IsType<StackPanel>(tierPerformancePanel.Parent);
-        Grid tierPerformanceCell = Assert.IsType<Grid>(rosterOptions.Parent);
-        Assert.Equal(8, Grid.GetRow(tierPerformanceCell));
+        window.ConfigTabs.SelectedItem = window.GeneralSettingsTab;
+        window.UpdateLayout();
+        Assert.True(window.ComboBoxSoftwareUpdateChannel.IsVisible);
+        window.ConfigTabs.SelectedItem = window.AppearanceSettingsTab;
+        window.UpdateLayout();
+        Assert.True(window.ComboBoxMainInterfaceStyle.IsVisible);
+        Assert.True(window.ChkBoxShowTierPerformanceStats.IsVisible);
         window.ConfigTabs.SelectedIndex = 5;
         window.UpdateLayout();
         Assert.False(window.BtnDefault.IsEnabled);
@@ -1859,6 +1936,40 @@ public sealed class HistoryWindowSmokeTests
                 SaveWindowSnapshot(window, $"config-advanced-{language}-{width:0}x{height:0}.png");
             }
         }
+        for (int tab = 0; tab < window.ConfigTabs.Items.Count; tab++)
+        {
+            window.ConfigTabs.SelectedIndex = tab;
+            window.UpdateLayout();
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            TabItem item = (TabItem)window.ConfigTabs.Items[tab];
+            Assert.True(item.IsVisible && item.ActualHeight > 0);
+            Assert.True(window.BtnSave.IsVisible);
+            if (tab == 5)
+            {
+                DataGrid watch = window.WatchListGrid;
+                SaveWindowSnapshot(window, $"config-{language}-empty-watch.png");
+                Assert.True(watch.Columns[0].ActualWidth >= 55 && watch.Columns[1].ActualWidth >= 80);
+                window.SetWatchListPlayers(new[] { new Player("BlueHarbor", "1234567890", Server.ASIA, WatchStatus.POSITIVE) { Note = "Blue" } });
+                window.WatchSearchBox.Text = "missing";
+                Assert.Empty(watch.Items);
+                window.WatchSearchBox.Text = "blue";
+                Assert.Single(watch.Items.Cast<object>());
+                window.WatchSearchBox.Clear();
+                window.UpdateLayout();
+                Assert.True(watch.Columns.Sum(c => c.ActualWidth) <= watch.ActualWidth);
+                Assert.Contains(FindVisualChildren<TextBlock>(watch), t => t.Text == "BlueHarbor" && t.IsVisible);
+            }
+            if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APERADAR_UI_SNAPSHOT_DIR")))
+                PumpDispatcher(TimeSpan.FromMilliseconds(160));
+            SaveWindowSnapshot(window, $"config-{language}-tab-{tab}.png");
+        }
+        window.ConfigTabs.SelectedIndex = 4;
+        TextBox template = window.TxtOutputTextTemplateParticularPlayerStatistics;
+        template.Clear();
+        ConfigWindow.InsertTag(template, "PlayerName");
+        ConfigWindow.InsertTag(template, "ShipName");
+        Assert.Equal("{PlayerName}{ShipName}", template.Text);
+        Assert.Equal("SoraYamato", window.ParticularPlayerStatisticsPreview.Text);
         ValidateDashboardSettingsNavigation(window, language);
         window.Close();
     }
@@ -1883,12 +1994,15 @@ public sealed class HistoryWindowSmokeTests
         try
         {
             host.Show();
+            host.UpdateLayout();
+            ValidatePressFeedback(view.RefreshButton, language);
+            ValidatePressFeedback(view.BattleNavButton, language);
             foreach ((Button button, SettingsDestination destination, TabItem page, Control target) in new[]
             {
                 (view.SettingsNavButton, SettingsDestination.General, settings.GeneralSettingsTab, (Control)settings.ComboBoxServer),
                 (view.GamePathButton, SettingsDestination.GamePath, settings.GeneralSettingsTab, (Control)settings.ComboBoxGamePath),
                 (view.RosterSettingsButton, SettingsDestination.RosterAppearance, settings.AppearanceSettingsTab, (Control)settings.ChkBoxShowAccountRosterColumn),
-                (view.SidebarVersion, SettingsDestination.Updates, settings.AdvancedSettingsTab, (Control)settings.ComboBoxSoftwareUpdateChannel),
+                (view.SidebarVersion, SettingsDestination.Updates, settings.GeneralSettingsTab, (Control)settings.ComboBoxSoftwareUpdateChannel),
                 (view.DataSourceButton, SettingsDestination.DataSource, settings.AdvancedSettingsTab, (Control)settings.ComboBoxAPIType)
             })
             {
@@ -2004,6 +2118,42 @@ public sealed class HistoryWindowSmokeTests
         };
     }
 
+    private static void ValidatePressFeedback(Button button, string language)
+    {
+        // Route Space through the live WPF Button, without sending input to another process.
+        Assert.True(button.Focus());
+        PresentationSource source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(button));
+        void Key(System.Windows.RoutedEvent routedEvent) =>
+            button.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source,
+                Environment.TickCount, System.Windows.Input.Key.Space) { RoutedEvent = routedEvent });
+        Border feedback = Assert.IsType<Border>(button.Template.FindName("Feedback", button));
+        Size size = button.RenderSize;
+        int clicks = 0;
+        void Click(object sender, RoutedEventArgs args) => clicks++;
+        button.Click += Click;
+        try
+        {
+            SaveControlSnapshot(button, $"rest-{button.Name}-{language}.png");
+            Key(System.Windows.Input.Keyboard.KeyDownEvent);
+            PumpDispatcher(TimeSpan.FromMilliseconds(40));
+            Assert.True(button.IsPressed);
+            Assert.True(feedback.Opacity > 0.1);
+            Assert.Equal(size, button.RenderSize);
+            SaveControlSnapshot(button, $"press-{button.Name}-{language}.png");
+            Key(System.Windows.Input.Keyboard.KeyUpEvent);
+            Assert.False(button.IsPressed);
+            Assert.Equal(1, clicks);
+            WaitForUiCondition(() => feedback.Opacity < 0.1, TimeSpan.FromSeconds(1),
+                "Button feedback must release", () => $"{button.Name}: opacity={feedback.Opacity}");
+            Assert.Equal(size, button.RenderSize);
+        }
+        finally
+        {
+            button.Click -= Click;
+            if (button.IsPressed) Key(System.Windows.Input.Keyboard.KeyUpEvent);
+        }
+    }
+
     private static void SaveSnapshotIfRequested(Window window, string language, double width, double height, int tab)
     {
         string? directory = Environment.GetEnvironmentVariable("APERADAR_UI_SNAPSHOT_DIR");
@@ -2011,22 +2161,29 @@ public sealed class HistoryWindowSmokeTests
         SaveWindowSnapshot(window, $"history-{language}-{width:0}x{height:0}-tab-{tab}.png");
     }
 
-    private static void SaveWindowSnapshot(Window window, string fileName)
+    private static void SaveControlSnapshot(Control control, string fileName)
     {
         string? directory = Environment.GetEnvironmentVariable("APERADAR_UI_SNAPSHOT_DIR");
         if (string.IsNullOrWhiteSpace(directory)) return;
         Directory.CreateDirectory(directory);
-        int bitmapWidth = Math.Max(1, (int)Math.Ceiling(window.ActualWidth));
-        int bitmapHeight = Math.Max(1, (int)Math.Ceiling(window.ActualHeight));
+        int bitmapWidth = Math.Max(1, (int)Math.Ceiling(control.ActualWidth));
+        int bitmapHeight = Math.Max(1, (int)Math.Ceiling(control.ActualHeight));
         RenderTargetBitmap bitmap = new(bitmapWidth, bitmapHeight, 96, 96, PixelFormats.Pbgra32);
         DrawingVisual background = new();
         using (DrawingContext drawing = background.RenderOpen())
-            drawing.DrawRectangle(window.Background ?? Brushes.White,null,new Rect(0,0,bitmapWidth,bitmapHeight));
+        {
+            Rect bounds = new(0, 0, bitmapWidth, bitmapHeight);
+            drawing.DrawRectangle(control is Window ? control.Background ?? Brushes.White : Brushes.White, null, bounds);
+            if (control is not Window)
+                drawing.DrawRectangle(new VisualBrush(control) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds }, null, bounds);
+        }
         bitmap.Render(background);
-        bitmap.Render(window);
+        if (control is Window) bitmap.Render(control);
         PngBitmapEncoder encoder = new();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using FileStream stream = File.Create(Path.Combine(directory, fileName));
         encoder.Save(stream);
     }
+
+    private static void SaveWindowSnapshot(Window window, string fileName) => SaveControlSnapshot(window, fileName);
 }

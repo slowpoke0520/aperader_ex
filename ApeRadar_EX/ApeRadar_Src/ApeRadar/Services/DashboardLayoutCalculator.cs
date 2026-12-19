@@ -11,13 +11,13 @@ namespace ApeRadar.Services
         public const double ColumnHeaderHeight = 44;
         public const double TopBarHeight = 40;
         public const double HeadingHeight = 36;
-        public const double SummaryHeight = 70;
+        public const double SummaryHeight = 76;
         public const double ToolbarHeight = 36;
     }
 
     internal static class DashboardLayoutCalculator
     {
-        public static DashboardLayout Calculate(double width, double height)
+        public static DashboardLayout Calculate(double width, double height, double metricWidth)
         {
             bool compact = height < 800;
             Thickness margin = compact ? new Thickness(12, 6, 12, 6) : new Thickness(18, 8, 18, 8);
@@ -32,7 +32,12 @@ namespace ApeRadar.Services
             double rowBudget = System.Math.Floor((height - chrome - gridChrome) / 12);
             double rowHeight = System.Math.Clamp(rowBudget, DashboardLayout.MinimumRowHeight, DashboardLayout.PreferredRowHeight);
             double rosterHeight = 12 * rowHeight + gridChrome;
-            return new(width < 1400, compact, width < 1400 ? 64 : 208, margin, rowHeight,
+            // Budget for both teams, including the divider, borders and a possible vertical scrollbar.
+            double shell = margin.Left + margin.Right + 8 + 4;
+            double team = metricWidth + 210 + SystemParameters.VerticalScrollBarWidth;
+            bool collapse = width < System.Math.Max(1400, 208 + shell + 2 * team);
+            if (collapse) margin = new Thickness(8, margin.Top, 8, margin.Bottom);
+            return new(collapse, compact, collapse ? 64 : 208, margin, rowHeight,
                 height - chrome >= rosterHeight, rosterHeight);
         }
     }

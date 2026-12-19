@@ -1,10 +1,10 @@
 {
-  "version": "15.9",
-  "date": "20261006",
+  "version": "15.11",
+  "date": "20261201",
   "source": {
     "repository": "wowsinfo/data",
-    "tag": "15.9.0.0.13357625",
-    "commit": "49aaf3fccf84ebd48e4cb70d6a3b91c7351aa220"
+    "tag": "15.11.0.0.13699633",
+    "commit": "0c32daa820c16464adc1b982d3019e4cc670413e"
   },
   "ships": {
     "3246831056": {
@@ -182,6 +182,13 @@
       "tier": 10,
       "type": "Cruiser"
     },
+    "3298768880": {
+      "name_en-us": "New Jersey BF",
+      "name_zh-cn": "新泽西·战铸",
+      "nation": "usa",
+      "tier": 10,
+      "type": "Battleship"
+    },
     "3309254640": {
       "name_en-us": "Wisconsin G",
       "name_zh-cn": "金色威斯康星",
@@ -221,6 +228,13 @@
       "name_en-us": "Eiserner Kanzler",
       "name_zh-cn": "铁血宰相",
       "nation": "germany",
+      "tier": 8,
+      "type": "Battleship"
+    },
+    "3321837392": {
+      "name_en-us": "Nuit Polaire",
+      "name_zh-cn": "极夜",
+      "nation": "france",
       "tier": 8,
       "type": "Battleship"
     },
@@ -308,6 +322,13 @@
       "tier": 9,
       "type": "Destroyer"
     },
+    "3331241168": {
+      "name_en-us": "Chao Heng",
+      "name_zh-cn": "晁衡",
+      "nation": "pan_asia",
+      "tier": 9,
+      "type": "Cruiser"
+    },
     "3331241680": {
       "name_en-us": "Tone 3",
       "name_zh-cn": "利根3",
@@ -361,6 +382,13 @@
       "name_en-us": "Flandre B",
       "name_zh-cn": "弗兰德尔B",
       "nation": "france",
+      "tier": 8,
+      "type": "Battleship"
+    },
+    "3332323280": {
+      "name_en-us": "Lodestar",
+      "name_zh-cn": "北辰",
+      "nation": "united_kingdom",
       "tier": 8,
       "type": "Battleship"
     },
@@ -462,6 +490,13 @@
       "tier": 10,
       "type": "Destroyer"
     },
+    "3340646384": {
+      "name_en-us": "Somers G",
+      "name_zh-cn": "金色萨默斯",
+      "nation": "usa",
+      "tier": 10,
+      "type": "Destroyer"
+    },
     "3340678352": {
       "name_en-us": "Incheon B",
       "name_zh-cn": "仁川B",
@@ -496,6 +531,20 @@
       "nation": "usa",
       "tier": 10,
       "type": "Cruiser"
+    },
+    "3340711376": {
+      "name_en-us": "Rodina G",
+      "name_zh-cn": "金色故土",
+      "nation": "russia",
+      "tier": 10,
+      "type": "Battleship"
+    },
+    "3340711632": {
+      "name_en-us": "Tōgasa G",
+      "name_zh-cn": "金色远笠",
+      "nation": "japan",
+      "tier": 10,
+      "type": "Battleship"
     },
     "3340711728": {
       "name_en-us": "[G. Kurfürst]",
@@ -655,6 +704,13 @@
       "name_en-us": "AL Richelieu",
       "name_zh-cn": "AL黎塞留",
       "nation": "france",
+      "tier": 8,
+      "type": "Battleship"
+    },
+    "3342809040": {
+      "name_en-us": "Tywysog Cymru",
+      "name_zh-cn": "不屈亲王",
+      "nation": "united_kingdom",
       "tier": 8,
       "type": "Battleship"
     },
@@ -1141,6 +1197,13 @@
       "tier": 9,
       "type": "Battleship"
     },
+    "3521034224": {
+      "name_en-us": "Houston",
+      "name_zh-cn": "休斯顿",
+      "nation": "usa",
+      "tier": 8,
+      "type": "Cruiser"
+    },
     "3522049840": {
       "name_en-us": "Z-38",
       "name_zh-cn": "Z-38",
@@ -1201,6 +1264,13 @@
       "name_en-us": "Red Hare",
       "name_zh-cn": "赤兔",
       "nation": "pan_asia",
+      "tier": 9,
+      "type": "Destroyer"
+    },
+    "3530437936": {
+      "name_en-us": "Viking",
+      "name_zh-cn": "维京",
+      "nation": "europe",
       "tier": 9,
       "type": "Destroyer"
     },
@@ -1418,6 +1488,13 @@
       "name_en-us": "Błyskawica '52",
       "name_zh-cn": "闪电52",
       "nation": "europe",
+      "tier": 9,
+      "type": "Destroyer"
+    },
+    "3540923824": {
+      "name_en-us": "Halcón",
+      "name_zh-cn": "猎鹰",
+      "nation": "spain",
       "tier": 9,
       "type": "Destroyer"
     },
@@ -1649,6 +1726,13 @@
       "name_en-us": "Turgut Reis",
       "name_zh-cn": "图尔古特·雷伊斯",
       "nation": "europe",
+      "tier": 8,
+      "type": "Battleship"
+    },
+    "3542037840": {
+      "name_en-us": "Deodoro",
+      "name_zh-cn": "德奥多罗元帅",
+      "nation": "pan_america",
       "tier": 8,
       "type": "Battleship"
     },
@@ -1960,6 +2044,13 @@
       "tier": 10,
       "type": "Cruiser"
     },
+    "3550426320": {
+      "name_en-us": "Jiuhua",
+      "name_zh-cn": "九华",
+      "nation": "pan_asia",
+      "tier": 10,
+      "type": "Battleship"
+    },
     "3550426448": {
       "name_en-us": "Sete de Setembro",
       "name_zh-cn": "九月七日",
@@ -1971,6 +2062,13 @@
       "name_en-us": "Irresistible",
       "name_zh-cn": "无阻",
       "nation": "commonwealth",
+      "tier": 10,
+      "type": "Battleship"
+    },
+    "3550426544": {
+      "name_en-us": "Glorioso",
+      "name_zh-cn": "荣光",
+      "nation": "spain",
       "tier": 10,
       "type": "Battleship"
     },
@@ -4991,6 +5089,13 @@
       "tier": 11,
       "type": "AirCarrier"
     },
+    "4178556720": {
+      "name_en-us": "Oswald Boelcke",
+      "name_zh-cn": "奥斯瓦尔德·伯尔克",
+      "nation": "germany",
+      "tier": 11,
+      "type": "AirCarrier"
+    },
     "4178556880": {
       "name_en-us": "Eagle",
       "name_zh-cn": "老鹰",
@@ -6881,6 +6986,13 @@
       "tier": 9,
       "type": "Battleship"
     },
+    "4274992912": {
+      "name_en-us": "Eenhoorn",
+      "name_zh-cn": "独角兽",
+      "nation": "netherlands",
+      "tier": 9,
+      "type": "Battleship"
+    },
     "4275975504": {
       "name_en-us": "Cuauhtémoc",
       "name_zh-cn": "瓜特穆斯",
@@ -6951,6 +7063,13 @@
       "tier": 10,
       "type": "Battleship"
     },
+    "4276041488": {
+      "name_en-us": "Prins Maurits",
+      "name_zh-cn": "毛里茨亲王",
+      "nation": "netherlands",
+      "tier": 8,
+      "type": "Battleship"
+    },
     "4276041712": {
       "name_en-us": "Iowa",
       "name_zh-cn": "依阿华",
@@ -7014,6 +7133,13 @@
       "tier": 7,
       "type": "Battleship"
     },
+    "4277090064": {
+      "name_en-us": "Graaf van Egmont",
+      "name_zh-cn": "埃格蒙特伯爵",
+      "nation": "netherlands",
+      "tier": 7,
+      "type": "Battleship"
+    },
     "4277090288": {
       "name_en-us": "Montana",
       "name_zh-cn": "蒙大拿",
@@ -7074,6 +7200,13 @@
       "name_en-us": "Laudon",
       "name_zh-cn": "劳东",
       "nation": "europe",
+      "tier": 6,
+      "type": "Battleship"
+    },
+    "4278138640": {
+      "name_en-us": "Grote Geus",
+      "name_zh-cn": "大乞丐",
+      "nation": "netherlands",
       "tier": 6,
       "type": "Battleship"
     },
@@ -7390,6 +7523,13 @@
       "name_zh-cn": "长门",
       "nation": "japan",
       "tier": 7,
+      "type": "Battleship"
+    },
+    "4284430096": {
+      "name_en-us": "Neptunus",
+      "name_zh-cn": "海神",
+      "nation": "netherlands",
+      "tier": 10,
       "type": "Battleship"
     },
     "4284463088": {

@@ -75,6 +75,11 @@ namespace ApeRadar.Models
         internal PlayerIdentity Identity => new(Name, ID, Server, Relation, ShipID);
         internal PlayerAvailability Availability => new(Identity.HasAccountId, IsHidden, IsDataStale, IsDataFetchFailed);
         public bool CanRefreshData => Identity.HasAccountId;
+        public bool CanManageWatchList =>
+            !string.IsNullOrWhiteSpace(Name) && !Name.StartsWith(':') &&
+            ulong.TryParse(ID, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out ulong accountId) &&
+            accountId > 0;
+        public bool IsOtherPlayer => Relation is "1" or "2";
         public bool CanBeFixedTeammate => Identity.HasAccountId && (Relation == "1" || IsFixedTeammate);
 
         private WatchStatus watchStatus;

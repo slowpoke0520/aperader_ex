@@ -13,6 +13,12 @@ namespace ApeRadar.Utils
 {
     static internal class ChartUtils
     {
+        // Match the two team labels in the roster and chart legend.
+        private static readonly SKColor AllyColor = SKColor.Parse("#1B61CA");
+        private static readonly SKColor EnemyColor = SKColor.Parse("#C73750");
+        internal static readonly SKColor AxisTextColor = SKColor.Parse("#536174");
+        internal static readonly SKColor GridLineColor = SKColor.Parse("#D7E0EA");
+
         public static void EnsureLoaded(LiveChartsCore.SkiaSharpView.WPF.CartesianChart chart)
         {
             // Initially collapsed charts can receive Loaded before their template creates the core.
@@ -45,7 +51,7 @@ namespace ApeRadar.Utils
                 {
                     Xi = sections[i][0],
                     Xj = sections[i][1],
-                    Fill = i % 2 == 0 ? new SolidColorPaint { Color = new SKColor(240, 240, 240) } : new SolidColorPaint { Color = SKColors.White }
+                    Fill = i % 2 == 0 ? new SolidColorPaint { Color = new SKColor(243, 246, 250) } : new SolidColorPaint { Color = SKColors.White }
                 });
             }
             return result.ToArray();
@@ -79,10 +85,10 @@ namespace ApeRadar.Utils
                         point.PrimaryValue = (Properties.Settings.Default.WinrateTypeUsed == 0) ? player!.AccountWinrate : player!.WeightedWinrate;
                         point.SecondaryValue = player.PlotXPosition;
                     },
-                    Stroke = new SolidColorPaint(new SKColor(71,227,165)) { StrokeThickness = 3 },
+                    Stroke = new SolidColorPaint(AllyColor) { StrokeThickness = 3 },
                     Fill = null,
-                    GeometrySize = 12,
-                    GeometryFill = new SolidColorPaint(new SKColor(71,227,165)),
+                    GeometrySize = 9,
+                    GeometryFill = new SolidColorPaint(AllyColor),
                     GeometryStroke = null,
                     TooltipLabelFormatter = (chartPoint) => $"{chartPoint.Model!.ClanTag} {chartPoint.Model.Name}\r\n{new ShipTierConverter().Convert(chartPoint.Model.ShipTier,null,null,null)} {chartPoint.Model.ShipName}\r\n{chartPoint.PrimaryValue:p2}"
                 },
@@ -95,10 +101,10 @@ namespace ApeRadar.Utils
                         point.PrimaryValue = (Properties.Settings.Default.WinrateTypeUsed == 0) ? player!.AccountWinrate : player!.WeightedWinrate;
                         point.SecondaryValue = player.PlotXPosition;
                     },
-                    Stroke = new SolidColorPaint(new SKColor(255,66,0)) { StrokeThickness = 3 },
+                    Stroke = new SolidColorPaint(EnemyColor) { StrokeThickness = 3 },
                     Fill = null,
-                    GeometrySize = 12,
-                    GeometryFill = new SolidColorPaint(new SKColor(255,66,0)),
+                    GeometrySize = 9,
+                    GeometryFill = new SolidColorPaint(EnemyColor),
                     GeometryStroke = null,
                     TooltipLabelFormatter = (chartPoint) => $"{chartPoint.Model!.ClanTag} {chartPoint.Model.Name}\r\n{new ShipTierConverter().Convert(chartPoint.Model.ShipTier,null,null,null)} {chartPoint.Model.ShipName}\r\n{chartPoint.PrimaryValue:p2}",
                 }
@@ -119,7 +125,7 @@ namespace ApeRadar.Utils
                     },
                     Stroke = null,
                     MaxBarWidth = 8,
-                    Fill = new SolidColorPaint(new SKColor(71,227,165)),
+                    Fill = new SolidColorPaint(AllyColor),
                     TooltipLabelFormatter = (chartPoint) => $"{chartPoint.Model!.ClanTag} {chartPoint.Model.Name}\r\n{new ShipTierConverter().Convert(chartPoint.Model.ShipTier,null,null,null)} {chartPoint.Model.ShipName}\r\n{chartPoint.PrimaryValue:p2}",
                 },
                 new ColumnSeries<Player?>
@@ -132,7 +138,7 @@ namespace ApeRadar.Utils
                     },
                     Stroke = null,
                     MaxBarWidth = 8,
-                    Fill = new SolidColorPaint(new SKColor(255,66,0)),
+                    Fill = new SolidColorPaint(EnemyColor),
                     TooltipLabelFormatter = (chartPoint) => $"{chartPoint.Model!.ClanTag} {chartPoint.Model.Name}\r\n{new ShipTierConverter().Convert(chartPoint.Model.ShipTier,null,null,null)} {chartPoint.Model.ShipName}\r\n{chartPoint.PrimaryValue:p2}",
                 },
             };
@@ -148,7 +154,7 @@ namespace ApeRadar.Utils
                 {
                     Name = "Allies",
                     Values = KDEListForPlot[0],
-                    Stroke = new SolidColorPaint(new SKColor(71,227,165)) { StrokeThickness = 3 },
+                    Stroke = new SolidColorPaint(AllyColor) { StrokeThickness = 3 },
                     Fill = null,
                     GeometryFill = null,
                     GeometryStroke = null,
@@ -158,7 +164,7 @@ namespace ApeRadar.Utils
                 {
                     Name = "Enemies",
                     Values = KDEListForPlot[1],
-                    Stroke = new SolidColorPaint(new SKColor(255,66,0)) { StrokeThickness = 3 },
+                    Stroke = new SolidColorPaint(EnemyColor) { StrokeThickness = 3 },
                     Fill = null,
                     GeometryFill = null,
                     GeometryStroke = null,

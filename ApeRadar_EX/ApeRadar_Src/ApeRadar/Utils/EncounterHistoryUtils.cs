@@ -92,6 +92,15 @@ namespace ApeRadar.Utils
             }
         }
 
+        internal static HashSet<string> GetFixedTeammateKeys()
+        {
+            lock (syncRoot)
+            {
+                EnsureLoaded();
+                return data.FixedTeammates.Select(t => t.PlayerKey).ToHashSet();
+            }
+        }
+
         public static void ApplyRecentEncounterMarkers(IEnumerable<Player> players, string battleID, DateTimeOffset battleStartTime)
         {
             lock (syncRoot)

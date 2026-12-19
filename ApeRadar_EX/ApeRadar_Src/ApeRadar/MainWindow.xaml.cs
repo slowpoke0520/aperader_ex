@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
@@ -18,7 +17,6 @@ using System.Windows.Threading;
 
 using ApeRadar.Models;
 using ApeRadar.Utils;
-using ApeRadar.Utils.Sorters;
 using ApeRadar.History;
 using ApeRadar.Services;
 
@@ -39,10 +37,14 @@ namespace ApeRadar
         private string currentBattleFilename = "";
         private string currentBattleID = "";
         private DateTimeOffset currentBattleStartTime = DateTimeOffset.MinValue;
+        private readonly DispatcherTimer? rosterTimer;
+        private readonly ArenaFileSearch arenaFiles = new();
         private int sessionSummaryTicks;
         private bool sessionSummaryRefreshing;
         private long rosterUiGeneration;
         private bool analysisDrawerOpen;
+        private string[] rosterColumnKeys = Array.Empty<string>();
+        private bool rosterMirrored;
         private bool notificationsExpanded;
         private readonly PlayerDetailPopupController<PlayerRosterRowViewModel> detailPopup;
         private readonly IRosterLoadUseCase rosterLoadUseCase;
@@ -55,8 +57,8 @@ namespace ApeRadar
         private readonly bool useDashboardInterface;
         private DashboardBattleMetadata currentDashboardMetadata = DashboardBattleMetadata.Empty;
 
-        private readonly ObservableCollection<PlayerRosterRowViewModel> alliesRosterRows = new();
-        private readonly ObservableCollection<PlayerRosterRowViewModel> enemiesRosterRows = new();
+        private readonly RosterItems<PlayerRosterRowViewModel> alliesRosterRows = new();
+        private readonly RosterItems<PlayerRosterRowViewModel> enemiesRosterRows = new();
         private readonly ObservableCollection<string> accountMetricHeaders = new();
         private readonly ObservableCollection<string> weightedMetricHeaders = new();
         private readonly ObservableCollection<string> shipMetricHeaders = new();
@@ -166,40 +168,22 @@ namespace ApeRadar
             ComboBoxPlayerNamesVisibility.SelectedValue = Properties.Settings.Default.PlayerNamesVisibility.ToString();
             ComboBoxPlayerNamesVisibility.SelectionChanged += ComboBoxPlayerNamesVisibility_SelectionChanged;
 
-            if (DataContext is Battlefield battlefield)
+            if (DataContext is Battlefield)
             {
-                RefreshRosterRows(battlefield);
+                RefreshPlayerList();
                 RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
-                SwitchSorting(Properties.Settings.Default.PlayerListSortBy);
-                dashboard.RefreshPresentation();
             }
-            DashboardView.RefreshLocalizedSelectors();
-            DashboardView.RefreshSettings();
+            if (useDashboardInterface) DashboardView.RefreshLocalizedSelectors();
         }
 
-        private void SwitchSorting(int sorting)
+        private void SwitchSorting(int sorting, IReadOnlyList<PlayerRosterRowViewModel> allies, IReadOnlyList<PlayerRosterRowViewModel> enemies)
         {
-            if (this.DataContext is not Battlefield)
-            {
-                return;
-            }
-            IComparer playerComparer = sorting switch
-            {
-                0 => new CustomSorterByShipTypeAndShipTierAndWinrateDescending(),
-                1 => new CustomSorterByShipTierAndShipTypeAndWinrateDescending(),
-                2 => new CustomSorterByShipTypeAndWinrateDescending(),
-                3 => new CustomSorterByShipTierAndWinrateDescending(),
-                4 => new CustomSorterByWinrateDescending(),
-                5 => new CustomSorterByWinrateAscending(),
-                6 => new CustomSorterByBattlesDescending(),
-                7 => new CustomSorterByBattlesAscending(),
-                _ => new CustomSorterByShipTypeAndShipTierAndWinrateDescending(),
-            };
-            PlayerRosterRowComparer comparer = new(playerComparer);
-            if (CollectionViewSource.GetDefaultView(alliesRosterRows) is ListCollectionView alliesCollectionView)
-                alliesCollectionView.CustomSort = comparer;
-            if (CollectionViewSource.GetDefaultView(enemiesRosterRows) is ListCollectionView enemiesCollectionView)
-                enemiesCollectionView.CustomSort = comparer;
+            // A reused row may now represent a different player, even while its popup is open.
+            ClosePlayerDetail();
+            // Sort the complete snapshots before notifying WPF. Moving rows mid-replacement
+            // interleaves two battles in the sorted view and causes unnecessary row recycling.
+            alliesRosterRows.ReplaceWith(PlayerRosterRowComparer.Sorted(allies, sorting));
+            enemiesRosterRows.ReplaceWith(PlayerRosterRowComparer.Sorted(enemies, sorting));
         }
 
         private void SwitchWinrateChartType(int chartType)
@@ -214,28 +198,40 @@ namespace ApeRadar
 
         internal void RefreshDataGridColumns(bool mirrored)
         {
-            UpdateMetricHeaders();
-            DataGridAlliesList.Columns.Clear();
-            AddRosterColumn(DataGridAlliesList, "RosterPlayerColumn");
-            AddVisibleMetricColumns(DataGridAlliesList, mirrored: false);
-            if (Properties.Settings.Default.ShowPerformanceRosterColumn)
-                AddRosterColumn(DataGridAlliesList, "RosterPerformanceColumn");
+            // The interface is fixed for this window's lifetime. Dashboard owns its XAML columns.
+            if (useDashboardInterface) return;
 
-            DataGridEnemiesList.Columns.Clear();
-            if (mirrored)
+            UpdateMetricHeaders();
+            string[] keys = VisibleRosterColumnKeys().ToArray();
+            bool changed = !keys.SequenceEqual(rosterColumnKeys);
+            if (changed)
             {
-                if (Properties.Settings.Default.ShowPerformanceRosterColumn)
-                    AddRosterColumn(DataGridEnemiesList, "RosterPerformanceColumn");
-                AddVisibleMetricColumns(DataGridEnemiesList, mirrored: true);
-                AddRosterColumn(DataGridEnemiesList, "RosterPlayerColumnMirrored");
+                DataGridAlliesList.Columns.Clear();
+                DataGridEnemiesList.Columns.Clear();
+                foreach (string key in keys)
+                {
+                    AddRosterColumn(DataGridAlliesList, key);
+                    AddRosterColumn(DataGridEnemiesList, mirrored && key == "RosterPlayerColumn" ? "RosterPlayerColumnMirrored" : key);
+                }
             }
-            else
+            else if (mirrored != rosterMirrored)
             {
-                AddRosterColumn(DataGridEnemiesList, "RosterPlayerColumn");
-                AddVisibleMetricColumns(DataGridEnemiesList, mirrored: false);
-                if (Properties.Settings.Default.ShowPerformanceRosterColumn)
-                    AddRosterColumn(DataGridEnemiesList, "RosterPerformanceColumn");
+                var template = (DataGridTemplateColumn)FindResource(mirrored ? "RosterPlayerColumnMirrored" : "RosterPlayerColumn");
+                var player = (DataGridTemplateColumn)DataGridEnemiesList.Columns[0];
+                player.HeaderTemplate = template.HeaderTemplate;
+                player.CellTemplate = template.CellTemplate;
             }
+            if (changed || mirrored != rosterMirrored)
+            {
+                // Keep metric cells alive. Only the player's template and the display order differ.
+                var columns = DataGridEnemiesList.Columns;
+                for (int i = 0; i < columns.Count; i++)
+                    columns[mirrored ? columns.Count - 1 - i : i].DisplayIndex = i;
+            }
+            rosterColumnKeys = keys;
+            rosterMirrored = mirrored;
+
+            // Header collections, font size and density can change without a new set of columns.
             Dispatcher.BeginInvoke(() =>
             {
                 DataGridAlliesList.UpdateLayout();
@@ -246,25 +242,16 @@ namespace ApeRadar
             }, DispatcherPriority.ContextIdle);
         }
 
-        private void AddVisibleMetricColumns(DataGrid dataGrid, bool mirrored)
+        private IEnumerable<string> VisibleRosterColumnKeys()
         {
-            bool accountVisible = Properties.Settings.Default.ShowAccountRosterColumn && accountMetricHeaders.Count > 0;
-            bool weightedVisible = weightedMetricHeaders.Count > 0;
-            bool shipVisible = Properties.Settings.Default.ShowShipRosterColumn && shipMetricHeaders.Count > 0;
-            bool personalRatingVisible = personalRatingMetricHeaders.Count > 0;
-
-            string[] keys = mirrored
-                ? new[] { "RosterTierColumn", "RosterPersonalRatingColumn", "RosterShipColumn", "RosterWeightedColumn", "RosterAccountColumn" }
-                : new[] { "RosterAccountColumn", "RosterWeightedColumn", "RosterShipColumn", "RosterPersonalRatingColumn", "RosterTierColumn" };
-            foreach (string key in keys)
-            {
-                if (key == "RosterAccountColumn" && !accountVisible) continue;
-                if (key == "RosterWeightedColumn" && !weightedVisible) continue;
-                if (key == "RosterShipColumn" && !shipVisible) continue;
-                if (key == "RosterPersonalRatingColumn" && !personalRatingVisible) continue;
-                if (key == "RosterTierColumn" && !Properties.Settings.Default.ShowTierPerformanceStats) continue;
-                AddRosterColumn(dataGrid, key);
-            }
+            var settings = Properties.Settings.Default;
+            yield return "RosterPlayerColumn";
+            if (settings.ShowAccountRosterColumn && accountMetricHeaders.Count > 0) yield return "RosterAccountColumn";
+            if (weightedMetricHeaders.Count > 0) yield return "RosterWeightedColumn";
+            if (settings.ShowShipRosterColumn && shipMetricHeaders.Count > 0) yield return "RosterShipColumn";
+            if (personalRatingMetricHeaders.Count > 0) yield return "RosterPersonalRatingColumn";
+            if (settings.ShowTierPerformanceStats) yield return "RosterTierColumn";
+            if (settings.ShowPerformanceRosterColumn) yield return "RosterPerformanceColumn";
         }
 
         private void UpdateMetricHeaders()
@@ -362,6 +349,8 @@ namespace ApeRadar
             DashboardView.RefreshRequested += (_, _) => BtnRefresh_Click(DashboardView, new RoutedEventArgs());
             DashboardView.OpenReplayRequested += (_, _) => BtnOpen_Click(DashboardView, new RoutedEventArgs());
             DashboardView.HistoryRequested += (_, _) => BtnHistory_Click(DashboardView, new RoutedEventArgs());
+            DashboardView.EncountersRequested += (_, _) => OpenEncounters();
+            PlayerDetailCardContent.EncounterRequested += OpenEncounters;
             DashboardView.SettingsRequested += OpenSettings;
             DashboardView.UpdateRequested += (_, _) => BtnSoftwareUpdate_Click(DashboardView, new RoutedEventArgs());
             DashboardView.ScreenshotRequested += (_, _) => BtnScreenshot_Click(DashboardView, new RoutedEventArgs());
@@ -476,19 +465,16 @@ namespace ApeRadar
             string chartFontFamily = ChartFontUtils.Resolve(WinrateChart.FontFamily);
             WinrateChart.TooltipTextPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily };
             WinrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
-            WinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
-            KDEChart.XAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = SKColors.Black, FontFamily = chartFontFamily }, SeparatorsPaint = new SolidColorPaint(SKColors.LightGray), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
+            WinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
+            KDEChart.XAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, LabelsPaint = new SolidColorPaint { Color = ChartUtils.AxisTextColor, FontFamily = chartFontFamily }, SeparatorsPaint = new SolidColorPaint(ChartUtils.GridLineColor), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
             KDEChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
 
             SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
             RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
 
-            DispatcherTimer timer = new()
-            {
-                Interval = TimeSpan.FromSeconds(1)
-            };
-            timer.Tick += new EventHandler(Timer_Tick);
-            timer.Start();
+            rosterTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            rosterTimer.Tick += Timer_Tick;
+            rosterTimer.Start();
             LogUtils.WriteInfo("Timer Start");
         }
 
@@ -715,12 +701,13 @@ namespace ApeRadar
 
         private async void Timer_Tick(object? sender, EventArgs e)
         {
-            string latestFileName = FileUtils.GetLatestTempArenaInfoFile(true);
+            string latestFileName = await arenaFiles.GetLatestAsync(onlyNewer: true);
+            if (!IsLoaded) return;
             if (latestFileName != "")
             {
                 await ReadPlayersListAndGetDataFromServer(latestFileName);
             }
-            if (++sessionSummaryTicks >= 30)
+            if (IsLoaded && ++sessionSummaryTicks >= 30)
             {
                 sessionSummaryTicks = 0;
                 await RefreshSessionSummaryAsync();
@@ -729,6 +716,7 @@ namespace ApeRadar
 
         private async Task ReadPlayersListAndGetDataFromServer(string filename, bool forceRefresh = false, string? forceRefreshPlayerID = null, Server? forceRefreshPlayerServer = null)
         {
+            arenaFiles.Invalidate();
             long uiGeneration = Interlocked.Increment(ref rosterUiGeneration);
             LogUtils.WriteInfo("Reading Players List");
             LogUtils.WriteInfo($"gamePath={Properties.Settings.Default.GamePath}");
@@ -864,22 +852,24 @@ namespace ApeRadar
 
         private void ApplyBattlefieldToUI(Battlefield battlefield, bool loadCompleted = true)
         {
-            DashboardView.CloseTransientUi();
-            this.DataContext = battlefield;
-            RefreshRosterRows(battlefield);
-            dashboard.Update(battlefield, loadCompleted, currentDashboardMetadata);
-            DashboardView.UpdateBattlefield(battlefield);
-            UpdateResponsiveLayout();
-
-            TxtOutputText.Text = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);
-            if (Properties.Settings.Default.OutputTextAutoCopy && Properties.Settings.Default.OutputTextUnlock)
+            DataContext = battlefield;
+            string output = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);
+            if (useDashboardInterface)
             {
-                Clipboard.SetDataObject(TxtOutputText.Text);
+                DashboardView.CloseTransientUi();
+                dashboard.Update(battlefield, loadCompleted, currentDashboardMetadata);
+                DashboardView.UpdateBattlefield(battlefield, output);
             }
-
-            SwitchSorting(Properties.Settings.Default.PlayerListSortBy);
-            SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
-            KDEChart.Series = ChartUtils.GetKDEChartSeries(battlefield);
+            else
+            {
+                RefreshRosterRows(battlefield);
+                UpdateResponsiveLayout();
+                TxtOutputText.Text = output;
+                SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
+                KDEChart.Series = ChartUtils.GetKDEChartSeries(battlefield);
+            }
+            if (Properties.Settings.Default.OutputTextAutoCopy && Properties.Settings.Default.OutputTextUnlock)
+                Clipboard.SetDataObject(output);
         }
 
         private static string FormatBattleMode(string mode) => mode.ToLowerInvariant() switch
@@ -944,21 +934,17 @@ namespace ApeRadar
                 Owner = this
             };
             configWindow.NavigateTo(destination);
-            configWindow.ShowDialog();
+            if (configWindow.ShowDialog() != true) return;
             _ = InitializeHistoryAsync();
             RefreshDataGridColumns(Properties.Settings.Default.EnemiesDisplayMirrored);
-            if (DataContext is Battlefield battlefield)
-            {
-                RefreshRosterRows(battlefield);
-                SwitchSorting(Properties.Settings.Default.PlayerListSortBy);
-                dashboard.RefreshPresentation();
-            }
-            DashboardView.RefreshLocalizedSelectors();
+            RefreshPlayerList();
+            if (useDashboardInterface) DashboardView.RefreshLocalizedSelectors();
         }
 
         private async void BtnSoftwareUpdate_Click(object sender, RoutedEventArgs e)
         {
             BtnSoftwareUpdate.IsEnabled = false;
+            DashboardView.SetCheckingUpdate(true);
             try
             {
                 SoftwareUpdateCheckResult result = await SoftwareUpdateUtils.CheckForSoftwareUpdates();
@@ -966,9 +952,16 @@ namespace ApeRadar
                 {
                     System.Windows.MessageBox.Show(FindResource("MsgBoxSoftwareUpdateNotFound") as string, FindResource("MsgBoxUpdate") as string, MessageBoxButton.OK, MessageBoxImage.Information);
                 }
+                else if (result.Status is not (SoftwareUpdateCheckStatus.UpdateStarted or SoftwareUpdateCheckStatus.UpdateAvailable))
+                {
+                    string format = (string)FindResource($"SoftwareUpdateStatus{result.Status}");
+                    MessageBox.Show(this, string.Format(format, result.CurrentVersion, result.AvailableVersion ?? "—",
+                        result.CheckedAt.ToLocalTime().ToString("g"), "—"), (string)FindResource("MsgBoxUpdate"), MessageBoxButton.OK, MessageBoxImage.Information);
+                }
             }
             finally
             {
+                DashboardView.SetCheckingUpdate(false);
                 BtnSoftwareUpdate.IsEnabled = true;
             }
         }
@@ -979,6 +972,39 @@ namespace ApeRadar
             if (DataContext is Battlefield battlefield && battlefield.Allies.FirstOrDefault(x => x.Relation == "0") is Player self)
                 window.SetAccountContext(ServerExt.GetNameByServer(self.Server), self.ID);
             window.Show();
+        }
+
+        private void OpenEncounters(Player? target = null)
+        {
+            ClosePlayerDetail();
+            DashboardView.CloseTransientUi();
+            Battlefield? battle = DataContext as Battlefield;
+            Player? self = battle?.Allies.FirstOrDefault(player => player.Relation == "0");
+            if (self != null && !PlayerEncounter.ValidPlayer($"{self.Server}:{self.ID}", self.ID))
+                self = null;
+
+            string? playerKey = null;
+            if (target != null)
+            {
+                playerKey = $"{target.Server}:{target.ID}";
+                if (self == null || battle == null || !target.IsOtherPlayer ||
+                    !PlayerEncounter.ValidPlayer(playerKey, target.ID) ||
+                    (target.Server == self.Server && target.ID == self.ID) ||
+                    (!battle.Allies.Contains(target) && !battle.Enemies.Contains(target)))
+                {
+                    MessageBox.Show(this, (string)FindResource("EncounterNoId"), (string)FindResource("EncounterTitle"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+            }
+
+            EncounterWindow window = new(historyServices, self?.Server.ToString(), self?.ID, playerKey) { Owner = this };
+            window.Show();
+        }
+
+        private void ContextMenuOpenEncounter_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem { DataContext: Player player }) OpenEncounters(player);
         }
 
         private void CurrentSessionSummaryCard_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => BtnHistory_Click(sender, e);
@@ -1071,14 +1097,12 @@ namespace ApeRadar
             Properties.Settings.Default.PlayerListSortBy = value;
             Properties.Settings.Default.Save();
             dashboard.SetSortMode(value);
-            ComboBoxSortBy.SelectedValue = value.ToString();
-            SwitchSorting(value);
         }
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
         {
-            string latestFileName = FileUtils.GetLatestTempArenaInfoFile(false);
-            if (latestFileName != "")
+            string latestFileName = await arenaFiles.GetLatestAsync(onlyNewer: false);
+            if (IsLoaded && latestFileName != "")
             {
                 //manual refresh fetches the current battle again without deleting other cached battles
                 await ReadPlayersListAndGetDataFromServer(latestFileName, true);
@@ -1189,7 +1213,7 @@ namespace ApeRadar
         private void ContextMenuCustomMarker_Click(object sender, RoutedEventArgs e)
         {
             Player? p = (sender as MenuItem)?.DataContext as Player;
-            if (p == null || p.ID == "-1")
+            if (p?.CanManageWatchList != true)
             {
                 return;
             }
@@ -1203,39 +1227,44 @@ namespace ApeRadar
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.POSITIVE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            if (p?.CanManageWatchList != true) return;
+            p.WatchStatus = WatchStatus.POSITIVE;
+            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
         }
 
         private void ContextMenuAddToWatchListNegtive_Click(object sender, RoutedEventArgs e)
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.NEGTIVE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            if (p?.CanManageWatchList != true) return;
+            p.WatchStatus = WatchStatus.NEGTIVE;
+            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
         }
 
         private void ContextMenuAddToWatchListCheater_Click(object sender, RoutedEventArgs e)
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.CHEATER;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            if (p?.CanManageWatchList != true) return;
+            p.WatchStatus = WatchStatus.CHEATER;
+            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
         }
 
         private void ContextMenuRemoveFromWatchList_Click(object sender, RoutedEventArgs e)
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.WatchStatus = WatchStatus.NONE;
-            WatchListUtils.SaveWatchList(p, @".\WatchList.json");
+            if (p?.CanManageWatchList != true) return;
+            p.WatchStatus = WatchStatus.NONE;
+            WatchListUtils.SaveWatchStatus(p, @".\WatchList.json");
         }
 
         private void ContextMenuEditNote_Click(object sender, RoutedEventArgs e)
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            NoteEditWindow noteEditWindow = new(p!.Name)
+            if (p?.CanManageWatchList != true) return;
+            NoteEditWindow noteEditWindow = new(p.Name)
             {
                 Owner = this,
                 NoteText = p.Note
@@ -1252,7 +1281,9 @@ namespace ApeRadar
         {
             MenuItem? menu = sender as MenuItem;
             Player? p = menu!.DataContext as Player;
-            p!.Note = "";
+            if (p?.CanManageWatchList != true || string.IsNullOrWhiteSpace(p.Note)) return;
+            if (!NoteEditWindow.ConfirmClear(this, p.Name)) return;
+            p.Note = "";
             WatchListUtils.SaveWatchListNote(p, @".\WatchList.json");
             RefreshPlayerList();
         }
@@ -1260,9 +1291,12 @@ namespace ApeRadar
         private void RefreshPlayerList()
         {
             if (DataContext is not Battlefield battlefield) return;
+            if (useDashboardInterface)
+            {
+                dashboard.RefreshPresentation();
+                return;
+            }
             RefreshRosterRows(battlefield);
-            SwitchSorting(Properties.Settings.Default.PlayerListSortBy);
-            dashboard.RefreshPresentation();
         }
 
         private void DashboardPlayerActionRequested(object? sender, DashboardPlayerActionEventArgs e)
@@ -1270,6 +1304,7 @@ namespace ApeRadar
             MenuItem proxy = new() { DataContext = e.Player };
             switch (e.Action)
             {
+                case DashboardPlayerAction.Encounter: OpenEncounters(e.Player); break;
                 case DashboardPlayerAction.Refresh: ContextMenuRefreshPlayer_Click(proxy, new RoutedEventArgs()); break;
                 case DashboardPlayerAction.Copy: ContextMenuCopyPlayerStatistics_Click(proxy, new RoutedEventArgs()); break;
                 case DashboardPlayerAction.Official: ContextMenuCheckOnWoWSOfficialSite_Click(proxy, new RoutedEventArgs()); break;
@@ -1291,15 +1326,7 @@ namespace ApeRadar
             RosterPresentationOptions options = RosterPresentationOptions.FromCurrentSettings();
             IReadOnlyList<PlayerRosterRowViewModel> allies = rosterPresentationService.CreateRows(battlefield.Allies, options);
             IReadOnlyList<PlayerRosterRowViewModel> enemies = rosterPresentationService.CreateRows(battlefield.Enemies, options);
-            ReplaceRows(alliesRosterRows, allies);
-            ReplaceRows(enemiesRosterRows, enemies);
-        }
-
-        private static void ReplaceRows(ObservableCollection<PlayerRosterRowViewModel> target, IReadOnlyList<PlayerRosterRowViewModel> source)
-        {
-            target.Clear();
-            foreach (PlayerRosterRowViewModel row in source)
-                target.Add(row);
+            SwitchSorting(Properties.Settings.Default.PlayerListSortBy, allies, enemies);
         }
 
         private void ComboBoxChartType_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1320,7 +1347,8 @@ namespace ApeRadar
         {
             Properties.Settings.Default.PlayerListSortBy = Convert.ToInt32(ComboBoxSortBy.SelectedValue);
             Properties.Settings.Default.Save();
-            SwitchSorting(Properties.Settings.Default.PlayerListSortBy);
+            if (!useDashboardInterface && DataContext is Battlefield)
+                SwitchSorting(Properties.Settings.Default.PlayerListSortBy, alliesRosterRows, enemiesRosterRows);
         }
 
         private void ComboBoxPlayerNamesVisibility_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1338,6 +1366,12 @@ namespace ApeRadar
 
         protected override void OnClosed(EventArgs e)
         {
+            if (rosterTimer != null)
+            {
+                rosterTimer.Stop();
+                rosterTimer.Tick -= Timer_Tick;
+            }
+            arenaFiles.Invalidate();
             detailPopup.Close();
             rosterLoadUseCase.Dispose();
             if (ownsHistoryServices) historyServices.DisposeAsync().AsTask().GetAwaiter().GetResult();

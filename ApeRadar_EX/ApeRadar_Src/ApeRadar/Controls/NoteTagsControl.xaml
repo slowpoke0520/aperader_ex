@@ -29,11 +29,18 @@
             </ItemsControl.Style>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border Background="{Binding BackgroundColor}" CornerRadius="4" Margin="0,1,4,1" ToolTip="{Binding Text}">
+                    <Border Background="{Binding BackgroundColor}" ToolTip="{Binding Text}">
                         <Border.Style>
                             <Style TargetType="Border">
-                                <Setter Property="Padding" Value="5,2"/>
+                                <Setter Property="CornerRadius" Value="5"/>
+                                <Setter Property="Margin" Value="0,2,6,2"/>
+                                <Setter Property="Padding" Value="7,3"/>
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Compact, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                        <Setter Property="CornerRadius" Value="4"/>
+                                        <Setter Property="Margin" Value="0,1,4,1"/>
+                                        <Setter Property="Padding" Value="5,2"/>
+                                    </DataTrigger>
                                     <MultiDataTrigger>
                                         <MultiDataTrigger.Conditions>
                                             <Condition Binding="{Binding Compact, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
@@ -65,7 +72,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock x:Name="OverflowText" FontWeight="SemiBold" Foreground="#455468" Visibility="Collapsed">
+        <TextBlock x:Name="OverflowText" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Visibility="Collapsed">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
                     <Setter Property="Grid.Column" Value="1"/>

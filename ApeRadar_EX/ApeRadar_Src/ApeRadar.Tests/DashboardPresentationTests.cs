@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using ApeRadar.Models;
 using ApeRadar.Services;
 using ApeRadar.ViewModels;
@@ -209,17 +210,63 @@ public sealed class DashboardPresentationTests
     }
 
     [Fact]
-    public void ComparisonDirection_UsesDisplayedPrecision()
+    public void ComparisonDifference_UsesDisplayedPrecision()
     {
         DashboardComparisonMetric equal = DashboardComparisonMetric.Percentage(0.50041, 0.50044, "WR");
+        DashboardComparisonMetric winrate = DashboardComparisonMetric.Percentage(0.586, 0.567, "WR");
         DashboardComparisonMetric ally = DashboardComparisonMetric.Integer(1_200.6, 1_200.4, "PR");
         DashboardComparisonMetric enemy = DashboardComparisonMetric.Integer(1_200.4, 1_200.6, "PR");
+        DashboardComparisonMetric midpoint = DashboardComparisonMetric.Integer(1_200.5, 1_200.4, "PR");
         DashboardComparisonMetric missing = DashboardComparisonMetric.Integer(null, 1_200, "PR");
 
-        Assert.Equal("=", equal.Direction);
-        Assert.Equal("←", ally.Direction);
-        Assert.Equal("→", enemy.Direction);
-        Assert.Equal("", missing.Direction);
+        Assert.Equal(("0", 0), (equal.DifferenceText, equal.DifferenceSign));
+        Assert.Equal(("+" + 1.9.ToString("0.0"), 1), (winrate.DifferenceText, winrate.DifferenceSign));
+        Assert.Equal(("+1", 1), (ally.DifferenceText, ally.DifferenceSign));
+        Assert.Equal(("−1", -1), (enemy.DifferenceText, enemy.DifferenceSign));
+        Assert.Equal(midpoint.AllyText, midpoint.EnemyText);
+        Assert.Equal(("0", 0), (midpoint.DifferenceText, midpoint.DifferenceSign));
+        Assert.Equal(("—", 0), (missing.DifferenceText, missing.DifferenceSign));
+    }
+
+    [Fact]
+    public void ShipGroupLines_FollowAdjacentVisibleRowsOnEachTeamOnlyForShipTypeSorts()
+    {
+        Player Ship(string name, string type, double winrate, bool marked, string team = "1")
+        {
+            Player ship = CreatePlayer(name, team, 1000, winrate, 1200, 40, 0.5, 1200);
+            ship.ShipType = type;
+            ship.IsCustomMarked = marked;
+            return ship;
+        }
+
+        Player firstCruiser = Ship("CA1", "Cruiser", 0.56, false);
+        firstCruiser.ShipBattles = 8;
+        var dashboard = CreateDashboard(
+            Ship("BB", "Battleship", 0.60, true), firstCruiser,
+            Ship("CA2", "Cruiser", 0.53, true), Ship("CA3", "Cruiser", 0.51, true),
+            Ship("DD", "Destroyer", 0.52, true), Ship("BB2", "Battleship", 0.58, true, "2"),
+            Ship("DD2", "Destroyer", 0.48, false, "2"));
+        string[] Boundaries(IReadOnlyList<DashboardPlayerRowViewModel> rows) =>
+            rows.Where(row => row.StartsShipGroup).Select(row => row.Player.Name).ToArray();
+
+        foreach (int mode in new[] { 0, 1, 2 })
+        {
+            dashboard.SetSortMode(mode);
+            Assert.Equal(new[] { "CA1", "DD" }, Boundaries(dashboard.Allies));
+            Assert.Equal(new[] { "DD2" }, Boundaries(dashboard.Enemies));
+        }
+        dashboard.SetFilter(true, DashboardRosterFilter.Marked);
+        Assert.Equal(new[] { "CA2", "DD" }, Boundaries(dashboard.Allies));
+        Assert.Equal(new[] { "DD2" }, Boundaries(dashboard.Enemies));
+        dashboard.SetFilter(true, DashboardRosterFilter.LowSample);
+        Assert.Same(firstCruiser, Assert.Single(dashboard.Allies).Player);
+        Assert.Empty(Boundaries(dashboard.Allies));
+        dashboard.SetFilter(false, DashboardRosterFilter.Marked);
+        Assert.Empty(Boundaries(dashboard.Enemies));
+        dashboard.SetFilter(true, DashboardRosterFilter.All);
+        Assert.Equal(new[] { "CA1", "DD" }, Boundaries(dashboard.Allies));
+        dashboard.SetSortMode(4);
+        Assert.Empty(Boundaries(dashboard.Allies));
     }
 
     [Fact]
@@ -238,6 +285,36 @@ public sealed class DashboardPresentationTests
         DashboardPlayerRowViewModel filtered = Assert.Single(dashboard.Allies);
         Assert.Same(marked, filtered.Player);
         Assert.Equal(markedOrder, filtered.OriginalOrder);
+    }
+
+    [Fact]
+    public void RebuildingAndFilteringKeepBoundListsAndReplaceStaleRows()
+    {
+        Player first = CreatePlayer("First", "1", 100, .5, 1000, 30, .5, 1000);
+        Player second = CreatePlayer("Second", "1", 300, .6, 1400, 50, .5, 1400);
+        Player enemy = CreatePlayer("Enemy", "2", 500, .7, 1800, 60, .6, 1800);
+        var dashboard = CreateDashboard(first, second, enemy);
+        var allies = dashboard.Allies;
+        var enemies = dashboard.Enemies;
+        var changes = new List<NotifyCollectionChangedAction>();
+        Assert.IsAssignableFrom<INotifyCollectionChanged>(allies)
+            .CollectionChanged += (_, e) => changes.Add(e.Action);
+
+        dashboard.SetSortMode(6);
+        Assert.Same(second, allies[0].Player);
+        dashboard.SetFilter(true, DashboardRosterFilter.Marked);
+        Assert.Empty(allies);
+        first.IsCustomMarked = true;
+        dashboard.RefreshPresentation();
+        Assert.Same(first, Assert.Single(allies).Player);
+        dashboard.SetFilter(true, DashboardRosterFilter.All);
+        dashboard.SetContext(DashboardRosterContext.Tier);
+        Assert.Same(allies, dashboard.Allies);
+        Assert.Same(enemies, dashboard.Enemies);
+        Assert.Same(enemy, Assert.Single(enemies).Player);
+        Assert.Equal(new[] { second, first }, allies.Select(row => row.Player));
+        Assert.Contains(NotifyCollectionChangedAction.Replace, changes);
+        Assert.DoesNotContain(NotifyCollectionChangedAction.Reset, changes);
     }
 
     [Fact]

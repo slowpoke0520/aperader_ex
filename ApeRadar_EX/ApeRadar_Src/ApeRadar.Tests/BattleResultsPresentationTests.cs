@@ -29,10 +29,10 @@ public sealed class BattleResultsPresentationTests
             vm.SelectedBattle = new HistoryRowViewModel(repository.Records[0], null, null, null);
             await vm.BattleDetailLoadTask;
 
-            Assert.Contains("Spotting damage: 12345", vm.BattleDetailAdvancedSummary);
+            Assert.Contains($"Spotting damage: {12345:N0}", vm.BattleDetailAdvancedSummary);
             if (enabled)
             {
-                Assert.Contains($"Damage taken (experimental): {taken}", vm.BattleDetailAdvancedSummary);
+                Assert.Contains($"Damage taken (experimental): {taken:N0}", vm.BattleDetailAdvancedSummary);
                 Assert.Contains($"Trade ratio (experimental): {expectedRatio}", vm.BattleDetailAdvancedSummary);
                 Assert.Contains($"Trade ratio (experimental): {expectedRatio}", vm.BattleDetailMetrics);
             }

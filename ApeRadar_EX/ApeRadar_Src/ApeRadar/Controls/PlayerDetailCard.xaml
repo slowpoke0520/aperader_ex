@@ -15,19 +15,24 @@
         <cvt:RosterBadgeBrushConverter x:Key="BadgeBrush"/>
         <utils:ShipRelationBrushConverter x:Key="ShipRelationBrush"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
-        <Style x:Key="SectionCard" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SurfaceMutedBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="6"/>
+        <Style x:Key="SectionCard" TargetType="Border" BasedOn="{StaticResource SurfaceCardStyle}">
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="DetailHeading" TargetType="TextBlock" BasedOn="{StaticResource SectionTitleStyle}">
+            <Setter Property="Margin" Value="0,0,0,5"/>
         </Style>
         <Style x:Key="DetailValue" TargetType="TextBlock">
             <Setter Property="HorizontalAlignment" Value="Right"/>
             <Setter Property="FontFamily" Value="{StaticResource NumericFontFamily}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
             <Setter Property="Margin" Value="3,2"/>
+        </Style>
+        <Style x:Key="PrValue" TargetType="TextBlock" BasedOn="{StaticResource DetailValue}">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0"/>
         </Style>
         <Style x:Key="DetailLabel" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
@@ -48,42 +53,53 @@
         </DataTemplate>
     </UserControl.Resources>
     <StackPanel>
-        <Grid Margin="0,0,0,8">
+        <Grid Margin="2,1,2,8">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0">
-                <TextBlock FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding Player.ClanTag}"/><Run Text=" "/><Run Text="{Binding Player.Name}"/>
+            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                <TextBlock Style="{StaticResource PageTitleStyle}" FontSize="17" TextTrimming="CharacterEllipsis" ToolTip="{Binding Player.Name}">
+                    <Run Text="{Binding Player.ClanTag}" Foreground="{StaticResource TextSecondaryBrush}"/><Run Text=" "/><Run Text="{Binding Player.Name}"/>
                 </TextBlock>
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                    <TextBlock FontSize="13" Foreground="{StaticResource TextSecondaryBrush}">
+                <DockPanel Margin="0,4,0,0">
+                    <utils:ShipTypeIconBadge ShipType="{Binding Player.ShipType}" TintBrush="{Binding Player.Relation, Converter={StaticResource ShipRelationBrush}}" Width="19" Height="19" Margin="0,0,5,0"/>
+                    <TextBlock FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Player.ShipName}" VerticalAlignment="Center">
                         <Run Text="{Binding Player.ShipTier, Converter={StaticResource ShipTier}}"/><Run Text="  "/><Run Text="{Binding Player.ShipName}"/>
                     </TextBlock>
-                    <utils:ShipTypeIconBadge ShipType="{Binding Player.ShipType}" TintBrush="{Binding Player.Relation, Converter={StaticResource ShipRelationBrush}}" Width="19" Height="19" Margin="5,0,0,0"/>
-                </StackPanel>
+                </DockPanel>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <TextBlock Text="{DynamicResource DataGridToolTipAccountPR}" Foreground="{StaticResource TextSecondaryBrush}" Margin="8,0,2,0"/>
-                <TextBlock Text="{Binding Player.PR, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Player.PR, Converter={StaticResource PrColor}}" FontWeight="SemiBold"/>
-                <TextBlock Text=" · " Foreground="{StaticResource TextSecondaryBrush}"/>
-                <TextBlock Text="{DynamicResource DataGridToolTipShipPR}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,2,0"/>
-                <TextBlock Text="{Binding Player.ShipPR, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Player.ShipPR, Converter={StaticResource PrColor}}" FontWeight="SemiBold"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource DataGridToolTipAccountPR}" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" FontSize="12"/>
+                    <TextBlock Text="{Binding Player.PR, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Player.PR, Converter={StaticResource PrColor}}" Style="{StaticResource PrValue}"/>
+                </StackPanel>
+                <Border Width="1" Background="{StaticResource DividerBrush}" Margin="12,3"/>
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource DataGridToolTipShipPR}" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" FontSize="12"/>
+                    <TextBlock Text="{Binding Player.ShipPR, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Player.ShipPR, Converter={StaticResource PrColor}}" Style="{StaticResource PrValue}"/>
+                </StackPanel>
             </StackPanel>
         </Grid>
 
-        <ItemsControl ItemsSource="{Binding StatusBadges}" ItemTemplate="{StaticResource DetailBadgeTemplate}" Margin="0,0,0,4">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-        </ItemsControl>
+        <DockPanel Margin="0,0,0,4">
+            <Button x:Name="EncounterButton" DockPanel.Dock="Right" Content="{DynamicResource EncounterOpen}"
+                    Click="EncounterButton_Click" Visibility="{Binding Player.IsOtherPlayer, Converter={StaticResource BoolToVisibility}}"
+                    VerticalAlignment="Top" Foreground="{StaticResource SelectionTextBrush}" Background="{StaticResource SelectionBrush}"
+                    FontWeight="SemiBold" MinHeight="26" Padding="8,2" Margin="4,0,0,4"/>
+            <ItemsControl ItemsSource="{Binding StatusBadges}" ItemTemplate="{StaticResource DetailBadgeTemplate}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </DockPanel>
 
         <Grid x:Name="StatisticsGrid">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Border x:Name="AccountSection" Grid.Column="0" Style="{StaticResource SectionCard}">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource DataGridToolTipAccount}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                    <TextBlock Text="{DynamicResource DataGridToolTipAccount}" Style="{StaticResource DetailHeading}"/>
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <Border Grid.ColumnSpan="5" Background="{StaticResource SurfaceMutedBrush}" CornerRadius="4"/>
                             <TextBlock Grid.Column="1" Text="{DynamicResource DetailOverall}" Style="{StaticResource DetailLabel}" HorizontalAlignment="Right"/>
                             <TextBlock Grid.Column="2" Text="{DynamicResource DataGridToolTipSolo}" Style="{StaticResource DetailLabel}" HorizontalAlignment="Right"/>
                             <TextBlock Grid.Column="3" Text="{DynamicResource DataGridToolTipDiv2}" Style="{StaticResource DetailLabel}" HorizontalAlignment="Right"/>
@@ -109,11 +125,12 @@
             </Border>
             <Border x:Name="ShipSection" Grid.Column="2" Style="{StaticResource SectionCard}">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource DataGridToolTipShip}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                    <TextBlock Text="{DynamicResource DataGridToolTipShip}" Style="{StaticResource DetailHeading}"/>
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <Border Grid.ColumnSpan="5" Background="{StaticResource SurfaceMutedBrush}" CornerRadius="4"/>
                             <TextBlock Grid.Column="1" Text="{DynamicResource DetailOverall}" Style="{StaticResource DetailLabel}" HorizontalAlignment="Right"/>
                             <TextBlock Grid.Column="2" Text="{DynamicResource DataGridToolTipSolo}" Style="{StaticResource DetailLabel}" HorizontalAlignment="Right"/>
                             <TextBlock Grid.Column="3" Text="{DynamicResource DataGridToolTipDiv2}" Style="{StaticResource DetailLabel}" HorizontalAlignment="Right"/>
@@ -128,16 +145,16 @@
                             <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Player.ShipWinrate_Solo, Converter={StaticResource BattleData}, StringFormat={}{0:p2}}" Style="{StaticResource DetailValue}"/>
                             <TextBlock Grid.Row="2" Grid.Column="3" Text="{Binding Player.ShipWinrate_Div2, Converter={StaticResource BattleData}, StringFormat={}{0:p2}}" Style="{StaticResource DetailValue}"/>
                             <TextBlock Grid.Row="2" Grid.Column="4" Text="{Binding Player.ShipWinrate_Div3, Converter={StaticResource BattleData}, StringFormat={}{0:p2}}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Grid.Row="3" Text="{DynamicResource DataGridToolTipAvgDmg}" Style="{StaticResource DetailLabel}"/>
-                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Player.ShipAvgDmgPerBattle, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding Player.ShipAvgDmgPerBattle_Solo, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Grid.Row="3" Grid.Column="3" Text="{Binding Player.ShipAvgDmgPerBattle_Div2, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Grid.Row="3" Grid.Column="4" Text="{Binding Player.ShipAvgDmgPerBattle_Div3, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Grid.Row="4" Text="{DynamicResource DataGridToolTipAvgExp}" Style="{StaticResource DetailLabel}"/>
-                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Player.ShipAvgExpPerBattle, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding Player.ShipAvgExpPerBattle_Solo, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Grid.Row="4" Grid.Column="3" Text="{Binding Player.ShipAvgExpPerBattle_Div2, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Grid.Row="4" Grid.Column="4" Text="{Binding Player.ShipAvgExpPerBattle_Div3, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
+                            <TextBlock Grid.Row="3" Text="{DynamicResource DataGridToolTipAvgExp}" Style="{StaticResource DetailLabel}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Player.ShipAvgExpPerBattle, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding Player.ShipAvgExpPerBattle_Solo, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="3" Text="{Binding Player.ShipAvgExpPerBattle_Div2, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="4" Text="{Binding Player.ShipAvgExpPerBattle_Div3, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
+                            <TextBlock Grid.Row="4" Text="{DynamicResource DataGridToolTipAvgDmg}" Style="{StaticResource DetailLabel}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Player.ShipAvgDmgPerBattle, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding Player.ShipAvgDmgPerBattle_Solo, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="3" Text="{Binding Player.ShipAvgDmgPerBattle_Div2, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="4" Text="{Binding Player.ShipAvgDmgPerBattle_Div3, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Style="{StaticResource DetailValue}"/>
                         </Grid>
                     </ScrollViewer>
                 </StackPanel>
@@ -146,7 +163,7 @@
 
         <Border Style="{StaticResource SectionCard}" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShowTierPerformanceStats, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
-                <TextBlock Text="{DynamicResource TierStatsTitle}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <TextBlock Text="{DynamicResource TierStatsTitle}" Style="{StaticResource DetailHeading}"/>
                 <TextBlock TextWrapping="Wrap">
                     <Run Text="{DynamicResource TierStatsExactPrefix}"/><Run Text="{Binding Player.ShipTier, Converter={StaticResource ShipTier}}" FontWeight="SemiBold"/>
                     <Run Text=" · "/><Run Text="{Binding Player.TierBattles, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}"/><Run Text="{DynamicResource TierStatsBattlesSuffix}"/>
@@ -154,13 +171,13 @@
                     <Run Text=" · PR "/><Run Text="{Binding Player.TierPR, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Player.TierPR, Converter={StaticResource PrColor}}" FontWeight="SemiBold"/>
                 </TextBlock>
                 <TextBlock Text="{DynamicResource TierStatsSmallSample}" Foreground="{StaticResource WarningBrush}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding Player.IsTierSampleSmall, Converter={StaticResource BoolToVisibility}}"/>
-                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding Player.HasTierReference, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Visibility="{Binding Player.HasTierReference, Converter={StaticResource BoolToVisibility}}">
                     <Run Text="{DynamicResource TierStatsReferencePrefix}"/><Run Text="{Binding Player.TierReferenceMin, Converter={StaticResource ShipTier}}"/><Run Text="–"/><Run Text="{Binding Player.TierReferenceMax, Converter={StaticResource ShipTier}}"/>
                     <Run Text=" · "/><Run Text="{Binding Player.TierReferenceBattles, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}"/><Run Text="{DynamicResource TierStatsBattlesSuffix}"/>
                     <Run Text=" · "/><Run Text="{DynamicResource DataGridToolTipWinrate}"/><Run Text=" "/><Run Text="{Binding Player.TierReferenceWinrate, Converter={StaticResource BattleData}, StringFormat={}{0:p2}}"/>
                     <Run Text=" · PR "/><Run Text="{Binding Player.TierReferencePR, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}"/>
                 </TextBlock>
-                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding Player.HasRecognizedTierData, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Visibility="{Binding Player.HasRecognizedTierData, Converter={StaticResource BoolToVisibility}}">
                     <Run Text="{DynamicResource TierStatsMostPlayedPrefix}"/><Run Text="{Binding Player.MostPlayedTier, Converter={StaticResource ShipTier}}" FontWeight="SemiBold"/>
                     <Run Text=" · "/><Run Text="{Binding Player.MostPlayedTierBattles, Converter={StaticResource BattleData}, StringFormat={}{0:f0}}"/><Run Text="{DynamicResource TierStatsBattlesSuffix}"/>
                     <Run Text="{DynamicResource TierStatsSharePrefix}"/><Run Text="{Binding Player.MostPlayedTierShare, StringFormat={}{0:p0}}"/>
@@ -169,9 +186,9 @@
             </StackPanel>
         </Border>
 
-        <Border Style="{StaticResource SectionCard}">
+        <Border Style="{StaticResource SectionCard}" Margin="0">
             <StackPanel>
-                <TextBlock Text="{DynamicResource DetailContextTitle}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBlock Text="{DynamicResource DetailContextTitle}" Style="{StaticResource DetailHeading}"/>
                 <controls:NoteTagsControl Note="{Binding Player.Note}"/>
                 <TextBlock Text="{Binding Player.RecentEncounterDetails}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Player.RecentEncounterDetails, Converter={StaticResource TextVisibility}}"/>
                 <TextBlock Text="{DynamicResource DetailNoContext}" Foreground="{StaticResource TextSecondaryBrush}">

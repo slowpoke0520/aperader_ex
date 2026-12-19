@@ -55,6 +55,9 @@ namespace ApeRadar.History
 
     internal sealed class BattleAdvancedMetrics
     {
+        internal string TimingReplayHash { get; set; } = "";
+        internal string SpottingReplayHash { get; set; } = "";
+        internal string PotentialReplayHash { get; set; } = "";
         public long BattleId { get; set; }
         public double? BattleDurationSeconds { get; set; }
         public bool? Survived { get; set; }
@@ -88,6 +91,21 @@ namespace ApeRadar.History
         public List<string> Tags { get; set; } = new();
         public string Note { get; set; } = "";
         public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    }
+
+    internal sealed record PlayerEncounter(long BattleId, string PlayerKey, string PlayerName, string Relation,
+        DateTimeOffset StartedAt, string ShipName, string MyShipName, string MapName, BattleResult Result, bool? Won)
+    {
+        internal static bool ValidId(string? value) => long.TryParse(value, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out long id) && id > 0;
+
+        internal static bool ValidPlayer(string key, string id)
+        {
+            int split = key.IndexOf(':');
+            return split > 0 && ValidId(id) && key[(split + 1)..] == id &&
+                Enum.TryParse(key[..split], out Server server) && server != Server.AUTO &&
+                Enum.IsDefined(server) && ServerExt.GetNameByServer(server) == key[..split];
+        }
     }
 
     internal sealed class BattlePlayerRecord
@@ -178,11 +196,12 @@ namespace ApeRadar.History
         public bool HasCompleteMetrics => Status == ReplayParseStatus.Parsed && Damage.HasValue && Frags.HasValue && Result != BattleResult.Unknown;
     }
 
-    internal sealed class HistoryQuery
+    internal sealed record HistoryQuery
     {
         public string? Server { get; init; }
         public string? AccountId { get; init; }
         public string? ShipId { get; init; }
+        public IReadOnlyList<string>? MatchingShipIds { get; init; }
         public DateTimeOffset? From { get; init; }
         public DateTimeOffset? To { get; init; }
         public int? Limit { get; init; }
