@@ -823,7 +823,7 @@
     <system:String x:Key="DetailContextTitle">备注与近期遭遇</system:String>
     <system:String x:Key="DetailNoContext">暂无备注或近期遭遇记录</system:String>
     <system:String x:Key="RosterShowNames">显示昵称</system:String>
-    <system:String x:Key="RosterShowNamesHint">控制名单、详情和单人摘要中的昵称与军团。备注仍会显示。</system:String>
+    <system:String x:Key="RosterShowNamesHint">控制名单、详情、图表提示和战绩摘要中的昵称与军团。备注仍会显示。</system:String>
     <system:String x:Key="DetailOpen">查看玩家详情</system:String>
     <system:String x:Key="DetailPinHint">点击昵称或按 Enter 固定详情</system:String>
     <system:String x:Key="DetailHoverMode">悬浮详情 · 移开鼠标自动关闭</system:String>

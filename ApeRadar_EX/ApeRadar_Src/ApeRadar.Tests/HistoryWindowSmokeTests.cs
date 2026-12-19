@@ -612,6 +612,7 @@ public sealed partial class HistoryWindowSmokeTests
             PumpDispatcher(TimeSpan.FromMilliseconds(250));
             Assert.False(window.PlayerDetailPopup.IsOpen);
             ValidatePinnedDetails(window.DataGridAlliesList, window.PlayerDetailPopup, window.PlayerDetailCardContent, language);
+            ValidateRosterOutput(window, window.TxtOutputText);
         }
         finally
         {
@@ -892,6 +893,7 @@ public sealed partial class HistoryWindowSmokeTests
                 HoverExitDiagnostic(dashboardFirstRow, window.DashboardView.PlayerDetailPopup));
             ValidatePinnedDetails(window.DashboardView.AlliesGrid, window.DashboardView.PlayerDetailPopup,
                 window.DashboardView.PlayerDetailCardContent, language);
+            ValidateRosterOutput(window, window.DashboardView.DashboardOutputText);
 
             double widthBeforeDrawer = window.DashboardView.AlliesGrid.ActualWidth;
             Button analysisButton = Assert.IsType<Button>(FindVisualParent<Button>(window.DashboardView.NavAnalysisText));
@@ -1223,98 +1225,6 @@ public sealed partial class HistoryWindowSmokeTests
         target.RaiseEvent(args);
         Assert.True(args.Handled);
         target.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-    }
-
-    private static void ValidatePinnedDetails(DataGrid grid, System.Windows.Controls.Primitives.Popup popup,
-        PlayerDetailCard card, string language)
-    {
-        var first = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(0));
-        var next = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(1));
-        var button = Assert.Single(FindVisualChildren<Button>(first), b => b.Name == "OpenPlayerDetail");
-        var name = Assert.IsType<TextBlock>(button.Content);
-        var invoke = Assert.IsAssignableFrom<System.Windows.Automation.Provider.IInvokeProvider>(
-            new System.Windows.Automation.Peers.ButtonAutomationPeer(button));
-        Assert.True(button.IsEnabled && button.IsVisible);
-        Assert.Equal(grid.FindResource("DetailOpen"), System.Windows.Automation.AutomationProperties.GetName(button));
-        invoke.Invoke();
-        grid.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        Assert.True(popup.IsOpen);
-        Assert.Same(first, popup.PlacementTarget);
-        Assert.Same(first.Item, grid.CurrentItem);
-        Assert.True(first.IsKeyboardFocusWithin, $"No roster focus after opening from {grid.Name}: {System.Windows.Input.Keyboard.FocusedElement}");
-        Assert.Equal(grid.FindResource("DetailPinnedMode"), card.ModeLabel.Text);
-        Player player = Assert.IsType<PlayerDetailCardViewModel>(card.DataContext).Player;
-        next.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount)
-            { RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent, Source = next });
-        PumpDispatcher(TimeSpan.FromMilliseconds(400));
-        Assert.True(popup.IsOpen);
-        Assert.Same(first, popup.PlacementTarget);
-        Assert.Same(player, Assert.IsType<PlayerDetailCardViewModel>(card.DataContext).Player);
-        SaveControlSnapshot(card, $"pinned-{grid.Name}-{language}.png");
-        bool showNames = Properties.Settings.Default.PlayerNamesVisibility;
-        string template = Properties.Settings.Default.OutputTextTemplateParticularPlayerStatistics;
-        try
-        {
-            Properties.Settings.Default.OutputTextTemplateParticularPlayerStatistics = "{PlayerName}|{ClanTag}|{ShipName}";
-            var dashboard = FindVisualParent<DashboardMainView>(grid);
-            if (dashboard != null)
-                dashboard.ShowPlayerNames.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
-            else
-                Properties.Settings.Default.PlayerNamesVisibility = false;
-            grid.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            Assert.False(Properties.Settings.Default.PlayerNamesVisibility);
-            Assert.Equal($"******|{(string.IsNullOrEmpty(player.ClanTag) ? "" : "******")}|{player.ShipName}",
-                TextUtils.GenerateParticularPlayerStatisticsOutputText(player));
-            foreach (TextBlock identity in new[] { name, card.PlayerIdentity })
-            {
-                Assert.DoesNotContain(player.Name, identity.Text);
-                Assert.Equal("******", identity.ToolTip);
-                Assert.Contains("******", identity.Text);
-            }
-            Properties.Settings.Default.PlayerNamesVisibility = true;
-            grid.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            Assert.Contains(player.Name, card.PlayerIdentity.Text);
-            Assert.Contains(player.Name, name.Text);
-            Assert.Equal($"{player.Name}|{player.ClanTag}|{player.ShipName}", TextUtils.GenerateParticularPlayerStatisticsOutputText(player));
-            if (dashboard != null) Assert.True(dashboard.ShowPlayerNames.IsChecked);
-        }
-        finally
-        {
-            Properties.Settings.Default.PlayerNamesVisibility = showNames;
-            Properties.Settings.Default.OutputTextTemplateParticularPlayerStatistics = template;
-        }
-
-        double height = card.MaxHeight;
-        try
-        {
-            card.MaxHeight = 200;
-            card.UpdateLayout();
-            Assert.True(card.DetailScroller.ScrollableHeight > 0);
-            PressKey(first, System.Windows.Input.Key.PageDown);
-            Assert.True(card.DetailScroller.VerticalOffset > 0);
-            PressKey(first, System.Windows.Input.Key.PageUp);
-            Assert.Equal(0, card.DetailScroller.VerticalOffset);
-        }
-        finally { card.MaxHeight = height; }
-        PressKey(first, System.Windows.Input.Key.Tab);
-        Assert.True(card.CloseButton.IsKeyboardFocused);
-        Assert.True(popup.IsOpen, $"Popup closed on Tab in {grid.Name}, active={Window.GetWindow(grid)?.IsActive}");
-        PressKey(card.CloseButton, System.Windows.Input.Key.Escape);
-        Assert.False(popup.IsOpen);
-        Assert.Null(card.DataContext);
-        Assert.True(first.IsKeyboardFocusWithin, $"No roster focus after Esc in {grid.Name}: {System.Windows.Input.Keyboard.FocusedElement}, active={Window.GetWindow(grid)?.IsActive}");
-        PressKey(first, System.Windows.Input.Key.Enter);
-        Assert.True(popup.IsOpen);
-        Assert.Same(first, popup.PlacementTarget);
-        PressKey(first, System.Windows.Input.Key.Space);
-        Assert.False(popup.IsOpen);
-        grid.CurrentCell = new DataGridCellInfo(next.Item, grid.CurrentColumn);
-        PressKey(next, System.Windows.Input.Key.Enter);
-        Assert.True(popup.IsOpen);
-        Assert.Same(next, popup.PlacementTarget);
-        card.CloseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.False(popup.IsOpen);
-        grid.SelectedItem = null;
     }
 
     private static void OpenHoverPopup(MainWindow window, DataGridRow row, System.Windows.Controls.Primitives.Popup popup, string scenario)

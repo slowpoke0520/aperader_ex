@@ -13,6 +13,9 @@ namespace ApeRadar.Utils
 {
     static internal class ChartUtils
     {
+        private static string PlayerTooltip(Player player, double winrate) =>
+            $"{TextUtils.PlayerHeading(player)}\r\n{new ShipTierConverter().Convert(player.ShipTier, null!, null!, null!)} {player.ShipName}\r\n{winrate:p2}";
+
         // Match the two team labels in the roster and chart legend.
         private static readonly SKColor AllyColor = SKColor.Parse("#1B61CA");
         private static readonly SKColor EnemyColor = SKColor.Parse("#C73750");
@@ -90,7 +93,7 @@ namespace ApeRadar.Utils
                     GeometrySize = 9,
                     GeometryFill = new SolidColorPaint(AllyColor),
                     GeometryStroke = null,
-                    TooltipLabelFormatter = (chartPoint) => $"{chartPoint.Model!.ClanTag} {chartPoint.Model.Name}\r\n{new ShipTierConverter().Convert(chartPoint.Model.ShipTier,null,null,null)} {chartPoint.Model.ShipName}\r\n{chartPoint.PrimaryValue:p2}"
+                    TooltipLabelFormatter = chartPoint => PlayerTooltip(chartPoint.Model!, chartPoint.PrimaryValue)
                 },
                 new LineSeries<Player?>
                 {
@@ -106,7 +109,7 @@ namespace ApeRadar.Utils
                     GeometrySize = 9,
                     GeometryFill = new SolidColorPaint(EnemyColor),
                     GeometryStroke = null,
-                    TooltipLabelFormatter = (chartPoint) => $"{chartPoint.Model!.ClanTag} {chartPoint.Model.Name}\r\n{new ShipTierConverter().Convert(chartPoint.Model.ShipTier,null,null,null)} {chartPoint.Model.ShipName}\r\n{chartPoint.PrimaryValue:p2}",
+                    TooltipLabelFormatter = chartPoint => PlayerTooltip(chartPoint.Model!, chartPoint.PrimaryValue),
                 }
             };
         }
@@ -126,7 +129,7 @@ namespace ApeRadar.Utils
                     Stroke = null,
                     MaxBarWidth = 8,
                     Fill = new SolidColorPaint(AllyColor),
-                    TooltipLabelFormatter = (chartPoint) => $"{chartPoint.Model!.ClanTag} {chartPoint.Model.Name}\r\n{new ShipTierConverter().Convert(chartPoint.Model.ShipTier,null,null,null)} {chartPoint.Model.ShipName}\r\n{chartPoint.PrimaryValue:p2}",
+                    TooltipLabelFormatter = chartPoint => PlayerTooltip(chartPoint.Model!, chartPoint.PrimaryValue),
                 },
                 new ColumnSeries<Player?>
                 {
@@ -139,7 +142,7 @@ namespace ApeRadar.Utils
                     Stroke = null,
                     MaxBarWidth = 8,
                     Fill = new SolidColorPaint(EnemyColor),
-                    TooltipLabelFormatter = (chartPoint) => $"{chartPoint.Model!.ClanTag} {chartPoint.Model.Name}\r\n{new ShipTierConverter().Convert(chartPoint.Model.ShipTier,null,null,null)} {chartPoint.Model.ShipName}\r\n{chartPoint.PrimaryValue:p2}",
+                    TooltipLabelFormatter = chartPoint => PlayerTooltip(chartPoint.Model!, chartPoint.PrimaryValue),
                 },
             };
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -325,6 +326,8 @@ namespace ApeRadar
             DashboardView.Visibility = useDashboardInterface ? Visibility.Visible : Visibility.Collapsed;
             DashboardView.Status = RosterStatus;
             DashboardView.SetDashboard(dashboard);
+            PropertyChangedEventManager.AddHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
+                nameof(Properties.Settings.PlayerNamesVisibility));
             DashboardView.RefreshRequested += (_, _) => BtnRefresh_Click(DashboardView, new RoutedEventArgs());
             DashboardView.OpenReplayRequested += (_, _) => BtnOpen_Click(DashboardView, new RoutedEventArgs());
             DashboardView.HistoryRequested += (_, _) => BtnHistory_Click(DashboardView, new RoutedEventArgs());
@@ -1306,6 +1309,15 @@ namespace ApeRadar
                 SwitchSorting(Properties.Settings.Default.PlayerListSortBy, alliesRosterRows, enemiesRosterRows);
         }
 
+        private void PlayerNamesVisibilityChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (DataContext is not Battlefield battlefield) return;
+            // Refresh the on-screen text without reloading statistics or writing to the clipboard.
+            string output = TextUtils.GenerateGeneralStatisticsOutputText(battlefield);
+            if (useDashboardInterface) DashboardView.DashboardOutputText.Text = output;
+            else TxtOutputText.Text = output;
+        }
+
         private void ComboBoxPlayerNamesVisibility_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             Properties.Settings.Default.PlayerNamesVisibility = Convert.ToBoolean(ComboBoxPlayerNamesVisibility.SelectedValue);
@@ -1314,6 +1326,8 @@ namespace ApeRadar
 
         protected override void OnClosed(EventArgs e)
         {
+            PropertyChangedEventManager.RemoveHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
+                nameof(Properties.Settings.PlayerNamesVisibility));
             if (rosterTimer != null)
             {
                 rosterTimer.Stop();
