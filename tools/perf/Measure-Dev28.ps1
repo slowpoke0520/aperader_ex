@@ -41,7 +41,7 @@ if ($Patch) { $Patch = (Resolve-Path -LiteralPath $Patch).Path }
 if ($TraceTool) { $TraceTool = (Resolve-Path -LiteralPath $TraceTool).Path }
 $null = Get-Command git.exe,dotnet.exe
 git.exe -C $repo cat-file -e "$base^{commit}"
-if ($LASTEXITCODE) { throw "Missing $base. Fetch the complete codex/release-dev29 history in $repo first." }
+if ($LASTEXITCODE) { throw "Missing $base. Fetch the complete master history in $repo first." }
 $OutDir = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir))
 if (Test-Path -LiteralPath $OutDir) { throw "Choose a new result directory: $OutDir" }
 $null = New-Item -ItemType Directory -Path $OutDir

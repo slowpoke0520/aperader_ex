@@ -277,23 +277,11 @@ Release 构建产物位于：
 ApeRadar_EX/ApeRadar_Src/ApeRadar/bin/Release/net8.0-windows/win-x64/
 ```
 
-## 发布 EX 版本
+## 开发与发布 EX 版本
 
-版本采用 `原版本-ex.增强版序号` 格式，例如 `2.1.1-ex.10`。生成 Windows x64 自包含发布包：
+日常开发从最新的 `master` 建立短期任务分支，提交 PR 并通过 Windows 测试后合并。合并后自动清理远端任务分支。详见 [开发规范](./AGENTS.md)。
 
-```powershell
-.\Publish-Release.ps1 -Version 2.1.1-ex.10
-```
-
-提交后创建并推送相同版本的标签：
-
-```powershell
-git tag v2.1.1-ex.10
-git push origin codex/personal-improvement-center
-git push origin v2.1.1-ex.10
-```
-
-GitHub Actions 会自动构建并创建 Release。发布脚本会先运行测试，再分别生成主程序和单文件独立更新器。当前游戏版本的真实 Replay 端到端验证未通过时，不应推送正式版本标签。更完整的流程参见 [发布更新说明](./发布更新说明.md)。
+需要发布时，在验收通过的主线提交上打版本标签。GitHub Actions 会运行测试，生成 Windows x64 自包含主程序和单文件独立更新器，并创建 Release。当前游戏版本的真实 Replay 端到端验证未通过时，不应推送正式版本标签。版本格式和完整流程见 [发布更新说明](./发布更新说明.md)。
 
 每次运行发布脚本都会先执行 `Update-ReleaseData.ps1`：从 `wowsinfo/data` 选择版本号最高的正式服非 PT 标签生成中英文船名列表，并从 `wowsinfo/WoWs-Info-Seven` 的 `API` 分支固定最新 PR 文件提交。脚本会检查版本防回退、舰船数量、必需字段、可用 PR 条目和发布目录文件哈希；网络、格式或校验失败会终止发布，不会用旧数据继续打包。生成的 `ships.json`、`expected_values.json` 与 `release_data.json` 应随发布提交一起提交，确保源码与发布包可追溯。
 
