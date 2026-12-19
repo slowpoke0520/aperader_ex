@@ -36,20 +36,30 @@ namespace ApeRadar.Utils
             }
         }
 
-        internal static Task<string> VortexHttpGetAllowNotFoundAsync(
-            string url,
-            CancellationToken cancellationToken = default) =>
-            VortexHttpGetAllowNotFoundAsync(() => NetworkUtils.HttpGet(url, cancellationToken), cancellationToken);
-
-        internal static HashSet<string> ApplyCachedStatistics(IEnumerable<Player> players, bool forceRefresh, IStatsCache cache)
+        internal static string WgRequestUrl(Server server, bool proxy, string? applicationId, string path, string query)
         {
-            HashSet<string> missing = new();
+            if (proxy)
+            {
+                string region = ServerExt.GetNameByServer(server).ToLowerInvariant();
+                return $"https://dev-proxy.wows.shinoaki.com:7700/dev/wows/{path}/{region}/?{query}";
+            }
+
+            string id = string.IsNullOrWhiteSpace(applicationId)
+                ? "447ec579e994976e39dec0e7d0bac644"
+                : Uri.EscapeDataString(applicationId.Trim());
+            return $"https://api.{ServerExt.GetFullUrlStringByServer(server)}/wows/{path}/?application_id={id}&{query}";
+        }
+
+        internal static HashSet<Player> ApplyCachedStatistics(IEnumerable<Player> players, bool forceRefresh, IStatsCache cache)
+        {
+            HashSet<Player> missing = new();
             foreach (var player in players)
             {
                 if (!player.Identity.HasAccountId) continue;
                 if (forceRefresh || !cache.TryGet(player.Server, player.ID, player.ShipID, out var snapshot))
                 {
-                    missing.Add(player.ID);
+                    // Two rows can share an account while referring to different ships.
+                    missing.Add(player);
                     continue;
                 }
                 snapshot!.ApplyTo(player);
@@ -58,725 +68,318 @@ namespace ApeRadar.Utils
             return missing;
         }
 
-        public async static Task<List<Player>> WgPublicApiGetPlayersStatistics(List<Player> playerList, Server server, bool useYuyukoProxy, bool forceRefresh, CancellationToken cancellationToken, PlayerStatisticsOptions? statisticsOptions, IStatsCache cache)
+        private static async Task<ApiResult<List<Player>>> CompleteStatisticsAsync(
+            ApiResult<Player>[] resolved, HashSet<Player> missing, IStatsCache cache,
+            Func<Player, Task> load, CancellationToken token)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            statisticsOptions ??= PlayerStatisticsOptions.Capture();
-            string wgPublicApiApplicationId = string.IsNullOrWhiteSpace(statisticsOptions.WgApplicationId)
-                ? "447ec579e994976e39dec0e7d0bac644"
-                : statisticsOptions.WgApplicationId.Trim();
-            const string YUYUKO_PROXY_URL = "dev-proxy.wows.shinoaki.com:7700/dev";
-
-            LogUtils.WriteInfo("WG Public API");
-            if(useYuyukoProxy)
+            async Task<Player> LoadOne(Player player)
             {
-                LogUtils.WriteInfo("Yuyuko Proxy Enabled");
-            }
-            string yuyukoServerString = ServerExt.GetNameByServer(server).ToLower();
-            string serverUrlString = ServerExt.GetFullUrlStringByServer(server);
-            string requestUrl;
-            string responseBodyAsText;
-            string playerNameList = string.Join("%2C", playerList.Where(p => !p.Identity.HasAccountId)
-                .Select(p => Uri.EscapeDataString(p.Name)));
-            if (playerNameList.Length > 0)
-            {
-                requestUrl = useYuyukoProxy
-                    ? $"https://{YUYUKO_PROXY_URL}/wows/search/{yuyukoServerString}/?type=exact&search={playerNameList}"
-                    : $"https://api.{serverUrlString}/wows/account/list/?application_id={wgPublicApiApplicationId}&type=exact&search={playerNameList}";
-                responseBodyAsText = await NetworkUtils.HttpGet(requestUrl, cancellationToken);
-                JObject search = JsonUtils.Parse(responseBodyAsText);
-                if (search.Value<string>("status") != "ok" || search["data"] is not JArray accounts)
-                    throw new NetworkRequestException(ApiFailureKind.InvalidResponse);
-                foreach (var account in accounts.OfType<JObject>())
-                {
-                    var player = playerList.Find(p => !p.Identity.HasAccountId && p.Name == account.Value<string>("nickname"));
-                    if (player != null && account.Value<string>("account_id") is { Length: > 0 } id)
-                        player.ID = id;
-                }
+                await load(player).ConfigureAwait(false);
+                return player;
             }
 
-            var playersToFetch = ApplyCachedStatistics(playerList, forceRefresh, cache);
-            if (playersToFetch.Count == 0) return playerList;
-            string playerIdList = string.Join("%2C", playersToFetch);
-
-            if (useYuyukoProxy)
+            // A failed task must not discard a successful sibling, or leak a half-filled row.
+            var results = await Task.WhenAll(resolved.Select(entry =>
+                entry.Value is Player player && missing.Contains(player)
+                    ? PlayerStatsProviderResult.CaptureAsync(() => LoadOne(player), token)
+                    : Task.FromResult(entry))).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            var complete = results.Where(r => r.IsSuccess).Select(r => r.Value!).ToList();
+            foreach (var player in complete.Where(missing.Contains))
             {
-                requestUrl = $"https://{YUYUKO_PROXY_URL}/wows/account/info/{yuyukoServerString}/?extra=statistics.pvp_solo%2Cstatistics.pvp_div2%2Cstatistics.pvp_div3&fields=hidden_profile%2Cstatistics.pvp.wins%2Cstatistics.pvp.battles%2Cstatistics.pvp_solo.wins%2Cstatistics.pvp_solo.battles%2Cstatistics.pvp_div2.wins%2Cstatistics.pvp_div2.battles%2Cstatistics.pvp_div3.wins%2Cstatistics.pvp_div3.battles&account_id={playerIdList}";
+                token.ThrowIfCancellationRequested();
+                cache.Set(player.Server, player.ID, player.ShipID, PlayerDataSnapshot.FromPlayer(player));
             }
-            else 
-            {
-                requestUrl = $"https://api.{serverUrlString}/wows/account/info/?application_id={wgPublicApiApplicationId}&extra=statistics.pvp_solo%2Cstatistics.pvp_div2%2Cstatistics.pvp_div3&fields=hidden_profile%2Cstatistics.pvp.wins%2Cstatistics.pvp.battles%2Cstatistics.pvp_solo.wins%2Cstatistics.pvp_solo.battles%2Cstatistics.pvp_div2.wins%2Cstatistics.pvp_div2.battles%2Cstatistics.pvp_div3.wins%2Cstatistics.pvp_div3.battles&account_id={playerIdList}";
-            }
-
-            responseBodyAsText = await NetworkUtils.HttpGet(requestUrl, cancellationToken);
-            LogUtils.WriteDebug($"WgPublicApiGetPlayersAccountData Response:{responseBodyAsText}");
-            JObject JObjectWgPublicApiPlayersAccountDataList = JsonUtils.Parse(responseBodyAsText);
-
-            if (useYuyukoProxy)
-            {
-                requestUrl = $"https://{YUYUKO_PROXY_URL}/wows/clans/accountinfo/{yuyukoServerString}/?extra=clan&fields=clan_id%2Cclan.tag&account_id={playerIdList}";
-            }
-            else
-            {
-                requestUrl = $"https://api.{serverUrlString}/wows/clans/accountinfo/?application_id={wgPublicApiApplicationId}&extra=clan&fields=clan_id%2Cclan.tag&account_id={playerIdList}";
-            }
-            responseBodyAsText = await NetworkUtils.HttpGet(requestUrl, cancellationToken);
-            LogUtils.WriteDebug($"WgPublicApiGetPlayersClanData Response:{responseBodyAsText}");
-            JObject JObjectWgPublicApiPlayersClanDataList = JsonUtils.Parse(responseBodyAsText);
-
-            foreach (Player p in playerList)
-            {
-
-                if (playersToFetch.Contains(p.ID))
-                {
-                    if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!.HasValues && JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["hidden_profile"]!.Value<string>() != "true" && JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!.HasValues)
-                    {
-                        if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!.HasValues)
-                        {
-                            p.Wins = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!["wins"]!.Value<double>();
-                            p.Battles = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!["battles"]!.Value<double>();
-                            if (p.Battles == 0)
-                            {
-                                p.AccountWinrate = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate = p.Wins / p.Battles;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins = 0;
-                            p.Battles = 0;
-                            p.AccountWinrate = 0;
-                        }
-
-                        if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_solo"]!.HasValues)
-                        {
-                            p.Wins_Solo = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_solo"]!["wins"]!.Value<double>();
-                            p.Battles_Solo = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_solo"]!["battles"]!.Value<double>();
-
-                            if (p.Battles_Solo == 0)
-                            {
-                                p.AccountWinrate_Solo = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Solo = p.Wins_Solo / p.Battles_Solo;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins_Solo = 0;
-                            p.Battles_Solo = 0;
-                            p.AccountWinrate_Solo = 0;
-                        }
-
-
-                        if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div2"]!.HasValues)
-                        {
-                            p.Wins_Div2 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div2"]!["wins"]!.Value<double>();
-                            p.Battles_Div2 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div2"]!["battles"]!.Value<double>();
-
-                            if (p.Battles_Div2 == 0)
-                            {
-                                p.AccountWinrate_Div2 = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Div2 = p.Wins_Div2 / p.Battles_Div2;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins_Div2 = 0;
-                            p.Battles_Div2 = 0;
-                            p.AccountWinrate_Div2 = 0;
-                        }
-
-                        if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div3"]!.HasValues)
-                        {
-                            p.Wins_Div3 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div3"]!["wins"]!.Value<double>();
-                            p.Battles_Div3 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div3"]!["battles"]!.Value<double>();
-
-                            if (p.Battles_Div3 == 0)
-                            {
-                                p.AccountWinrate_Div3 = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Div3 = p.Wins_Div3 / p.Battles_Div3;
-                            }
-
-                        }
-                        else
-                        {
-                            p.Wins_Div3 = 0;
-                            p.Battles_Div3 = 0;
-                            p.AccountWinrate_Div3 = 0;
-                        }
-                    }
-                    else
-                    {
-                        p.IsHidden = true;
-                    }
-
-                    if (JObjectWgPublicApiPlayersClanDataList["data"]![p.ID]!.HasValues && JObjectWgPublicApiPlayersClanDataList["data"]![p.ID]!["clan"]!.HasValues)
-                    {
-                        p.ClanID = JObjectWgPublicApiPlayersClanDataList["data"]![p.ID]!["clan_id"]!.Value<string>()!;
-                        p.ClanTag = $"[{JObjectWgPublicApiPlayersClanDataList["data"]![p.ID]!["clan"]!["tag"]!.Value<string>()}]";
-                    }
-                }
-            }
-
-            List<Task<string>> taskListWgPublicApiGetPlayersShipsPvpData = new();
-            List<Task<string>> taskListWgPublicApiGetPlayersShipsModesData = new();
-
-            foreach (Player p in playerList)
-            {
-                if (playersToFetch.Contains(p.ID))
-                {
-                    string requestUrlPvpOnly;
-                    string requestUrlModesOnly;
-                    if (useYuyukoProxy)
-                    {
-                        requestUrlPvpOnly = $"https://{YUYUKO_PROXY_URL}/wows/ships/stats/{yuyukoServerString}/?fields=ship_id%2Cpvp.wins%2Cpvp.battles%2Cpvp.damage_dealt%2Cpvp.frags&account_id={p.ID}";
-                        requestUrlModesOnly = $"https://{YUYUKO_PROXY_URL}/wows/ships/stats/{yuyukoServerString}/?extra=pvp_solo%2Cpvp_div2%2Cpvp_div3&fields=pvp_solo.wins%2Cpvp_solo.battles%2Cpvp_solo.damage_dealt%2Cpvp_solo.frags%2Cpvp_div2.wins%2Cpvp_div2.battles%2Cpvp_div2.damage_dealt%2Cpvp_div2.frags%2Cpvp_div3.wins%2Cpvp_div3.battles%2Cpvp_div3.damage_dealt%2Cpvp_div3.frags&account_id={p.ID}&ship_id={p.ShipID}";
-                    }
-                    else
-                    {
-                        requestUrlPvpOnly = $"https://api.{serverUrlString}/wows/ships/stats/?application_id={wgPublicApiApplicationId}&fields=ship_id%2Cpvp.wins%2Cpvp.battles%2Cpvp.damage_dealt%2Cpvp.frags&account_id={p.ID}";
-                        requestUrlModesOnly = $"https://api.{serverUrlString}/wows/ships/stats/?application_id={wgPublicApiApplicationId}&extra=pvp_solo%2Cpvp_div2%2Cpvp_div3&fields=pvp_solo.wins%2Cpvp_solo.battles%2Cpvp_solo.damage_dealt%2Cpvp_solo.frags%2Cpvp_div2.wins%2Cpvp_div2.battles%2Cpvp_div2.damage_dealt%2Cpvp_div2.frags%2Cpvp_div3.wins%2Cpvp_div3.battles%2Cpvp_div3.damage_dealt%2Cpvp_div3.frags&account_id={p.ID}&ship_id={p.ShipID}";
-                    }
-                    taskListWgPublicApiGetPlayersShipsPvpData.Add(NetworkUtils.HttpGet(requestUrlPvpOnly, cancellationToken));
-                    taskListWgPublicApiGetPlayersShipsModesData.Add(NetworkUtils.HttpGet(requestUrlModesOnly, cancellationToken));
-                }
-            }
-
-            await Task.WhenAll(taskListWgPublicApiGetPlayersShipsPvpData.Concat(taskListWgPublicApiGetPlayersShipsModesData));
-
-            foreach (Player p in playerList)
-            {
-                if (playersToFetch.Contains(p.ID))
-                {
-                    LogUtils.WriteDebug($"WgPublicApiGetPlayersShipsPvpData Response:{taskListWgPublicApiGetPlayersShipsPvpData[0].Result}");
-                    JObject JObjectWgPublicApiPlayerShipsPvpData = JsonUtils.Parse(taskListWgPublicApiGetPlayersShipsPvpData[0].Result);
-                    taskListWgPublicApiGetPlayersShipsPvpData.RemoveAt(0);
-
-                    LogUtils.WriteDebug($"WgPublicApiGetPlayersShipsModesData Response:{taskListWgPublicApiGetPlayersShipsModesData[0].Result}");
-                    JObject JObjectWgPublicApiPlayerShipsModesData = JsonUtils.Parse(taskListWgPublicApiGetPlayersShipsModesData[0].Result);
-                    taskListWgPublicApiGetPlayersShipsModesData.RemoveAt(0);
-
-                    //current ship pvp data from the all-ships pvp response
-                    JToken? JTokenCurrentShip = null;
-                    JArray? JArrayWgPublicApiPlayerShipsData = JObjectWgPublicApiPlayerShipsPvpData["data"]![p.ID] as JArray;
-                    if (JObjectWgPublicApiPlayerShipsPvpData["status"]!.Value<string>() == "ok" && JArrayWgPublicApiPlayerShipsData != null && JArrayWgPublicApiPlayerShipsData.HasValues)
-                    {
-                        foreach (JToken JTokenShip in JArrayWgPublicApiPlayerShipsData)
-                        {
-                            if (JTokenShip["ship_id"]?.Value<string>() == p.ShipID)
-                            {
-                                JTokenCurrentShip = JTokenShip;
-                                break;
-                            }
-                        }
-                        if (JTokenCurrentShip != null)
-                        {
-                            p.ShipWins = JTokenCurrentShip!["pvp"]!["wins"]!.Value<double>();
-                            p.ShipBattles = JTokenCurrentShip!["pvp"]!["battles"]!.Value<double>();
-                            p.ShipTotalDmg = JTokenCurrentShip!["pvp"]!["damage_dealt"]!.Value<double>();
-                            double currentShipFrags = JTokenCurrentShip!["pvp"]!["frags"]!.Value<double>();
-                            p.ShipPR = PRUtils.CalculateShipPR(p.ShipID, p.ShipBattles, p.ShipTotalDmg, currentShipFrags, p.ShipWins);
-                            if (p.ShipBattles == 0)
-                            {
-                                p.ShipWinrate = 0;
-                                p.ShipAvgDmgPerBattle = 0;
-                                p.WeightedWinrate = p.AccountWinrate;
-                            }
-                            else
-                            {
-                                p.ShipWinrate = p.ShipWins / p.ShipBattles;
-                                p.ShipAvgDmgPerBattle = p.ShipTotalDmg / p.ShipBattles;
-                                p.WeightedWinrate = WeightedWinrateCalculator.Calculate(statisticsOptions, p.AccountWinrate_Solo, p.Battles_Solo, p.AccountWinrate_Div2, p.Battles_Div2, p.AccountWinrate_Div3, p.Battles_Div3, p.ShipWinrate, p.ShipBattles);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if (p.IsHidden == false)
-                        {
-                            p.ShipWins = 0;
-                            p.ShipBattles = 0;
-                            p.ShipTotalDmg = 0;
-                            p.ShipAvgDmgPerBattle = 0;
-                            p.ShipWinrate = 0;
-                            p.WeightedWinrate = p.AccountWinrate;
-                        }
-                    }
-
-                    //calculate PR from all ships the player has played
-                    if (JObjectWgPublicApiPlayerShipsPvpData["status"]!.Value<string>() == "ok" && JArrayWgPublicApiPlayerShipsData != null)
-                    {
-                        List<(string, double, double, double, double)> playerShipsForPR = new();
-                        List<TierShipStatistics> playerShipsByTier = new();
-                        foreach (JToken JTokenShip in JArrayWgPublicApiPlayerShipsData)
-                        {
-                            string shipId = JTokenShip["ship_id"]?.Value<string>() ?? "-1";
-                            if (JTokenShip["pvp"] == null)
-                            {
-                                continue;
-                            }
-                            double battles = JTokenShip["pvp"]!["battles"]?.Value<double>() ?? 0;
-                            double damageDealt = JTokenShip["pvp"]!["damage_dealt"]?.Value<double>() ?? 0;
-                            double frags = JTokenShip["pvp"]!["frags"]?.Value<double>() ?? 0;
-                            double wins = JTokenShip["pvp"]!["wins"]?.Value<double>() ?? 0;
-                            playerShipsForPR.Add((shipId, battles, damageDealt, frags, wins));
-                            playerShipsByTier.Add(new TierShipStatistics(shipId, ShipInfoUtils.GetShipTierByID(shipId), battles, wins, damageDealt, frags));
-                        }
-                        p.PR = PRUtils.CalculateAccountPR(playerShipsForPR);
-                        TierPerformanceUtils.ApplyTo(p, playerShipsByTier);
-                    }
-
-                    //current ship solo/div2/div3 data from the modes response
-                    JArray? JArrayWgPublicApiPlayerShipsModesData = JObjectWgPublicApiPlayerShipsModesData["data"]![p.ID] as JArray;
-                    if (JObjectWgPublicApiPlayerShipsModesData["status"]!.Value<string>() == "ok" && JArrayWgPublicApiPlayerShipsModesData != null && JArrayWgPublicApiPlayerShipsModesData.HasValues)
-                    {
-                        JToken JTokenModes = JArrayWgPublicApiPlayerShipsModesData[0];
-
-                        p.ShipWins_Solo = JTokenModes!["pvp_solo"]!["wins"]!.Value<double>();
-                        p.ShipBattles_Solo = JTokenModes!["pvp_solo"]!["battles"]!.Value<double>();
-                        p.ShipTotalDmg_Solo = JTokenModes!["pvp_solo"]!["damage_dealt"]!.Value<double>();
-                        if (p.ShipBattles_Solo == 0)
-                        {
-                            p.ShipWinrate_Solo = 0;
-                            p.ShipAvgDmgPerBattle_Solo = 0;
-                        }
-                        else
-                        {
-                            p.ShipWinrate_Solo = p.ShipWins_Solo / p.ShipBattles_Solo;
-                            p.ShipAvgDmgPerBattle_Solo = p.ShipTotalDmg_Solo / p.ShipBattles_Solo;
-                        }
-
-                        p.ShipWins_Div2 = JTokenModes!["pvp_div2"]!["wins"]!.Value<double>();
-                        p.ShipBattles_Div2 = JTokenModes!["pvp_div2"]!["battles"]!.Value<double>();
-                        p.ShipTotalDmg_Div2 = JTokenModes!["pvp_div2"]!["damage_dealt"]!.Value<double>();
-                        if (p.ShipBattles_Div2 == 0)
-                        {
-                            p.ShipWinrate_Div2 = 0;
-                            p.ShipAvgDmgPerBattle_Div2 = 0;
-                        }
-                        else
-                        {
-                            p.ShipWinrate_Div2 = p.ShipWins_Div2 / p.ShipBattles_Div2;
-                            p.ShipAvgDmgPerBattle_Div2 = p.ShipTotalDmg_Div2 / p.ShipBattles_Div2;
-                        }
-
-                        p.ShipWins_Div3 = JTokenModes!["pvp_div3"]!["wins"]!.Value<double>();
-                        p.ShipBattles_Div3 = JTokenModes!["pvp_div3"]!["battles"]!.Value<double>();
-                        p.ShipTotalDmg_Div3 = JTokenModes!["pvp_div3"]!["damage_dealt"]!.Value<double>();
-                        if (p.ShipBattles_Div3 == 0)
-                        {
-                            p.ShipWinrate_Div3 = 0;
-                            p.ShipAvgDmgPerBattle_Div3 = 0;
-                        }
-                        else
-                        {
-                            p.ShipWinrate_Div3 = p.ShipWins_Div3 / p.ShipBattles_Div3;
-                            p.ShipAvgDmgPerBattle_Div3 = p.ShipTotalDmg_Div3 / p.ShipBattles_Div3;
-                        }
-                    }
-                    else
-                    {
-                        p.ShipWins_Solo = 0;
-                        p.ShipBattles_Solo = 0;
-                        p.ShipTotalDmg_Solo = 0;
-                        p.ShipAvgDmgPerBattle_Solo = 0;
-                        p.ShipWinrate_Solo = 0;
-                        p.ShipWins_Div2 = 0;
-                        p.ShipBattles_Div2 = 0;
-                        p.ShipTotalDmg_Div2 = 0;
-                        p.ShipAvgDmgPerBattle_Div2 = 0;
-                        p.ShipWinrate_Div2 = 0;
-                        p.ShipWins_Div3 = 0;
-                        p.ShipBattles_Div3 = 0;
-                        p.ShipTotalDmg_Div3 = 0;
-                        p.ShipAvgDmgPerBattle_Div3 = 0;
-                        p.ShipWinrate_Div3 = 0;
-                    }
-
-                    cache.Set(server, p.ID, p.ShipID, PlayerDataSnapshot.FromPlayer(p));
-                    LogUtils.WriteDebug($"player:{p}");
-                }
-            }
-            return playerList;
+            var error = results.FirstOrDefault(r => !r.IsSuccess);
+            return new ApiResult<List<Player>>(complete, error.Failure, error.Detail, error.RetryAfter);
         }
 
-        public async static Task<List<Player>> VortexApiGetPlayersStatistics(List<Player> playerList, Server server, bool forceRefresh, CancellationToken cancellationToken, PlayerStatisticsOptions? statisticsOptions, IStatsCache cache)
+        private static NetworkRequestException InvalidResponse() => new(ApiFailureKind.InvalidResponse);
+
+        private static JObject RequireData(JObject response)
         {
-            statisticsOptions ??= PlayerStatisticsOptions.Capture();
-            cancellationToken.ThrowIfCancellationRequested();
-            LogUtils.WriteInfo("Vortex API");
-            string serverUrlString = ServerExt.GetFullUrlStringByServer(server);
-            await Task.WhenAll(playerList.Where(p => !p.Identity.HasAccountId).Select(async player =>
+            if (response.Value<string>("status") != "ok" || response["data"] is not JObject data)
+                throw InvalidResponse();
+            return data;
+        }
+
+        private static void ApplyClan(Player player, JObject? data)
+        {
+            if (data?["clan"] is not JObject clan || clan.Value<string>("tag") is not { Length: > 0 } tag) return;
+            player.ClanID = data.Value<string>("clan_id") ?? "-1";
+            player.ClanTag = $"[{tag}]";
+        }
+
+        public static async Task<ApiResult<List<Player>>> WgPublicApiGetPlayersStatistics(
+            List<Player> players, Server server, bool useYuyukoProxy, bool forceRefresh, CancellationToken token,
+            PlayerStatisticsOptions? options, IStatsCache cache, Func<string, CancellationToken, Task<string>> get)
+        {
+            token.ThrowIfCancellationRequested();
+            options ??= PlayerStatisticsOptions.Capture();
+            async Task<JObject> Read(string path, string query)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (PlayerIDCache.TryGetID(server, player.Name, out string cachedId))
+                var url = WgRequestUrl(server, useYuyukoProxy, options.WgApplicationId, path, query);
+                return JsonUtils.Parse(await get(url, token).ConfigureAwait(false));
+            }
+
+            string names = string.Join("%2C", players.Where(p => !p.Identity.HasAccountId)
+                .Select(p => Uri.EscapeDataString(p.Name)).Distinct());
+            var search = names.Length == 0 ? null : Read(useYuyukoProxy ? "search" : "account/list", $"type=exact&search={names}");
+            async Task<Player> Resolve(Player player)
+            {
+                if (player.Identity.HasAccountId) return player;
+                var reply = await search!.ConfigureAwait(false);
+                if (reply.Value<string>("status") != "ok" || reply["data"] is not JArray accounts)
+                    throw InvalidResponse();
+                var account = accounts.OfType<JObject>().FirstOrDefault(x => x.Value<string>("nickname") == player.Name);
+                player.ID = account?.Value<string>("account_id") ?? "-1";
+                if (!player.Identity.HasAccountId) throw new NetworkRequestException(ApiFailureKind.NotFound);
+                return player;
+            }
+
+            var resolved = await Task.WhenAll(players.Select(p =>
+                PlayerStatsProviderResult.CaptureAsync(() => Resolve(p), token))).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            var missing = ApplyCachedStatistics(resolved.Where(r => r.IsSuccess).Select(r => r.Value!), forceRefresh, cache);
+            var ids = string.Join("%2C", missing.Select(p => p.ID).Distinct());
+            const string accountFields = "extra=statistics.pvp_solo%2Cstatistics.pvp_div2%2Cstatistics.pvp_div3&fields=hidden_profile%2Cstatistics.pvp.wins%2Cstatistics.pvp.battles%2Cstatistics.pvp_solo.wins%2Cstatistics.pvp_solo.battles%2Cstatistics.pvp_div2.wins%2Cstatistics.pvp_div2.battles%2Cstatistics.pvp_div3.wins%2Cstatistics.pvp_div3.battles";
+            const string shipFields = "fields=ship_id%2Cpvp.wins%2Cpvp.battles%2Cpvp.damage_dealt%2Cpvp.frags";
+            const string modeFields = "extra=pvp_solo%2Cpvp_div2%2Cpvp_div3&fields=pvp_solo.wins%2Cpvp_solo.battles%2Cpvp_solo.damage_dealt%2Cpvp_solo.frags%2Cpvp_div2.wins%2Cpvp_div2.battles%2Cpvp_div2.damage_dealt%2Cpvp_div2.frags%2Cpvp_div3.wins%2Cpvp_div3.battles%2Cpvp_div3.damage_dealt%2Cpvp_div3.frags";
+
+            // WG batches account and clan data. Ship statistics belong to one account and ship.
+            async Task<(JObject Accounts, JObject Clans)> ReadShared()
+            {
+                var accounts = Read("account/info", $"{accountFields}&account_id={ids}");
+                var clans = Read("clans/accountinfo", $"extra=clan&fields=clan_id%2Cclan.tag&account_id={ids}");
+                await Task.WhenAll(accounts, clans).ConfigureAwait(false);
+                return (RequireData(await accounts), RequireData(await clans));
+            }
+            var shared = missing.Count == 0 ? null : ReadShared();
+            async Task Load(Player player)
+            {
+                var (accounts, clans) = await shared!.ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                if (accounts[player.ID] is not JObject account) throw InvalidResponse();
+                ApplyClan(player, clans[player.ID] as JObject);
+                if (account.Value<bool?>("hidden_profile") == true)
                 {
-                    player.ID = cachedId;
+                    player.IsHidden = true;
                     return;
                 }
-                string response = await VortexHttpGetAllowNotFoundAsync(
-                    $"https://vortex.{serverUrlString}/api/accounts/search/{Uri.EscapeDataString(player.Name)}", cancellationToken);
-                JObject search = JsonUtils.Parse(response);
-                if (search.Value<string>("status") == "ok" && search["data"]?.First is JObject account &&
-                    account.Value<string>("name") == player.Name && account.Value<string>("spa_id") is { Length: > 0 } id)
-                {
-                    player.ID = id;
-                    PlayerIDCache.SetID(server, player.Name, id);
-                }
-            }));
-            var playersToFetch = ApplyCachedStatistics(playerList, forceRefresh, cache);
-            if (playersToFetch.Count == 0)
-            {
-                return playerList;
+                ApplyAccount(player, account["statistics"] as JObject ?? throw InvalidResponse(), vortex: false);
+                var ships = Read("ships/stats", $"{shipFields}&account_id={player.ID}");
+                var modes = Read("ships/stats", $"{modeFields}&account_id={player.ID}&ship_id={player.ShipID}");
+                await Task.WhenAll(ships, modes).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                var all = WgShips(await ships, player.ID);
+                var current = WgShips(await modes, player.ID).FirstOrDefault();
+                var records = all.Select(row => (Id: row.Value<string>("ship_id") ?? "-1", Data: row["pvp"] as JObject));
+                ApplyShips(player, records, current?["pvp_solo"], current?["pvp_div2"], current?["pvp_div3"], options, vortex: false);
             }
 
-            List<Task<string>> taskListVortexApiGetPlayersAccountData = new();
-            List<Task<string>> taskListVortexApiGetPlayersClanData = new();
-            List<Task<string>> taskListVortexApiGetPlayersShipsAllData = new();
-            List<Task<string>> taskListVortexApiGetPlayersShipsSoloData = new();
-            List<Task<string>> taskListVortexApiGetPlayersShipsDiv2Data = new();
-            List<Task<string>> taskListVortexApiGetPlayersShipsDiv3Data = new();
+            return await CompleteStatisticsAsync(resolved, missing, cache, Load, token).ConfigureAwait(false);
+        }
 
-            foreach (Player p in playerList)
+        private static IEnumerable<JObject> WgShips(JObject response, string id) =>
+            RequireData(response)[id] switch
             {
-                if (playersToFetch.Contains(p.ID))
-                {
-                    taskListVortexApiGetPlayersAccountData.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/{p.ID}/", cancellationToken));
-                    taskListVortexApiGetPlayersClanData.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/{p.ID}/clans/", cancellationToken));
-                    taskListVortexApiGetPlayersShipsAllData.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/{p.ID}/ships/pvp/", cancellationToken));
-                    taskListVortexApiGetPlayersShipsSoloData.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/{p.ID}/ships/{p.ShipID}/pvp_solo/", cancellationToken));
-                    taskListVortexApiGetPlayersShipsDiv2Data.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/{p.ID}/ships/{p.ShipID}/pvp_div2/", cancellationToken));
-                    taskListVortexApiGetPlayersShipsDiv3Data.Add(VortexHttpGetAllowNotFoundAsync($"https://vortex.{serverUrlString}/api/accounts/{p.ID}/ships/{p.ShipID}/pvp_div3/", cancellationToken));
-                }
+                JArray rows => rows.OfType<JObject>(),
+                JValue { Type: JTokenType.Null } => [],
+                _ => throw InvalidResponse()
+            };
+
+        public static async Task<ApiResult<List<Player>>> VortexApiGetPlayersStatistics(
+            List<Player> players, Server server, bool forceRefresh, CancellationToken token,
+            PlayerStatisticsOptions? options, IStatsCache cache, Func<string, CancellationToken, Task<string>> get,
+            PlayerIDCache identities)
+        {
+            token.ThrowIfCancellationRequested();
+            options ??= PlayerStatisticsOptions.Capture();
+            string root = $"https://vortex.{ServerExt.GetFullUrlStringByServer(server)}/api/accounts/";
+            async Task<JObject> Read(string path)
+            {
+                var body = await VortexHttpGetAllowNotFoundAsync(() => get(root + path, token), token).ConfigureAwait(false);
+                return JsonUtils.Parse(body);
             }
 
-            await Task.WhenAll(taskListVortexApiGetPlayersAccountData.Concat(taskListVortexApiGetPlayersClanData.Concat(taskListVortexApiGetPlayersShipsAllData.Concat(taskListVortexApiGetPlayersShipsSoloData.Concat(taskListVortexApiGetPlayersShipsDiv2Data.Concat(taskListVortexApiGetPlayersShipsDiv3Data))))));
-
-            foreach (Player p in playerList)
+            async Task<Player> Resolve(Player player)
             {
-
-                if (playersToFetch.Contains(p.ID))
+                if (player.Identity.HasAccountId) return player;
+                if (identities.TryGetID(server, player.Name, out string cachedId))
                 {
-                    LogUtils.WriteDebug($"VortexApiGetPlayersAccountData Response:{taskListVortexApiGetPlayersAccountData[0].Result}");
-                    JObject JObjectVortexApiPlayerAccountData = JsonUtils.Parse(taskListVortexApiGetPlayersAccountData[0].Result);
-                    taskListVortexApiGetPlayersAccountData.RemoveAt(0);
-
-                    LogUtils.WriteDebug($"VortexApiGetPlayersClanData Response:{taskListVortexApiGetPlayersClanData[0].Result}");
-                    JObject JObjectVortexApiPlayerClanData = JsonUtils.Parse(taskListVortexApiGetPlayersClanData[0].Result);
-                    taskListVortexApiGetPlayersClanData.RemoveAt(0);
-
-                    LogUtils.WriteDebug($"VortexApiGetPlayersShipsAllData Response:{taskListVortexApiGetPlayersShipsAllData[0].Result}");
-                    JObject JObjectVortexApiPlayerShipsAllData = JsonUtils.Parse(taskListVortexApiGetPlayersShipsAllData[0].Result);
-                    taskListVortexApiGetPlayersShipsAllData.RemoveAt(0);
-
-                    LogUtils.WriteDebug($"VortexApiGetPlayersShipsSoloData Response:{taskListVortexApiGetPlayersShipsSoloData[0].Result}");
-                    JObject JObjectVortexApiPlayerShipsSoloData = JsonUtils.Parse(taskListVortexApiGetPlayersShipsSoloData[0].Result);
-                    taskListVortexApiGetPlayersShipsSoloData.RemoveAt(0);
-
-                    LogUtils.WriteDebug($"VortexApiGetPlayersShipsDiv2Data Response:{taskListVortexApiGetPlayersShipsDiv2Data[0].Result}");
-                    JObject JObjectVortexApiPlayerShipsDiv2Data = JsonUtils.Parse(taskListVortexApiGetPlayersShipsDiv2Data[0].Result);
-                    taskListVortexApiGetPlayersShipsDiv2Data.RemoveAt(0);
-
-                    LogUtils.WriteDebug($"VortexApiGetPlayersShipsDiv3Data Response:{taskListVortexApiGetPlayersShipsDiv3Data[0].Result}");
-                    JObject JObjectVortexApiPlayerShipsDiv3Data = JsonUtils.Parse(taskListVortexApiGetPlayersShipsDiv3Data[0].Result);
-                    taskListVortexApiGetPlayersShipsDiv3Data.RemoveAt(0);
-
-                    JToken? accountData = JObjectVortexApiPlayerAccountData["data"]?[p.ID];
-                    JToken? accountStatistics = accountData?["statistics"];
-                    bool accountRequestSucceeded = JObjectVortexApiPlayerAccountData["status"]?.Value<string>() == "ok";
-                    if (accountRequestSucceeded && accountData?.HasValues == true && accountData?["hidden_profile"] == null && accountStatistics?.HasValues == true)
-                    {
-                        JToken? karma = accountStatistics["basic"]?["karma"];
-                        p.Karma = karma?.Value<double>() ?? 0;
-                        if (karma == null)
-                        {
-                            LogUtils.WriteInfo($"Vortex API response has no statistics.basic.karma; using 0. Name={p.Name}, ID={p.ID}, Server={ServerExt.GetNameByServer(server)}");
-                        }
-
-                        JToken? pvp = accountStatistics["pvp"];
-                        if (pvp?.HasValues == true)
-                        {
-                            p.Wins = pvp["wins"]?.Value<double>() ?? 0;
-                            p.Battles = pvp["battles_count"]?.Value<double>() ?? 0;
-                            p.TotalExp = pvp["original_exp"]?.Value<double>() ?? 0;
-                            if (p.Battles == 0)
-                            {
-                                p.AccountWinrate = 0;
-                                p.AvgExpPerBattle = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate = p.Wins / p.Battles;
-                                p.AvgExpPerBattle = p.TotalExp / p.Battles;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins = 0;
-                            p.Battles = 0;
-                            p.AccountWinrate = 0;
-                            p.TotalExp = 0;
-                            p.AvgExpPerBattle = 0;
-                        }
-                        JToken? pvpSolo = accountStatistics["pvp_solo"];
-                        if (pvpSolo?.HasValues == true)
-                        {
-                            p.Wins_Solo = pvpSolo["wins"]?.Value<double>() ?? 0;
-                            p.Battles_Solo = pvpSolo["battles_count"]?.Value<double>() ?? 0;
-                            p.TotalExp_Solo = pvpSolo["original_exp"]?.Value<double>() ?? 0;
-                            if (p.Battles_Solo == 0)
-                            {
-                                p.AccountWinrate_Solo = 0;
-                                p.AvgExpPerBattle_Solo = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Solo = p.Wins_Solo / p.Battles_Solo;
-                                p.AvgExpPerBattle_Solo = p.TotalExp_Solo / p.Battles_Solo;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins_Solo = 0;
-                            p.Battles_Solo = 0;
-                            p.AccountWinrate_Solo = 0;
-                            p.TotalExp_Solo = 0;
-                            p.AvgExpPerBattle_Solo = 0;
-                        }
-                        JToken? pvpDiv2 = accountStatistics["pvp_div2"];
-                        if (pvpDiv2?.HasValues == true)
-                        {
-                            p.Wins_Div2 = pvpDiv2["wins"]?.Value<double>() ?? 0;
-                            p.Battles_Div2 = pvpDiv2["battles_count"]?.Value<double>() ?? 0;
-                            p.TotalExp_Div2 = pvpDiv2["original_exp"]?.Value<double>() ?? 0;
-                            if (p.Battles_Div2 == 0)
-                            {
-                                p.AccountWinrate_Div2 = 0;
-                                p.AvgExpPerBattle_Div2 = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Div2 = p.Wins_Div2 / p.Battles_Div2;
-                                p.AvgExpPerBattle_Div2 = p.TotalExp_Div2 / p.Battles_Div2;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins_Div2 = 0;
-                            p.Battles_Div2 = 0;
-                            p.AccountWinrate_Div2 = 0;
-                            p.TotalExp_Div2 = 0;
-                            p.AvgExpPerBattle_Div2 = 0;
-                        }
-                        JToken? pvpDiv3 = accountStatistics["pvp_div3"];
-                        if (pvpDiv3?.HasValues == true)
-                        {
-                            p.Wins_Div3 = pvpDiv3["wins"]?.Value<double>() ?? 0;
-                            p.Battles_Div3 = pvpDiv3["battles_count"]?.Value<double>() ?? 0;
-                            p.TotalExp_Div3 = pvpDiv3["original_exp"]?.Value<double>() ?? 0;
-                            if (p.Battles_Div3 == 0)
-                            {
-                                p.AccountWinrate_Div3 = 0;
-                                p.AvgExpPerBattle_Div3 = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Div3 = p.Wins_Div3 / p.Battles_Div3;
-                                p.AvgExpPerBattle_Div3 = p.TotalExp_Div3 / p.Battles_Div3;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins_Div3 = 0;
-                            p.Battles_Div3 = 0;
-                            p.AccountWinrate_Div3 = 0;
-                            p.TotalExp_Div3 = 0;
-                            p.AvgExpPerBattle_Div3 = 0;
-                        }
-                    }
-                    else if (accountRequestSucceeded)
-                    {
-                        p.IsHidden = true;
-                    }
-                    else
-                    {
-                        p.IsDataFetchFailed = true;
-                        LogUtils.WriteInfo($"Vortex account statistics unavailable; preserving the rest of the roster. Name={p.Name}, ID={p.ID}, Server={ServerExt.GetNameByServer(server)}");
-                    }
-
-                    if (JObjectVortexApiPlayerClanData["status"]?.Value<string>() == "ok" && JObjectVortexApiPlayerClanData["data"]?["clan"]?.HasValues == true)
-                    {
-                        p.ClanID = JObjectVortexApiPlayerClanData["data"]!["clan_id"]!.Value<string>()!;
-                        p.ClanTag = $"[{JObjectVortexApiPlayerClanData["data"]!["clan"]!["tag"]!.Value<string>()}]";
-                    }
-
-                    if (p.IsHidden == false)
-                    {
-                        if (JObjectVortexApiPlayerShipsAllData["status"]!.Value<string>() == "ok" && JObjectVortexApiPlayerShipsAllData["data"]![p.ID]!["statistics"] is JObject JObjectVortexPlayerShipsStatisticsAll && JObjectVortexPlayerShipsStatisticsAll[p.ShipID]?["pvp"] is JToken JTokenCurrentShipPvp && JTokenCurrentShipPvp.HasValues)
-                        {
-                            p.ShipWins = JTokenCurrentShipPvp!["wins"]!.Value<double>();
-                            p.ShipBattles = JTokenCurrentShipPvp!["battles_count"]!.Value<double>();
-                            p.ShipTotalDmg = JTokenCurrentShipPvp!["damage_dealt"]!.Value<double>();
-                            p.ShipTotalExp = JTokenCurrentShipPvp!["original_exp"]!.Value<double>();
-                            double currentShipFrags = JTokenCurrentShipPvp!["frags"]!.Value<double>();
-                            p.ShipPR = PRUtils.CalculateShipPR(p.ShipID, p.ShipBattles, p.ShipTotalDmg, currentShipFrags, p.ShipWins);
-                            if (p.ShipBattles == 0)
-                            {
-                                p.ShipWinrate = 0;
-                                p.ShipAvgDmgPerBattle = 0;
-                                p.ShipAvgExpPerBattle = 0;
-                                p.WeightedWinrate = p.AccountWinrate;
-                            }
-                            else
-                            {
-                                p.ShipWinrate = p.ShipWins / p.ShipBattles;
-                                p.ShipAvgDmgPerBattle = p.ShipTotalDmg / p.ShipBattles;
-                                p.ShipAvgExpPerBattle = p.ShipTotalExp / p.ShipBattles;
-                                p.WeightedWinrate = WeightedWinrateCalculator.Calculate(statisticsOptions, p.AccountWinrate_Solo, p.Battles_Solo, p.AccountWinrate_Div2, p.Battles_Div2, p.AccountWinrate_Div3, p.Battles_Div3, p.ShipWinrate, p.ShipBattles);
-                            }
-                        }
-                        else
-                        {
-                            p.ShipWins = 0;
-                            p.ShipBattles = 0;
-                            p.ShipTotalDmg = 0;
-                            p.ShipAvgDmgPerBattle = 0;
-                            p.ShipTotalExp = 0;
-                            p.ShipAvgExpPerBattle = 0;
-                            p.ShipWinrate = 0;
-                            p.WeightedWinrate = p.AccountWinrate;
-                        }
-                        if (JObjectVortexApiPlayerShipsSoloData["status"]!.Value<string>() == "ok" && JObjectVortexApiPlayerShipsSoloData["data"]![p.ID]!.HasValues && JObjectVortexApiPlayerShipsSoloData["data"]![p.ID]!.SelectToken("hidden_profile") == null && JObjectVortexApiPlayerShipsSoloData["data"]![p.ID]!["statistics"]!.HasValues && JObjectVortexApiPlayerShipsSoloData["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_solo"]!.HasValues)
-                        {
-                            p.ShipWins_Solo = JObjectVortexApiPlayerShipsSoloData["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_solo"]!["wins"]!.Value<double>();
-                            p.ShipBattles_Solo = JObjectVortexApiPlayerShipsSoloData["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_solo"]!["battles_count"]!.Value<double>();
-                            p.ShipTotalDmg_Solo = JObjectVortexApiPlayerShipsSoloData["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_solo"]!["damage_dealt"]!.Value<double>();
-                            p.ShipTotalExp_Solo = JObjectVortexApiPlayerShipsSoloData["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_solo"]!["original_exp"]!.Value<double>();
-                            if (p.ShipBattles_Solo == 0)
-                            {
-                                p.ShipWinrate_Solo = 0;
-                                p.ShipAvgDmgPerBattle_Solo = 0;
-                                p.ShipAvgExpPerBattle_Solo = 0;
-                            }
-                            else
-                            {
-                                p.ShipWinrate_Solo = p.ShipWins_Solo / p.ShipBattles_Solo;
-                                p.ShipAvgDmgPerBattle_Solo = p.ShipTotalDmg_Solo / p.ShipBattles_Solo;
-                                p.ShipAvgExpPerBattle_Solo = p.ShipTotalExp_Solo / p.ShipBattles_Solo;
-                            }
-                        }
-                        else
-                        {
-                            p.ShipWins_Solo = 0;
-                            p.ShipBattles_Solo = 0;
-                            p.ShipTotalDmg_Solo = 0;
-                            p.ShipAvgDmgPerBattle_Solo = 0;
-                            p.ShipTotalExp_Solo = 0;
-                            p.ShipAvgExpPerBattle_Solo = 0;
-                            p.ShipWinrate_Solo = 0;
-                        }
-                        if (JObjectVortexApiPlayerShipsDiv2Data["status"]!.Value<string>() == "ok" && JObjectVortexApiPlayerShipsDiv2Data["data"]![p.ID]!.HasValues && JObjectVortexApiPlayerShipsDiv2Data["data"]![p.ID]!.SelectToken("hidden_profile") == null && JObjectVortexApiPlayerShipsDiv2Data["data"]![p.ID]!["statistics"]!.HasValues && JObjectVortexApiPlayerShipsDiv2Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div2"]!.HasValues)
-                        {
-                            p.ShipWins_Div2 = JObjectVortexApiPlayerShipsDiv2Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div2"]!["wins"]!.Value<double>();
-                            p.ShipBattles_Div2 = JObjectVortexApiPlayerShipsDiv2Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div2"]!["battles_count"]!.Value<double>();
-                            p.ShipTotalDmg_Div2 = JObjectVortexApiPlayerShipsDiv2Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div2"]!["damage_dealt"]!.Value<double>();
-                            p.ShipTotalExp_Div2 = JObjectVortexApiPlayerShipsDiv2Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div2"]!["original_exp"]!.Value<double>();
-                            if (p.ShipBattles_Div2 == 0)
-                            {
-                                p.ShipWinrate_Div2 = 0;
-                                p.ShipAvgDmgPerBattle_Div2 = 0;
-                                p.ShipAvgExpPerBattle_Div2 = 0;
-                            }
-                            else
-                            {
-                                p.ShipWinrate_Div2 = p.ShipWins_Div2 / p.ShipBattles_Div2;
-                                p.ShipAvgDmgPerBattle_Div2 = p.ShipTotalDmg_Div2 / p.ShipBattles_Div2;
-                                p.ShipAvgExpPerBattle_Div2 = p.ShipTotalExp_Div2 / p.ShipBattles_Div2;
-                            }
-                        }
-                        else
-                        {
-                            p.ShipWins_Div2 = 0;
-                            p.ShipBattles_Div2 = 0;
-                            p.ShipTotalDmg_Div2 = 0;
-                            p.ShipAvgDmgPerBattle_Div2 = 0;
-                            p.ShipTotalExp_Div2 = 0;
-                            p.ShipAvgExpPerBattle_Div2 = 0;
-                            p.ShipWinrate_Div2 = 0;
-                        }
-                        if (JObjectVortexApiPlayerShipsDiv3Data["status"]!.Value<string>() == "ok" && JObjectVortexApiPlayerShipsDiv3Data["data"]![p.ID]!.HasValues && JObjectVortexApiPlayerShipsDiv3Data["data"]![p.ID]!.SelectToken("hidden_profile") == null && JObjectVortexApiPlayerShipsDiv3Data["data"]![p.ID]!["statistics"]!.HasValues && JObjectVortexApiPlayerShipsDiv3Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div3"]!.HasValues)
-                        {
-                            p.ShipWins_Div3 = JObjectVortexApiPlayerShipsDiv3Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div3"]!["wins"]!.Value<double>();
-                            p.ShipBattles_Div3 = JObjectVortexApiPlayerShipsDiv3Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div3"]!["battles_count"]!.Value<double>();
-                            p.ShipTotalDmg_Div3 = JObjectVortexApiPlayerShipsDiv3Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div3"]!["damage_dealt"]!.Value<double>();
-                            p.ShipTotalExp_Div3 = JObjectVortexApiPlayerShipsDiv3Data["data"]![p.ID]!["statistics"]![p.ShipID]!["pvp_div3"]!["original_exp"]!.Value<double>();
-                            if (p.ShipBattles_Div3 == 0)
-                            {
-                                p.ShipWinrate_Div3 = 0;
-                                p.ShipAvgDmgPerBattle_Div3 = 0;
-                                p.ShipAvgExpPerBattle_Div3 = 0;
-                            }
-                            else
-                            {
-                                p.ShipWinrate_Div3 = p.ShipWins_Div3 / p.ShipBattles_Div3;
-                                p.ShipAvgDmgPerBattle_Div3 = p.ShipTotalDmg_Div3 / p.ShipBattles_Div3;
-                                p.ShipAvgExpPerBattle_Div3 = p.ShipTotalExp_Div3 / p.ShipBattles_Div3;
-                            }
-                        }
-                        else
-                        {
-                            p.ShipWins_Div3 = 0;
-                            p.ShipBattles_Div3 = 0;
-                            p.ShipTotalDmg_Div3 = 0;
-                            p.ShipAvgDmgPerBattle_Div3 = 0;
-                            p.ShipTotalExp_Div3 = 0;
-                            p.ShipAvgExpPerBattle_Div3 = 0;
-                            p.ShipWinrate_Div3 = 0;
-                        }
-                    }
-
-                    //calculate PR from all ships the player has played
-                    if (JObjectVortexApiPlayerShipsAllData["status"]!.Value<string>() == "ok" && JObjectVortexApiPlayerShipsAllData["data"]![p.ID] != null && JObjectVortexApiPlayerShipsAllData["data"]![p.ID]!["statistics"] is JObject JObjectVortexPlayerShipsStatistics)
-                    {
-                        List<(string, double, double, double, double)> playerShipsForPR = new();
-                        List<TierShipStatistics> playerShipsByTier = new();
-                        foreach (JProperty JPropertyShip in JObjectVortexPlayerShipsStatistics.Children<JProperty>())
-                        {
-                            JToken? JTokenPvp = JPropertyShip.Value["pvp"];
-                            if (JTokenPvp == null || !JTokenPvp.HasValues)
-                            {
-                                continue;
-                            }
-                            double battles = JTokenPvp["battles_count"]?.Value<double>() ?? 0;
-                            double damageDealt = JTokenPvp["damage_dealt"]?.Value<double>() ?? 0;
-                            double frags = JTokenPvp["frags"]?.Value<double>() ?? 0;
-                            double wins = JTokenPvp["wins"]?.Value<double>() ?? 0;
-                            playerShipsForPR.Add((JPropertyShip.Name, battles, damageDealt, frags, wins));
-                            playerShipsByTier.Add(new TierShipStatistics(JPropertyShip.Name, ShipInfoUtils.GetShipTierByID(JPropertyShip.Name), battles, wins, damageDealt, frags));
-                        }
-                        p.PR = PRUtils.CalculateAccountPR(playerShipsForPR);
-                        TierPerformanceUtils.ApplyTo(p, playerShipsByTier);
-                    }
-
-                    if (!p.IsDataFetchFailed)
-                    {
-                        cache.Set(server, p.ID, p.ShipID, PlayerDataSnapshot.FromPlayer(p));
-                    }
+                    player.ID = cachedId;
+                    return player;
                 }
-                LogUtils.WriteDebug($"player:{p}");
+                var reply = await Read($"search/{Uri.EscapeDataString(player.Name)}").ConfigureAwait(false);
+                if (reply["data"] is JArray results && reply.Value<string>("status") == "ok")
+                {
+                    var match = results.OfType<JObject>().FirstOrDefault(account => account.Value<string>("name") == player.Name);
+                    player.ID = match?.Value<string>("spa_id") ?? "-1";
+                    if (player.Identity.HasAccountId) return player;
+                }
+                else if (!IsVortexNotFound(reply)) throw InvalidResponse();
+                throw new NetworkRequestException(ApiFailureKind.NotFound);
             }
-            return playerList;
+
+            var lookups = players.Where(p => !p.Identity.HasAccountId).ToArray();
+            var resolved = await Task.WhenAll(players.Select(p =>
+                PlayerStatsProviderResult.CaptureAsync(() => Resolve(p), token))).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (lookups.Length > 0) identities.Remember(server, lookups);
+            var missing = ApplyCachedStatistics(resolved.Where(r => r.IsSuccess).Select(r => r.Value!), forceRefresh, cache);
+
+            async Task Load(Player player)
+            {
+                string id = player.ID;
+                string ship = $"{id}/ships/{player.ShipID}/";
+                var account = Read($"{id}/");
+                var clan = Read($"{id}/clans/");
+                var all = Read($"{id}/ships/pvp/");
+                var solo = Read(ship + "pvp_solo/");
+                var div2 = Read(ship + "pvp_div2/");
+                var div3 = Read(ship + "pvp_div3/");
+                await Task.WhenAll(account, clan, all, solo, div2, div3).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+
+                var profile = VortexData(await account)?[id] as JObject ?? throw new NetworkRequestException(ApiFailureKind.NotFound);
+                ApplyClan(player, VortexData(await clan));
+                if (profile.Value<bool?>("hidden_profile") == true)
+                {
+                    player.IsHidden = true;
+                    return;
+                }
+
+                ApplyAccount(player, profile["statistics"] as JObject ?? throw InvalidResponse(), vortex: true);
+                var ships = VortexShips(await all, id);
+                JToken? Mode(JObject reply, string key) => (VortexShips(reply, id)?[player.ShipID] as JObject)?[key];
+                var records = ships.Properties().Select(row => (Id: row.Name, Data: (row.Value as JObject)?["pvp"] as JObject));
+                ApplyShips(player, records, Mode(await solo, "pvp_solo"), Mode(await div2, "pvp_div2"),
+                    Mode(await div3, "pvp_div3"), options, vortex: true);
+            }
+
+            return await CompleteStatisticsAsync(resolved, missing, cache, Load, token).ConfigureAwait(false);
+        }
+
+        private static bool IsVortexNotFound(JObject reply) =>
+            reply.Value<string>("status") == "error" && reply.Value<string>("error") == "Not Found";
+
+        private static JObject? VortexData(JObject reply) => IsVortexNotFound(reply) ? null : RequireData(reply);
+
+        private static JObject VortexShips(JObject reply, string id)
+        {
+            var data = VortexData(reply);
+            if (data == null) return new JObject();
+            if (data[id] is not JObject account) throw InvalidResponse();
+            if (account.Value<bool?>("hidden_profile") == true) return new JObject();
+            return account["statistics"] as JObject ?? throw InvalidResponse();
+        }
+
+        private readonly record struct ModeStats(double Battles, double Wins, double Damage, double Frags, double Experience)
+        {
+            internal double Winrate => Average(Wins);
+            internal double AverageDamage => Average(Damage);
+            internal double AverageExperience => Experience < 0 ? -1 : Average(Experience);
+            private double Average(double total) => Battles > 0 ? total / Battles : 0;
+
+            internal static ModeStats Read(JToken? raw, bool vortex)
+            {
+                if (raw is null or { Type: JTokenType.Null } || raw is JObject { HasValues: false })
+                    return new(0, 0, 0, 0, vortex ? 0 : -1);
+                if (raw is not JObject data) throw InvalidResponse();
+                double battles = data.Value<double?>(vortex ? "battles_count" : "battles") ?? throw InvalidResponse();
+                double wins = data.Value<double?>("wins") ?? 0;
+                double damage = data.Value<double?>("damage_dealt") ?? 0;
+                double frags = data.Value<double?>("frags") ?? 0;
+                double experience = vortex ? data.Value<double?>("original_exp") ?? 0 : -1;
+                if (!double.IsFinite(battles + wins + damage + frags + experience) ||
+                    battles < 0 || wins < 0 || wins > battles || damage < 0 || frags < 0 || (vortex && experience < 0))
+                    throw InvalidResponse();
+                return new(battles, wins, damage, frags, experience);
+            }
+        }
+
+        private static void ApplyAccount(Player player, JObject stats, bool vortex)
+        {
+            if (!stats.HasValues) throw InvalidResponse();
+            if (vortex) player.Karma = (stats["basic"] as JObject)?.Value<double?>("karma") ?? 0;
+            var total = ModeStats.Read(stats["pvp"], vortex);
+            var solo = ModeStats.Read(stats["pvp_solo"], vortex);
+            var div2 = ModeStats.Read(stats["pvp_div2"], vortex);
+            var div3 = ModeStats.Read(stats["pvp_div3"], vortex);
+            player.Battles = total.Battles;
+            player.Wins = total.Wins;
+            player.AccountWinrate = total.Winrate;
+            player.TotalExp = total.Experience;
+            player.AvgExpPerBattle = total.AverageExperience;
+            player.Battles_Solo = solo.Battles;
+            player.Wins_Solo = solo.Wins;
+            player.AccountWinrate_Solo = solo.Winrate;
+            player.TotalExp_Solo = solo.Experience;
+            player.AvgExpPerBattle_Solo = solo.AverageExperience;
+            player.Battles_Div2 = div2.Battles;
+            player.Wins_Div2 = div2.Wins;
+            player.AccountWinrate_Div2 = div2.Winrate;
+            player.TotalExp_Div2 = div2.Experience;
+            player.AvgExpPerBattle_Div2 = div2.AverageExperience;
+            player.Battles_Div3 = div3.Battles;
+            player.Wins_Div3 = div3.Wins;
+            player.AccountWinrate_Div3 = div3.Winrate;
+            player.TotalExp_Div3 = div3.Experience;
+            player.AvgExpPerBattle_Div3 = div3.AverageExperience;
+        }
+
+        private static void ApplyShips(Player player, IEnumerable<(string Id, JObject? Data)> ships,
+            JToken? soloData, JToken? div2Data, JToken? div3Data, PlayerStatisticsOptions options, bool vortex)
+        {
+            var byTier = new List<TierShipStatistics>();
+            var total = ModeStats.Read(null, vortex);
+            foreach (var (id, data) in ships)
+            {
+                if (data?.HasValues != true) continue;
+                var stats = ModeStats.Read(data, vortex);
+                if (id == player.ShipID) total = stats;
+                byTier.Add(new TierShipStatistics(id, ShipInfoUtils.GetShipTierByID(id),
+                    stats.Battles, stats.Wins, stats.Damage, stats.Frags));
+            }
+
+            var solo = ModeStats.Read(soloData, vortex);
+            var div2 = ModeStats.Read(div2Data, vortex);
+            var div3 = ModeStats.Read(div3Data, vortex);
+            player.ShipBattles = total.Battles;
+            player.ShipWins = total.Wins;
+            player.ShipWinrate = total.Winrate;
+            player.ShipTotalDmg = total.Damage;
+            player.ShipAvgDmgPerBattle = total.AverageDamage;
+            player.ShipTotalExp = total.Experience;
+            player.ShipAvgExpPerBattle = total.AverageExperience;
+            player.ShipBattles_Solo = solo.Battles;
+            player.ShipWins_Solo = solo.Wins;
+            player.ShipWinrate_Solo = solo.Winrate;
+            player.ShipTotalDmg_Solo = solo.Damage;
+            player.ShipAvgDmgPerBattle_Solo = solo.AverageDamage;
+            player.ShipTotalExp_Solo = solo.Experience;
+            player.ShipAvgExpPerBattle_Solo = solo.AverageExperience;
+            player.ShipBattles_Div2 = div2.Battles;
+            player.ShipWins_Div2 = div2.Wins;
+            player.ShipWinrate_Div2 = div2.Winrate;
+            player.ShipTotalDmg_Div2 = div2.Damage;
+            player.ShipAvgDmgPerBattle_Div2 = div2.AverageDamage;
+            player.ShipTotalExp_Div2 = div2.Experience;
+            player.ShipAvgExpPerBattle_Div2 = div2.AverageExperience;
+            player.ShipBattles_Div3 = div3.Battles;
+            player.ShipWins_Div3 = div3.Wins;
+            player.ShipWinrate_Div3 = div3.Winrate;
+            player.ShipTotalDmg_Div3 = div3.Damage;
+            player.ShipAvgDmgPerBattle_Div3 = div3.AverageDamage;
+            player.ShipTotalExp_Div3 = div3.Experience;
+            player.ShipAvgExpPerBattle_Div3 = div3.AverageExperience;
+            player.ShipPR = PRUtils.CalculateShipPR(player.ShipID, total.Battles, total.Damage, total.Frags, total.Wins);
+            player.WeightedWinrate = total.Battles == 0 ? player.AccountWinrate :
+                WeightedWinrateCalculator.Calculate(options, player.AccountWinrate_Solo, player.Battles_Solo,
+                    player.AccountWinrate_Div2, player.Battles_Div2, player.AccountWinrate_Div3, player.Battles_Div3,
+                    total.Winrate, total.Battles);
+            player.PR = PRUtils.CalculateAccountPR(byTier.Select(s => (s.ShipId, s.Battles, s.DamageDealt, s.Frags, s.Wins)));
+            TierPerformanceUtils.ApplyTo(player, byTier);
         }
 
         public async static void YuyukoApiPushBattlefieldInfo(Battlefield battlefield)

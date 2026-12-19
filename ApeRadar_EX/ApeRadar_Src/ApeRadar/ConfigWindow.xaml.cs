@@ -959,7 +959,7 @@ namespace ApeRadar
         private void BtnClearCache_Click(object sender, RoutedEventArgs e)
         {
             PlayerDataCache.Clear();
-            PlayerIDCache.Clear();
+            PlayerIDCache.Default.Clear();
             NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessageCacheCleared") as string);
         }
     }

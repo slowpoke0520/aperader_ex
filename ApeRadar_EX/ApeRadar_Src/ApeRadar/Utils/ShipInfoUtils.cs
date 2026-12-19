@@ -1,6 +1,5 @@
 ﻿using ApeRadar.Models;
 using Newtonsoft.Json.Linq;
-using System;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -31,60 +30,22 @@ namespace ApeRadar.Utils
 
         public static string GetShipNameByID(string ID, Language language)
         {
-            string? strUnknownShip = Application.Current.FindResource("StringUnknownShip") as string;
-            if (((JObject)ShipInfo!["ships"]!).ContainsKey(ID))
+            bool chinese = language switch
             {
-                return language switch
-                {
-                    Language.AUTO => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
-                    {
-                        "zh" => ShipInfo["ships"]![ID]!["name_zh-cn"]!.Value<string>()!,
-                        _ => ShipInfo["ships"]![ID]!["name_en-us"]!.Value<string>()!,
-                    },
-                    Language.EN_US => ShipInfo["ships"]![ID]!["name_en-us"]!.Value<string>()!,
-                    Language.ZH_CN => ShipInfo["ships"]![ID]!["name_zh-cn"]!.Value<string>()!,
-                    _ => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
-                    {
-                        "zh" => ShipInfo["ships"]![ID]!["name_zh-cn"]!.Value<string>()!,
-                        _ => ShipInfo["ships"]![ID]!["name_en-us"]!.Value<string>()!,
-                    },
-                };
-            }
-            else
-            {
-                return strUnknownShip!;
-            }
+                Language.ZH_CN => true,
+                Language.EN_US => false,
+                _ => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
+            };
+            string key = chinese ? "name_zh-cn" : "name_en-us";
+            return (ShipInfo?["ships"]?[ID] as JObject)?.Value<string>(key)
+                ?? Application.Current?.TryFindResource("StringUnknownShip") as string
+                ?? (chinese ? "未知舰艇" : "Unknown Ship");
         }
 
-        public static string GetShipTypeByID(string ID)
-        {
-            if (((JObject)ShipInfo!["ships"]!).ContainsKey(ID))
-            {
-                return ShipInfo["ships"]![ID]!["type"]!.Value<string>()!;
-            }
-            else
-            {
-                return "Unknown";
-            }
-        }
+        public static string TryGetShipTypeByID(string id, string fallback = "") =>
+            (ShipInfo?["ships"]?[id] as JObject)?.Value<string>("type") ?? fallback;
 
-        public static string TryGetShipTypeByID(string ID)
-        {
-            if (ShipInfo?["ships"] is JObject ships && ships.ContainsKey(ID))
-                return ships[ID]?["type"]?.Value<string>() ?? "";
-            return "";
-        }
-
-        public static int GetShipTierByID(string ID)
-        {
-            if (((JObject)ShipInfo!["ships"]!).ContainsKey(ID))
-            {
-                return Convert.ToInt32(ShipInfo["ships"]![ID]!["tier"]!);
-            }
-            else
-            {
-                return 0;
-            }
-        }
+        public static int GetShipTierByID(string id) =>
+            (ShipInfo?["ships"]?[id] as JObject)?.Value<int?>("tier") ?? 0;
     }
 }

@@ -214,75 +214,71 @@ namespace ApeRadar.Utils
         }
     }
 
-    //persistent cache of Vortex player name -> ID, to avoid searching the same names every battle
-    static internal class PlayerIDCache
+    // Shared with history lookup. Resolve a roster concurrently, then persist its IDs together.
+    internal sealed class PlayerIDCache(string filename)
     {
-        private const string FILENAME = @".\PlayerIDCache.json";
-        private static JObject? data;
-        private static bool loaded = false;
+        public static PlayerIDCache Default { get; } = new(@".\PlayerIDCache.json");
+        private readonly object sync = new();
+        private JObject? data;
 
-        private static void EnsureLoaded()
+        private static JObject Empty() => JObject.Parse("""{"RU":{},"EU":{},"NA":{},"ASIA":{},"CN":{}}""");
+
+        private JObject Data
         {
-            if (loaded)
+            get
             {
-                return;
-            }
-            loaded = true;
-            try
-            {
-                if (File.Exists(FILENAME))
+                if (data != null) return data;
+                try
                 {
-                    data = JsonUtils.Parse(File.ReadAllText(FILENAME));
+                    if (File.Exists(filename)) data = JsonUtils.Parse(File.ReadAllText(filename));
                 }
-            }
-            catch (Exception ex)
-            {
-                LogUtils.WriteError("Failed to load PlayerIDCache", ex);
-                data = null;
-            }
-            if (data == null)
-            {
-                data = JsonUtils.Parse("{\"RU\":{},\"EU\":{},\"NA\":{},\"ASIA\":{},\"CN\":{}}");
+                catch (Exception ex) { LogUtils.WriteError("Failed to load PlayerIDCache", ex); }
+                return data ??= Empty();
             }
         }
 
-        private static void Save()
+        public bool TryGetID(Server server, string name, out string playerID)
         {
-            try
+            lock (sync)
             {
-                AtomicFileUtils.WriteAllText(FILENAME, JsonConvert.SerializeObject(data, Formatting.Indented));
-            }
-            catch (Exception ex)
-            {
-                LogUtils.WriteError("Failed to save PlayerIDCache", ex);
+                // A nickname is a literal dictionary key, including any dots or brackets.
+                var value = (Data[ServerExt.GetNameByServer(server)] as JObject)?[name];
+                playerID = value is JValue ? value.Value<string>() ?? "" : "";
+                return ulong.TryParse(playerID, out var id) && id > 0;
             }
         }
 
-        public static bool TryGetID(Server server, string name, out string playerID)
+        public void Remember(Server server, IEnumerable<Player> players)
         {
-            EnsureLoaded();
-            playerID = "";
-            JToken? token = data![ServerExt.GetNameByServer(server)]?.SelectToken(name);
-            if (token == null)
+            lock (sync)
             {
-                return false;
+                string region = ServerExt.GetNameByServer(server);
+                bool changed = false;
+                foreach (var player in players)
+                {
+                    if (player.Server != server || !player.Identity.HasAccountId) continue;
+                    if (Data[region] is not JObject users) Data[region] = users = new JObject();
+                    if (users[player.Name]?.ToString() == player.ID) continue;
+                    users[player.Name] = player.ID;
+                    changed = true;
+                }
+                if (changed) Save();
             }
-            playerID = token.Value<string>()!;
-            return playerID != "";
         }
 
-        public static void SetID(Server server, string name, string playerID)
+        private void Save()
         {
-            EnsureLoaded();
-            data![ServerExt.GetNameByServer(server)]![name] = playerID;
-            Save();
+            try { AtomicFileUtils.WriteAllText(filename, Data.ToString(Formatting.Indented)); }
+            catch (Exception ex) { LogUtils.WriteError("Failed to save PlayerIDCache", ex); }
         }
 
-        public static void Clear()
+        public void Clear()
         {
-            EnsureLoaded();
-            data = JsonUtils.Parse("{\"RU\":{},\"EU\":{},\"NA\":{},\"ASIA\":{},\"CN\":{}}");
-            Save();
+            lock (sync)
+            {
+                data = Empty();
+                Save();
+            }
         }
     }
 }
