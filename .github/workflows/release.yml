@@ -13,6 +13,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Verify release commit on master
+        shell: pwsh
+        run: |
+          $commit = git rev-parse --verify HEAD
+          $mainline = git rev-list --first-parent refs/remotes/origin/master
+          if ($LASTEXITCODE -ne 0 -or !$commit -or $mainline -notcontains $commit) {
+            throw "Release tags must point to a commit on the master first-parent history."
+          }
 
       - uses: actions/setup-dotnet@v5
         with:
