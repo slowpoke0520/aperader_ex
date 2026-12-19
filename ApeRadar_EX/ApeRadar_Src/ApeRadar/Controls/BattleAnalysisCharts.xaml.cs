@@ -72,9 +72,21 @@ namespace ApeRadar.Controls
 
         private static int DefaultMetric => Properties.Settings.Default.WinrateTypeUsed == 0 ? 0 : 1;
 
+        internal void SetSummary(string? text)
+        {
+            bool unlocked = Properties.Settings.Default.OutputTextUnlock;
+            SummaryPanel.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+            Summary.Text = text ?? "";
+            Summary.IsEnabled = Summary.IsReadOnly || unlocked;
+            SummaryAction.SetResourceReference(ContentControl.ContentProperty, unlocked ? "SummaryCopy" : "SummaryUnlock");
+            if (unlocked) SummaryAction.ClearValue(ToolTipProperty);
+            else SummaryAction.SetResourceReference(ToolTipProperty, "SummaryUnlockHint");
+        }
+
         internal void SetBattle(Battlefield? next, bool resetMetric = false)
         {
             bool changed = next?.BattleStartTime != battle?.BattleStartTime || next?.BattleType != battle?.BattleType;
+            if (changed) PanelScroll.ScrollToHome();
             battle = next;
             if ((changed || resetMetric) && Metric.SelectedIndex != DefaultMetric)
                 Metric.SelectedIndex = DefaultMetric;

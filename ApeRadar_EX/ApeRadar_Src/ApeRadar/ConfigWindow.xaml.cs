@@ -24,6 +24,7 @@ namespace ApeRadar
         GamePath,
         DataSource,
         RosterAppearance,
+        TeamSummary,
         Updates
     }
 
@@ -571,6 +572,7 @@ namespace ApeRadar
                 SettingsDestination.GamePath => (GeneralSettingsTab, ComboBoxGamePath),
                 SettingsDestination.DataSource => (AdvancedSettingsTab, ComboBoxAPIType),
                 SettingsDestination.RosterAppearance => (AppearanceSettingsTab, ChkBoxShowAccountRosterColumn),
+                SettingsDestination.TeamSummary => (TeamSummarySettingsTab, ChkBoxTextOutputUnlocked),
                 SettingsDestination.Updates => (GeneralSettingsTab, ComboBoxSoftwareUpdateChannel),
                 _ => (GeneralSettingsTab, ComboBoxServer)
             };

@@ -773,7 +773,7 @@ public sealed partial class HistoryWindowSmokeTests
             PumpDispatcher(TimeSpan.FromMilliseconds(250));
             Assert.False(window.PlayerDetailPopup.IsOpen);
             ValidatePinnedDetails(window.DataGridAlliesList, window.PlayerDetailPopup, window.PlayerDetailCardContent, language);
-            ValidateRosterOutput(window, window.TxtOutputText);
+            ValidateRosterOutput(window, window.Analysis.Summary);
         }
         finally
         {
@@ -1054,7 +1054,7 @@ public sealed partial class HistoryWindowSmokeTests
                 HoverExitDiagnostic(dashboardFirstRow, window.DashboardView.PlayerDetailPopup));
             ValidatePinnedDetails(window.DashboardView.AlliesGrid, window.DashboardView.PlayerDetailPopup,
                 window.DashboardView.PlayerDetailCardContent, language);
-            ValidateRosterOutput(window, window.DashboardView.DashboardOutputText);
+            ValidateRosterOutput(window, window.Analysis.Summary);
 
             double widthBeforeDrawer = window.DashboardView.AlliesGrid.ActualWidth;
             Button analysisButton = Assert.IsType<Button>(FindVisualParent<Button>(window.DashboardView.NavAnalysisText));
@@ -1370,7 +1370,7 @@ public sealed partial class HistoryWindowSmokeTests
             SaveWindowSnapshot(window, $"analysis-{style}-{language}-small.png");
         }
 
-        var scroll = Assert.IsType<ScrollViewer>(FindVisualParent<ScrollViewer>(charts));
+        var scroll = charts.PanelScroll;
         scroll.ScrollToEnd();
         window.UpdateLayout();
         Assert.InRange(kde.TranslatePoint(new Point(0, kde.ActualHeight), panel).Y, 0, panel.ActualHeight + 1);

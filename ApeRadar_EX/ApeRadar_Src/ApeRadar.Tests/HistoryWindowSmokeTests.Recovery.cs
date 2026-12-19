@@ -17,6 +17,7 @@ public sealed partial class HistoryWindowSmokeTests
         var settings = Properties.Settings.Default;
         string previousStyle = settings.MainInterfaceStyle, previousServer = settings.Server;
         bool previousSecondary = settings.SecondaryServerEnabled;
+        var previousOutput = new SettingsSnapshot(settings);
         var ships = ShipInfoUtils.ShipInfo;
         var notifications = NotificationMessageUtils.NotificationMessageCollection;
         int previousCount = notifications.Count;
@@ -24,6 +25,8 @@ public sealed partial class HistoryWindowSmokeTests
         {
             settings.Server = "ASIA";
             settings.SecondaryServerEnabled = false;
+            settings.OutputTextAutoCopy = settings.OutputTextUnlock = true;
+            settings.OutputTextTemplateGeneralStatistics = "Team {AllyAvgAccountWinrate} / {EnemyAvgAccountWinrate}";
             ShipInfoUtils.ShipInfo = JObject.Parse("""
                 {"ships":{"101":{"name_zh-cn":"威尼斯","name_en-us":"Venezia","tier":10,"type":"Cruiser"}}}
                 """);
@@ -31,6 +34,7 @@ public sealed partial class HistoryWindowSmokeTests
             {
                 settings.MainInterfaceStyle = style;
                 RunRecoveryWindow(language, historyServices, style);
+                ValidateSummaryCopy(language, historyServices, style == "Dashboard");
             }
         }
         finally
@@ -38,6 +42,7 @@ public sealed partial class HistoryWindowSmokeTests
             settings.MainInterfaceStyle = previousStyle;
             settings.Server = previousServer;
             settings.SecondaryServerEnabled = previousSecondary;
+            previousOutput.Restore(settings, new[] { "OutputTextAutoCopy", "OutputTextUnlock", "OutputTextTemplateGeneralStatistics" });
             ShipInfoUtils.ShipInfo = ships;
             while (notifications.Count > previousCount) notifications.RemoveAt(notifications.Count - 1);
         }
@@ -90,7 +95,8 @@ public sealed partial class HistoryWindowSmokeTests
             scans++;
             return Task.FromResult(("", DateTimeOffset.MinValue));
         });
-        MainWindow window = new(services, initializeRuntime: false, ownsHistoryServices: false, loader, search)
+        var writes = new List<string>();
+        MainWindow window = new(services, initializeRuntime: false, ownsHistoryServices: false, loader, search, writes.Add)
         { WindowState = WindowState.Normal, Width = 800, Height = 500, ShowInTaskbar = false };
         var view = window.DashboardView;
         var status = window.RosterStatus;
@@ -146,7 +152,9 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.Equal(SettingsDestination.General, status.Destination);
             Assert.Equal(window.FindResource("LabelServer"), settings.Content);
             Assert.Empty(requests.Requests);
+            Assert.Empty(writes);
             Load(file);
+            Assert.Equal($"Team {0.53:p2} / —", Assert.Single(writes));
             Assert.Equal(RosterLoadState.Partial, status.State);
             Assert.Equal(SettingsDestination.DataSource, status.Destination);
             Assert.Equal(window.FindResource("HistoryCheckSource"), settings.Content);
@@ -251,6 +259,7 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.Equal(unknown.Identity, Assert.Single(requests.Requests[^1].Entries));
             Assert.Same(updated, Assert.Single(Assert.IsType<Battlefield>(window.DataContext).Enemies));
             Assert.Equal(8, files.Count);
+            Assert.Single(writes);
             Assert.Equal(1, scans);
         }
         finally { window.Close(); }

@@ -853,6 +853,15 @@
     <system:String x:Key="DetailPinnedMode">Pinned · press Esc or click again to close</system:String>
     <system:String x:Key="DetailClose">Close details</system:String>
     <system:String x:Key="DetailCopySummary">Copy summary</system:String>
+    <system:String x:Key="SummaryLabel">Team summary</system:String>
+    <system:String x:Key="SummaryCopy">Copy team summary</system:String>
+    <system:String x:Key="SummaryUnlock">Unlock in settings</system:String>
+    <system:String x:Key="SummaryUnlockHint">Enable copying in the team text output settings.</system:String>
+    <system:String x:Key="SummaryCopied">Team summary copied.</system:String>
+    <system:String x:Key="SummaryCopyFailed">Couldn’t copy. Please try again.</system:String>
+    <system:String x:Key="SummaryAutoCopyFailed">Auto-copy failed. Open Charts &amp; analysis to copy the summary.</system:String>
+    <system:String x:Key="SummaryEmpty">Nothing to copy. Check your output template.</system:String>
+    <system:String x:Key="SummaryAutomaticHint">Copy once on the first load of a battle. Background updates and retries leave the clipboard unchanged.</system:String>
     <system:String x:Key="NotificationMessagePlayerDetailCopied">Player statistics summary copied.</system:String>
     <system:String x:Key="RosterSkillBad">Bad</system:String>
     <system:String x:Key="RosterSkillBelowAverage">Below average</system:String>

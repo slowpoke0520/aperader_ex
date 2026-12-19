@@ -555,7 +555,7 @@
                             </StackPanel>
                         </Grid>
                     </TabItem>
-                    <TabItem>
+                    <TabItem x:Name="TeamSummarySettingsTab">
                         <TabItem.Header>
                             <TextBlock TextWrapping="Wrap"><Run Text="{DynamicResource TabHeaderTextOutput}"/><LineBreak/><Run FontSize="11" Text="{DynamicResource TabHeaderTextOutputGeneralStatistics}"/></TextBlock>
                         </TabItem.Header>
@@ -616,6 +616,8 @@
                                     <CheckBox x:Name="ChkBoxTextOutputUnlocked" Content="{DynamicResource ChkBoxUnlockOutputTextbox}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,6,18,6" Checked="ChkBoxTextOutputUnlocked_Checked" Unchecked="ChkBoxTextOutputUnlocked_Unchecked"/>
                                     <CheckBox x:Name="ChkBoxAutoCopy" Content="{DynamicResource ChkBoxAutoCopyOutputTextToClipboard}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,6,18,6" IsEnabled="{Binding IsChecked, ElementName=ChkBoxTextOutputUnlocked}"/>
                                 </WrapPanel>
+                                <TextBlock Text="{DynamicResource SummaryAutomaticHint}" TextWrapping="Wrap" Margin="4,0,4,6"
+                                           Foreground="{StaticResource TextSecondaryBrush}"/>
                                 <Border Background="{StaticResource SurfaceMutedBrush}" CornerRadius="6" Margin="4,6" Padding="12">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource OutputSampleTitle}" Style="{StaticResource SettingLabel}"/>

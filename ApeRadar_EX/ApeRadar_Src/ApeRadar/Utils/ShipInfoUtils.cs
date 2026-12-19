@@ -18,15 +18,12 @@ namespace ApeRadar.Utils
             ShipInfo = JsonUtils.Parse(ShipInfoStr);
         }
 
-        public static string GetShipInfoVersion()
-        {
-            return ShipInfo!["version"]!.Value<string>()!;
-        }
+        public static string GetShipInfoVersion() => Metadata("version");
+        public static string GetShipInfoDate() => Metadata("date");
 
-        public static string GetShipInfoDate()
-        {
-            return ShipInfo!["date"]!.Value<string>()!;
-        }
+        private static string Metadata(string key) =>
+            ShipInfo?[key] is JValue { Type: JTokenType.String or JTokenType.Integer } value &&
+            !string.IsNullOrWhiteSpace(value.ToString()) ? value.ToString() : "—";
 
         public static string GetShipNameByID(string ID, Language language)
         {

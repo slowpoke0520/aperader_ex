@@ -853,6 +853,15 @@
     <system:String x:Key="DetailPinnedMode">已固定 · Esc 或再次点击关闭</system:String>
     <system:String x:Key="DetailClose">关闭详情</system:String>
     <system:String x:Key="DetailCopySummary">复制摘要</system:String>
+    <system:String x:Key="SummaryLabel">全场摘要</system:String>
+    <system:String x:Key="SummaryCopy">复制全场摘要</system:String>
+    <system:String x:Key="SummaryUnlock">前往解锁</system:String>
+    <system:String x:Key="SummaryUnlockHint">在“文本输出（全场战绩）”确认解锁后，即可复制全场摘要。</system:String>
+    <system:String x:Key="SummaryCopied">已复制全场摘要。</system:String>
+    <system:String x:Key="SummaryCopyFailed">复制失败，请稍后重试。</system:String>
+    <system:String x:Key="SummaryAutoCopyFailed">未能自动复制。可在“图表与分析”里手动复制。</system:String>
+    <system:String x:Key="SummaryEmpty">没有可复制的内容，请检查输出模板。</system:String>
+    <system:String x:Key="SummaryAutomaticHint">每场对局首次载入战绩时复制一次。后台更新和重试不会覆盖剪贴板。</system:String>
     <system:String x:Key="NotificationMessagePlayerDetailCopied">玩家数据摘要已复制。</system:String>
     <system:String x:Key="RosterSkillBad">较差</system:String>
     <system:String x:Key="RosterSkillBelowAverage">偏低</system:String>
