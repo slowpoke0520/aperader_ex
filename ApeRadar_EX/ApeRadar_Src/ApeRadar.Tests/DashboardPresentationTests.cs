@@ -18,7 +18,7 @@ public sealed class DashboardPresentationTests
         Player player = CreatePlayer("huaj_block", "1", 3231, 0.544, 1456, 348, 0.532, 1487);
         player.ClanTag = clanTag;
 
-        Assert.Equal(expected, CreateRow(player, true).PlayerDisplayName);
+        Assert.Equal(expected, CreateRow(player, true).BaseRow.PlayerDisplayName);
     }
 
     [Fact]

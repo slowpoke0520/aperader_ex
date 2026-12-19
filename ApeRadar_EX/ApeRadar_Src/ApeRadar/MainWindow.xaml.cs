@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -60,11 +59,7 @@ namespace ApeRadar
 
         private readonly RosterItems<PlayerRosterRowViewModel> alliesRosterRows = new();
         private readonly RosterItems<PlayerRosterRowViewModel> enemiesRosterRows = new();
-        private readonly ObservableCollection<string> accountMetricHeaders = new();
-        private readonly ObservableCollection<string> weightedMetricHeaders = new();
-        private readonly ObservableCollection<string> shipMetricHeaders = new();
-        private readonly ObservableCollection<string> personalRatingMetricHeaders = new();
-        private readonly ObservableCollection<string> tierMetricHeaders = new();
+        private RosterPresentationOptions? legacyOptions;
         public IEnumerable AlliesRosterRows => alliesRosterRows;
         public IEnumerable EnemiesRosterRows => enemiesRosterRows;
 
@@ -182,9 +177,15 @@ namespace ApeRadar
             // The interface is fixed for this window's lifetime. Dashboard owns its XAML columns.
             if (useDashboardInterface) return;
 
-            UpdateMetricHeaders();
-            string[] keys = VisibleRosterColumnKeys().ToArray();
+            legacyOptions = RosterPresentationOptions.FromCurrentSettings();
+            string[] keys = VisibleRosterColumnKeys(legacyOptions).ToArray();
             bool changed = !keys.SequenceEqual(rosterColumnKeys);
+            if (!changed && mirrored == rosterMirrored)
+            {
+                // Density, font size or visible metric lines may have changed.
+                UpdateResponsiveLayout();
+                return;
+            }
             if (changed)
             {
                 DataGridAlliesList.Columns.Clear();
@@ -195,111 +196,56 @@ namespace ApeRadar
                     AddRosterColumn(DataGridEnemiesList, mirrored && key == "RosterPlayerColumn" ? "RosterPlayerColumnMirrored" : key);
                 }
             }
-            else if (mirrored != rosterMirrored)
+            else
             {
                 var template = (DataGridTemplateColumn)FindResource(mirrored ? "RosterPlayerColumnMirrored" : "RosterPlayerColumn");
                 var player = (DataGridTemplateColumn)DataGridEnemiesList.Columns[0];
                 player.HeaderTemplate = template.HeaderTemplate;
                 player.CellTemplate = template.CellTemplate;
             }
-            if (changed || mirrored != rosterMirrored)
-            {
-                // Keep metric cells alive. Only the player's template and the display order differ.
-                var columns = DataGridEnemiesList.Columns;
-                for (int i = 0; i < columns.Count; i++)
-                    columns[mirrored ? columns.Count - 1 - i : i].DisplayIndex = i;
-            }
+            // Keep the existing metric cells when only the display order changes.
+            var columns = DataGridEnemiesList.Columns;
+            for (int i = 0; i < columns.Count; i++)
+                columns[mirrored ? columns.Count - 1 - i : i].DisplayIndex = i;
             rosterColumnKeys = keys;
             rosterMirrored = mirrored;
 
-            // Header collections, font size and density can change without a new set of columns.
             Dispatcher.BeginInvoke(() =>
             {
-                DataGridAlliesList.UpdateLayout();
-                DataGridEnemiesList.UpdateLayout();
-                ResetHorizontalScroll(DataGridAlliesList);
-                ResetHorizontalScroll(DataGridEnemiesList);
                 UpdateResponsiveLayout();
+                if (changed) DataGridAlliesList.ScrollIntoView(null, DataGridAlliesList.Columns[0]);
+                DataGridEnemiesList.ScrollIntoView(null, DataGridEnemiesList.Columns[0]);
             }, DispatcherPriority.ContextIdle);
         }
 
-        private IEnumerable<string> VisibleRosterColumnKeys()
+        private static IEnumerable<string> VisibleRosterColumnKeys(RosterPresentationOptions rosterOptions)
         {
-            var settings = Properties.Settings.Default;
             yield return "RosterPlayerColumn";
-            if (settings.ShowAccountRosterColumn && accountMetricHeaders.Count > 0) yield return "RosterAccountColumn";
-            if (weightedMetricHeaders.Count > 0) yield return "RosterWeightedColumn";
-            if (settings.ShowShipRosterColumn && shipMetricHeaders.Count > 0) yield return "RosterShipColumn";
-            if (personalRatingMetricHeaders.Count > 0) yield return "RosterPersonalRatingColumn";
-            if (settings.ShowTierPerformanceStats) yield return "RosterTierColumn";
-            if (settings.ShowPerformanceRosterColumn) yield return "RosterPerformanceColumn";
-        }
-
-        private void UpdateMetricHeaders()
-        {
-            accountMetricHeaders.Clear();
-            weightedMetricHeaders.Clear();
-            shipMetricHeaders.Clear();
-            personalRatingMetricHeaders.Clear();
-            tierMetricHeaders.Clear();
-            string Text(string key, string fallback) => TryFindResource(key) as string ?? fallback;
-            void Add(ObservableCollection<string> target, int visibility, string key, string fallback)
-            {
-                if (visibility != 2) target.Add(Text(key, fallback));
-            }
-
-            Add(accountMetricHeaders, Properties.Settings.Default.AccountWinrateVisibility, "RosterMetricBattles", "Games");
-            Add(accountMetricHeaders, Properties.Settings.Default.AccountWinrateVisibility, "RosterMetricWinrate", "WR");
-            Add(accountMetricHeaders, Properties.Settings.Default.AccountAvgExpVisibility, "RosterMetricAvgExp", "XP");
-            Add(weightedMetricHeaders, Properties.Settings.Default.WeightedWinrateVisibility, "RosterMetricWinrate", "WR");
-
-            Add(shipMetricHeaders, Properties.Settings.Default.ShipWinrateVisibility, "RosterMetricBattles", "Games");
-            Add(shipMetricHeaders, Properties.Settings.Default.ShipWinrateVisibility, "RosterMetricWinrate", "WR");
-            Add(shipMetricHeaders, Properties.Settings.Default.ShipAvgDmgVisibility, "RosterMetricAvgDamage", "Dmg");
-            Add(shipMetricHeaders, Properties.Settings.Default.ShipAvgExpVisibility, "RosterMetricAvgExp", "XP");
-
-            Add(personalRatingMetricHeaders, Properties.Settings.Default.PRVisibility, "DataGridToolTipAccount", "Account");
-            Add(personalRatingMetricHeaders, Properties.Settings.Default.PRVisibility, "DataGridToolTipShip", "Ship");
-
-            tierMetricHeaders.Add(Text("RosterMetricBattles", "Games"));
-            tierMetricHeaders.Add(Text("RosterMetricWinrate", "WR"));
-            tierMetricHeaders.Add("PR");
+            if (rosterOptions.AccountLines > 0) yield return "RosterAccountColumn";
+            if (rosterOptions.WeightedLines > 0) yield return "RosterWeightedColumn";
+            if (rosterOptions.ShipLines > 0) yield return "RosterShipColumn";
+            if (rosterOptions.RatingLines > 0) yield return "RosterPersonalRatingColumn";
+            if (rosterOptions.ShowTierPerformance) yield return "RosterTierColumn";
+            if (rosterOptions.ShowPerformanceColumn) yield return "RosterPerformanceColumn";
         }
 
         private void AddRosterColumn(DataGrid dataGrid, string resourceKey)
         {
-            if (TryFindResource(resourceKey) is DataGridColumn column)
-            {
-                column.Header = resourceKey switch
-                {
-                    "RosterAccountColumn" => accountMetricHeaders,
-                    "RosterWeightedColumn" => weightedMetricHeaders,
-                    "RosterShipColumn" => shipMetricHeaders,
-                    "RosterPersonalRatingColumn" => personalRatingMetricHeaders,
-                    "RosterTierColumn" => tierMetricHeaders,
-                    _ => null
-                };
-                dataGrid.Columns.Add(column);
-            }
+            dataGrid.Columns.Add((DataGridColumn)FindResource(resourceKey));
         }
 
-        private static void ResetHorizontalScroll(DataGrid dataGrid)
+        private void EnemyRoster_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            ScrollViewer? scrollViewer = dataGrid.Template.FindName("DG_ScrollViewer", dataGrid) as ScrollViewer
-                ?? FindVisualChild<ScrollViewer>(dataGrid);
-            scrollViewer?.ScrollToHorizontalOffset(0);
-        }
+            // Follow the right edge as a mirrored grid narrows, unless the user
+            // scrolled away to inspect another metric.
+            if (!rosterMirrored || e.OriginalSource is not ScrollViewer scroll ||
+                scroll.TemplatedParent != DataGridEnemiesList ||
+                (e.ViewportWidthChange == 0 && e.ExtentWidthChange == 0)) return;
 
-        private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
-        {
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            {
-                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
-                if (child is T match) return match;
-                T? nested = FindVisualChild<T>(child);
-                if (nested != null) return nested;
-            }
-            return null;
+            double oldRight = (e.ExtentWidth - e.ExtentWidthChange) - (e.ViewportWidth - e.ViewportWidthChange);
+            if (oldRight - (e.HorizontalOffset - e.HorizontalChange) <= 1 &&
+                scroll.ScrollableWidth - scroll.HorizontalOffset > 1)
+                scroll.ScrollToRightEnd();
         }
 
         public MainWindow() : this(new HistoryServices(), initializeRuntime: true, ownsHistoryServices: true)
@@ -546,13 +492,7 @@ namespace ApeRadar
             BtnMore.Visibility = useOverflowMenu ? Visibility.Visible : Visibility.Collapsed;
             CurrentSessionSummaryCard.Visibility = ActualWidth < 1030 ? Visibility.Collapsed : Visibility.Visible;
 
-            RosterDisplayDensity density = RosterDisplayDensityExtensions.Parse(Properties.Settings.Default.RosterDisplayDensity);
-            bool showAccount = Properties.Settings.Default.ShowAccountRosterColumn && accountMetricHeaders.Count > 0;
-            bool showWeighted = weightedMetricHeaders.Count > 0;
-            bool showShip = Properties.Settings.Default.ShowShipRosterColumn && shipMetricHeaders.Count > 0;
-            bool showPersonalRating = personalRatingMetricHeaders.Count > 0;
-            bool showTier = Properties.Settings.Default.ShowTierPerformanceStats;
-            bool showPerformance = Properties.Settings.Default.ShowPerformanceRosterColumn;
+            if (legacyOptions is not { } options) return;
             int playerCount = DataContext is Battlefield battlefield
                 ? Math.Max(1, Math.Max(battlefield.Allies.Count, battlefield.Enemies.Count))
                 : 12;
@@ -570,18 +510,18 @@ namespace ApeRadar
                 playerCount,
                 Properties.Settings.Default.PlayerColumnFontSize,
                 Properties.Settings.Default.StatisticsColumnFontSize,
-                density,
-                showAccount,
-                showWeighted,
-                showShip,
-                showPersonalRating,
-                showTier,
-                showPerformance,
-                accountMetricHeaders.Count,
-                weightedMetricHeaders.Count,
-                shipMetricHeaders.Count,
-                personalRatingMetricHeaders.Count,
-                tierMetricHeaders.Count);
+                options.DisplayDensity,
+                options.AccountLines > 0,
+                options.WeightedLines > 0,
+                options.ShipLines > 0,
+                options.RatingLines > 0,
+                options.ShowTierPerformance,
+                options.ShowPerformanceColumn,
+                options.AccountLines,
+                options.WeightedLines,
+                options.ShipLines,
+                options.RatingLines,
+                options.TierLines);
             RosterFitMetrics fit = RosterLayoutCalculator.CalculateFit(fitInput);
             ScrollBarVisibility horizontalScroll = fit.Layout.RequiresHorizontalScroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
             ScrollBarVisibility verticalScroll = fit.Layout.RequiresVerticalScroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
@@ -611,7 +551,8 @@ namespace ApeRadar
                     "Performance" => widths.Performance,
                     _ => column.ActualWidth
                 };
-                if (width > 0) column.Width = new DataGridLength(width, DataGridLengthUnitType.Pixel);
+                if (width > 0 && (!column.Width.IsAbsolute || column.Width.Value != width))
+                    column.Width = new DataGridLength(width);
             }
         }
 

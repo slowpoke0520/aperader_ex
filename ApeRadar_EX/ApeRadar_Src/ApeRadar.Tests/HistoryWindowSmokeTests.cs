@@ -735,6 +735,7 @@ public sealed partial class HistoryWindowSmokeTests
                     SaveWindowSnapshot(window, $"main-{language}-{width:0}x{height:0}.png");
                 }
             }
+            AssertLegacyScrollPosition(window, language);
             DataGridRow firstRow = Assert.IsType<DataGridRow>(window.DataGridAlliesList.ItemContainerGenerator.ContainerFromIndex(0));
             OpenHoverPopup(window, firstRow, window.PlayerDetailPopup, $"{language} Legacy hover");
             Assert.True(window.PlayerDetailPopup.IsOpen);
@@ -2058,12 +2059,14 @@ public sealed partial class HistoryWindowSmokeTests
             else
                 Assert.True(tint.Color.R > tint.Color.G && tint.Color.R > tint.Color.B);
 
-            StackPanel shipLine = Assert.IsType<StackPanel>(VisualTreeHelper.GetParent(badge));
+            Panel shipLine = Assert.IsAssignableFrom<Panel>(VisualTreeHelper.GetParent(badge));
             Assert.Equal(1, shipLine.Children.IndexOf(badge));
             TextBlock shipName = Assert.IsType<TextBlock>(shipLine.Children[0]);
             Rect shipNameBounds = shipName.TransformToAncestor(shipLine).TransformBounds(new Rect(shipName.RenderSize));
             Rect iconBounds = badge.TransformToAncestor(shipLine).TransformBounds(new Rect(badge.RenderSize));
             Assert.InRange(iconBounds.Left - shipNameBounds.Right, 4, 6);
+            Assert.InRange(shipNameBounds.Left, -1, shipLine.ActualWidth);
+            Assert.InRange(iconBounds.Right, 20, shipLine.ActualWidth + 1);
         });
 
         ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = false;
@@ -2132,6 +2135,63 @@ public sealed partial class HistoryWindowSmokeTests
 
         Assert.True(scrollViewer.ComputedVerticalScrollBarVisibility == expected,
             $"Roster scrollbar should be {expected} when the grid has {dataGrid.ActualHeight:F1} DIP for {requiredHeight:F1} DIP of rows.");
+    }
+
+    private static void AssertLegacyScrollPosition(MainWindow window, string language)
+    {
+        void Layout()
+        {
+            window.UpdateLayout();
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+
+        var allies = Assert.IsType<ScrollViewer>(FindVisualChild<ScrollViewer>(window.DataGridAlliesList));
+        var enemies = Assert.IsType<ScrollViewer>(FindVisualChild<ScrollViewer>(window.DataGridEnemiesList));
+        Assert.True(allies.ScrollableWidth > 60 && enemies.ScrollableWidth > 60);
+        allies.ScrollToHorizontalOffset(40);
+        enemies.ScrollToHorizontalOffset(60);
+        Layout();
+        window.RefreshDataGridColumns(mirrored: false);
+        Layout();
+        Assert.Equal(40, allies.HorizontalOffset, 1);
+        Assert.Equal(60, enemies.HorizontalOffset, 1);
+
+        window.RefreshDataGridColumns(mirrored: true);
+        Layout();
+        Assert.Equal(40, allies.HorizontalOffset, 1);
+        Assert.Equal(enemies.ScrollableWidth, enemies.HorizontalOffset, 1);
+        SaveWindowSnapshot(window, $"main-{language}-mirrored-small.png");
+        enemies.ScrollToHorizontalOffset(40);
+        Layout();
+        window.RefreshDataGridColumns(mirrored: true);
+        Layout();
+        Assert.Equal(40, enemies.HorizontalOffset, 1);
+
+        // If the grid still overflows, keep the user's position as it resizes.
+        window.Width = 960;
+        Layout();
+        Assert.True(enemies.ScrollableWidth > 41);
+        Assert.Equal(40, enemies.HorizontalOffset, 1);
+        window.Width = 800;
+        Layout();
+        Assert.Equal(40, enemies.HorizontalOffset, 1);
+
+        // Hosted desktops can cap window tracking below 1366. Verify that the
+        // grid actually fits before testing whether the mirrored edge follows.
+        double minimum = window.MinWidth;
+        window.MinWidth = window.Width = 1366;
+        Layout();
+        Assert.Equal(1366, window.ActualWidth, 1);
+        Assert.InRange(enemies.ScrollableWidth, 0, 1);
+        window.MinWidth = minimum;
+        window.Width = 960;
+        Layout();
+        window.Width = 800;
+        Layout();
+        Assert.Equal(enemies.ScrollableWidth, enemies.HorizontalOffset, 1);
+        window.RefreshDataGridColumns(mirrored: false);
+        Layout();
+        Assert.Equal(0, enemies.HorizontalOffset, 1);
     }
 
     private static void AssertLegacyMetricWidths(DataGrid grid)

@@ -29,7 +29,6 @@
     <system:String x:Key="DataGridToolTipShipPR">单船PR</system:String>
     <system:String x:Key="RosterMetricWinrate">胜率</system:String>
     <system:String x:Key="RosterMetricBattles">场次</system:String>
-    <system:String x:Key="RosterMetricAvgExp">均经</system:String>
     <system:String x:Key="RosterMetricAvgDamage">均伤</system:String>
     <system:String x:Key="RosterMetricBattlesShort">场</system:String>
     <system:String x:Key="RosterMetricWinrateShort">胜</system:String>

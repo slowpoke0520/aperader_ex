@@ -11,11 +11,9 @@
         <cvt:ShipTierConverter x:Key="ShipTier"/>
         <cvt:BattleDataAvailabilityConverter x:Key="BattleData"/>
         <cvt:WatchStatusColorConverter x:Key="WatchColor"/>
-        <cvt:NoteVisibilityConverter x:Key="TextVisibility"/>
         <cvt:RosterBadgeBrushConverter x:Key="BadgeBrush"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <utils:ShipRelationBrushConverter x:Key="ShipRelationBrush"/>
-        <utils:WidthReductionConverter x:Key="WidthReduction"/>
         <Style x:Key="IdentityLine" TargetType="TextBlock">
             <Setter Property="TextAlignment" Value="Left"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -31,22 +29,29 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <Grid x:Name="IdentityLineContainer" Grid.Row="0" ClipToBounds="True">
+        <Grid Grid.Row="0" ClipToBounds="True">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*" MinWidth="60"/>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition MaxWidth="180">
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasNotes}" Value="False">
+                                    <Setter Property="Width" Value="0"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Button x:Name="OpenPlayerDetail" Style="{StaticResource RosterDetailButton}">
                 <TextBlock x:Name="PlayerName" Style="{StaticResource IdentityLine}"
-                           MaxWidth="{Binding ActualWidth, ElementName=IdentityLineContainer, Converter={StaticResource WidthReduction}, ConverterParameter=96}"
+                           Text="{cvt:PlayerNameBinding PlayerDisplayName}"
                            FontSize="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectivePlayerFontSize}"
                            Foreground="{Binding Player.WatchStatus, Converter={StaticResource WatchColor}}"
-                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{cvt:PlayerNameBinding Player.Name}">
-                    <Run Text="{cvt:PlayerNameBinding Player.ClanTag}"/>
-                    <Run Text=" "/><Run Text="{cvt:PlayerNameBinding Player.Name}"/>
-                </TextBlock>
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{cvt:PlayerNameBinding Player.Name}"/>
             </Button>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0" ToolTip="{Binding AllStatusToolTip}">
                 <ItemsControl ItemsSource="{Binding VisibleStatusBadges}">
@@ -56,20 +61,21 @@
                             <Border x:Name="BadgeBorder" CornerRadius="4" Height="22" Padding="3,0" Margin="1,0" VerticalAlignment="Center" Opacity="{Binding Opacity}"
                                     Background="{Binding Severity, Converter={StaticResource BadgeBrush}, ConverterParameter=Background}"
                                     ToolTip="{Binding ToolTip}">
-                                <Grid>
-                                <TextBlock x:Name="BadgeText" Text="{Binding DisplayText}" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis" MaxWidth="50" VerticalAlignment="Center"
-                                           Foreground="{Binding Severity, Converter={StaticResource BadgeBrush}, ConverterParameter=Foreground}"/>
-                                <controls:NoteTagsControl x:Name="NoteTags" Note="{Binding NoteText}" Compact="True" MaximumVisibleTags="3" MaxWidth="180" Visibility="Collapsed"/>
-                                </Grid>
+                                <TextBlock FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis" MaxWidth="50"
+                                           VerticalAlignment="Center" AutomationProperties.Name="{Binding DisplayText}"
+                                           Foreground="{Binding Severity, Converter={StaticResource BadgeBrush}, ConverterParameter=Foreground}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding CompactText}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="1">
+                                                    <Setter Property="Text" Value="{Binding DisplayText}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </Border>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding Kind}" Value="Note">
-                                    <Setter TargetName="BadgeText" Property="Visibility" Value="Collapsed"/>
-                                    <Setter TargetName="NoteTags" Property="Visibility" Value="Visible"/>
-                                    <Setter TargetName="BadgeBorder" Property="Background" Value="Transparent"/>
-                                    <Setter TargetName="BadgeBorder" Property="Padding" Value="0"/>
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -78,32 +84,36 @@
                     <TextBlock Text="{Binding OverflowBadgeText}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
                 </Border>
             </StackPanel>
-            <TextBlock Grid.Column="2" Text="{Binding Player.Karma, Converter={StaticResource BattleData}}" FontSize="9" Foreground="{StaticResource TextSecondaryBrush}"
+            <Border Grid.Column="2" VerticalAlignment="Center" Margin="3,0,0,0">
+                <controls:NoteTagsControl Note="{Binding Player.Note}" Compact="True" MaximumVisibleTags="3"/>
+            </Border>
+            <TextBlock Grid.Column="3" Text="{Binding Player.Karma, Converter={StaticResource BattleData}}" FontSize="9" Foreground="{StaticResource TextSecondaryBrush}"
                        FontFamily="{StaticResource NumericFontFamily}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Top" Margin="4,0,0,0"/>
         </Grid>
-        <Grid x:Name="ShipLineContainer" Grid.Row="1" ClipToBounds="True">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Setter Property="HorizontalAlignment" Value="Left"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsMirrored, ElementName=Root}" Value="True">
-                                <Setter Property="HorizontalAlignment" Value="Right"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
-                <TextBlock Style="{StaticResource IdentityLine}"
-                           MaxWidth="{Binding ActualWidth, ElementName=ShipLineContainer, Converter={StaticResource WidthReduction}, ConverterParameter=25}"
-                           FontSize="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectivePlayerFontSize}"
-                           Foreground="{StaticResource TextPrimaryBrush}"
-                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Player.ShipName}">
-                    <Run Text="{Binding Player.ShipTier, Converter={StaticResource ShipTier}}"/><Run Text="  "/><Run Text="{Binding Player.ShipName}"/>
-                </TextBlock>
-                <utils:ShipTypeIconBadge ShipType="{Binding Player.ShipType}"
-                                         TintBrush="{Binding Player.Relation, Converter={StaticResource ShipRelationBrush}}"
-                                         Margin="5,0,0,0" Width="20" Height="20"/>
-            </StackPanel>
+        <Grid Grid.Row="1" VerticalAlignment="Center" ClipToBounds="True">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsMirrored, ElementName=Root}" Value="True">
+                            <Setter Property="HorizontalAlignment" Value="Right"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource IdentityLine}"
+                       FontSize="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}, Path=EffectivePlayerFontSize}"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Player.ShipName}">
+                <Run Text="{Binding Player.ShipTier, Converter={StaticResource ShipTier}}"/><Run Text="  "/><Run Text="{Binding Player.ShipName}"/>
+            </TextBlock>
+            <utils:ShipTypeIconBadge Grid.Column="1" ShipType="{Binding Player.ShipType}"
+                                     TintBrush="{Binding Player.Relation, Converter={StaticResource ShipRelationBrush}}"
+                                     Margin="5,0,0,0" Width="20" Height="20"/>
         </Grid>
     </Grid>
 </UserControl>

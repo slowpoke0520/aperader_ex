@@ -29,7 +29,6 @@
     <system:String x:Key="DataGridToolTipShipPR">Ship PR</system:String>
     <system:String x:Key="RosterMetricWinrate">WR</system:String>
     <system:String x:Key="RosterMetricBattles">Games</system:String>
-    <system:String x:Key="RosterMetricAvgExp">XP</system:String>
     <system:String x:Key="RosterMetricAvgDamage">Dmg</system:String>
     <system:String x:Key="RosterMetricBattlesShort">Games</system:String>
     <system:String x:Key="RosterMetricWinrateShort">WR</system:String>

@@ -140,15 +140,12 @@ namespace ApeRadar.ViewModels
         public IReadOnlyList<RosterStatusBadgeViewModel> StatusBadges { get; }
         public IReadOnlyList<RosterStatusBadgeViewModel> VisibleStatusBadges { get; }
         public IReadOnlyList<RosterStatusBadgeViewModel> VisibleIdentityStatusBadges { get; }
-        public bool HasNotes => StatusBadges.Any(badge => badge.Kind == RosterBadgeKind.Note);
+        public bool HasNotes => BaseRow.HasNotes;
         public int IdentityStatusBadgeCount => StatusBadges.Count(IsIdentityBadge);
         public int OverflowBadgeCount { get; }
         public string OverflowBadgeText => OverflowBadgeCount > 0 ? $"+{OverflowBadgeCount}" : "";
         public string AllStatusToolTip { get; }
-        public string PlayerDisplayName => string.IsNullOrWhiteSpace(Player.ClanTag)
-            ? Player.Name
-            : $"[{Player.ClanTag.Trim().Trim('[', ']')}] {Player.Name}";
-        public string PlayerIdentityToolTip => string.Join(Environment.NewLine, new[] { PlayerDisplayName }
+        public string PlayerIdentityToolTip => string.Join(Environment.NewLine, new[] { BaseRow.PlayerDisplayName }
             .Concat(StatusBadges.Where(badge => badge.Kind is RosterBadgeKind.Watch or RosterBadgeKind.CustomMark)
                 .Select(badge => badge.ToolTip)));
         public bool HasKarma => Player.Karma >= 0;
