@@ -94,6 +94,16 @@ public sealed partial class HistoryWindowSmokeTests
                 window.Search.Text = "missing";
                 Assert.Empty(window.Players.Items);
                 Assert.Equal(Visibility.Collapsed, window.Profile.Visibility);
+                Assert.Equal(Visibility.Visible, window.ResetFilters.Visibility);
+                Assert.Equal(window.FindResource("EncounterResetFilters"), window.ResetFilters.Content);
+                window.UpdateLayout();
+                SaveWindowSnapshot(window, $"encounters-{language}-no-match.png");
+                window.ResetFilters.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Empty(window.Search.Text);
+                Assert.Equal(6, window.Players.Items.Count);
+                Assert.Same(first, window.Players.SelectedItem);
+                Assert.Equal(Visibility.Collapsed, window.ResetFilters.Visibility);
+                window.Search.Text = "missing";
                 window.ClearSearch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(6, window.Players.Items.Count);
             }
@@ -164,6 +174,7 @@ public sealed partial class HistoryWindowSmokeTests
                     Assert.False(direct.IsVisible);
                     Properties.Settings.Default.PlayerNamesVisibility = true;
                 }
+                ValidateEncounterRecovery(main, analysis);
             }
         }
         finally
@@ -172,6 +183,82 @@ public sealed partial class HistoryWindowSmokeTests
             services.DisposeAsync().AsTask().GetAwaiter().GetResult();
             Properties.Settings.Default.PlayerNamesVisibility = previous;
             System.Globalization.CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    private static void ValidateEncounterRecovery(MainWindow main, HistoryAnalysisService analysis)
+    {
+        var repository = new EncounterRecoveryRepository();
+        HistoryServices services = new(repository, analysis, new SessionAnalysisService(analysis),
+            new ImprovementInsightService(analysis), () => new HistoryPagingTests.IdleTrackingCoordinator());
+        Properties.Settings.Default.PlayerNamesVisibility = false;
+        EncounterWindow window = new(services, "ASIA", "999999", "ASIA:200001") { Owner = main };
+        void WaitForMessage(string key) => WaitForUiCondition(
+            () => window.RefreshButton.IsEnabled && window.Empty.Text == (string)window.FindResource(key),
+            TimeSpan.FromSeconds(5), key, () => window.Empty.Text);
+        try
+        {
+            window.Show();
+            WaitForMessage("EncounterHidden");
+            Assert.False(window.Search.IsEnabled);
+            Assert.Empty(window.Search.Text);
+            Assert.Equal(0, repository.AccountReads);
+
+            Properties.Settings.Default.PlayerNamesVisibility = true;
+            window.RefreshButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            WaitForMessage("EncounterNoAccount");
+            Assert.False(window.Search.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, window.Hint.Visibility);
+            Assert.Equal(Visibility.Collapsed, window.ResetFilters.Visibility);
+            Assert.Equal(0, repository.PlayerReads);
+
+            window.OwnerPicker.SelectedIndex = 0;
+            WaitForMessage("NotificationMessageHistoryUnavailable");
+            Assert.False(window.Search.IsEnabled);
+            Assert.Equal(Visibility.Visible, window.RetryLoad.Visibility);
+            window.Search.Clear();
+            Assert.Equal(window.FindResource("NotificationMessageHistoryUnavailable"), window.Empty.Text);
+            Assert.Equal(1, repository.PlayerReads);
+
+            window.RetryLoad.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            WaitForUiCondition(() => window.RefreshButton.IsEnabled && window.Players.Items.Count == 1,
+                TimeSpan.FromSeconds(5), "Retry encounters", () => window.Empty.Text);
+            Assert.True(window.Search.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, window.RetryLoad.Visibility);
+            window.IncludeSingles.IsChecked = false;
+            window.IncludeSingles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(window.Players.Items);
+            Assert.Equal(Visibility.Visible, window.ResetFilters.Visibility);
+            window.ResetFilters.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.Players.Items.Cast<EncounterProfile>());
+            Assert.Equal(2, repository.PlayerReads);
+        }
+        finally
+        {
+            window.Close();
+            services.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
+
+    private sealed class EncounterRecoveryRepository : HistoryReadTestRepository
+    {
+        internal int AccountReads { get; private set; }
+        internal int PlayerReads { get; private set; }
+
+        public override Task<IReadOnlyList<HistoryFilterOption>> GetServersAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<HistoryFilterOption>>([new() { Value = "ASIA" }]);
+
+        public override Task<IReadOnlyList<HistoryFilterOption>> GetAccountsAsync(string? server, CancellationToken cancellationToken = default)
+        {
+            AccountReads++;
+            return Task.FromResult<IReadOnlyList<HistoryFilterOption>>([new() { Value = "100001", Display = "North_Sea" }]);
+        }
+
+        public override Task<IReadOnlyList<PlayerEncounter>> GetEncountersAsync(string server, string accountId, CancellationToken cancellationToken = default)
+        {
+            if (++PlayerReads == 1) throw new IOException("Simulated encounter read failure");
+            return Task.FromResult<IReadOnlyList<PlayerEncounter>>(
+                [new(1, "ASIA:200001", "BlueHarbor", "1", DateTimeOffset.UnixEpoch, "A", "B", "20_NE_two_brothers", BattleResult.Win, true)]);
         }
     }
 }

@@ -80,17 +80,31 @@ namespace ApeRadar.ViewModels
 
         private bool ShipFilterActive => matchingShipIds != null || !string.IsNullOrWhiteSpace(SelectedShip?.Value);
         private bool DateFilterActive => FromDate.HasValue || ToDate.HasValue;
-        public string EmptyRecordsText => FavoritesOnly ? Resource("HistoryNoFavorites", "No favorite battles match these filters.") :
+        public bool RecordsLoadFailed { get; private set; }
+        public bool ShowGamePathAction => !RecordsLoadFailed && !FavoritesOnly && !ShipFilterActive;
+        public string EmptyRecordsText => RecordsLoadFailed ? Resource("HistoryReadError", "Could not load battles. Try again without changing your filters.") :
+            FavoritesOnly ? Resource("HistoryNoFavorites", "No favorite battles match these filters.") :
             ShipFilterActive ? Resource("HistoryNoShipMatches", "No battles match the selected ships and filters.") :
             DateFilterActive ? Resource("HistoryNoRecordsInRange", "No battles in this date range.") :
             Resource("HistoryNoBattles", "No battles recorded for the selected accounts.");
-        public string EmptyRecordsAction => FavoritesOnly ? Resource("HistoryShowAllBattles", "Show all battles") :
+        public string EmptyRecordsAction => RecordsLoadFailed ? Resource("HistoryRetryLoad", "Retry") :
+            FavoritesOnly ? Resource("HistoryShowAllBattles", "Include non-favorites") :
             ShipFilterActive ? Resource("HistoryShowAllShips", "Clear ship filters") :
             DateFilterActive ? Resource("HistoryShowAllDates", "Show all dates") :
             Resource("HistoryRefresh", "Refresh");
 
+        private void UpdateRecordsState(bool failed)
+        {
+            RecordsLoadFailed = failed;
+            OnPropertyChanged(nameof(RecordsLoadFailed));
+            OnPropertyChanged(nameof(EmptyRecordsText));
+            OnPropertyChanged(nameof(EmptyRecordsAction));
+            OnPropertyChanged(nameof(ShowGamePathAction));
+        }
+
         public void RelaxEmptyFilter()
         {
+            if (RecordsLoadFailed) return;
             if (FavoritesOnly) FavoritesOnly = false;
             else if (ShipFilterActive) ResetShipFilters();
             else if (DateFilterActive) ApplyDateRange("all");

@@ -10,13 +10,19 @@ ApeRadar EX 是《战舰世界》玩家战绩查看工具 ApeRadar 的社区增�
 
 前往 [GitHub Releases](https://github.com/slowpoke0520/aperader_ex/releases/latest) 下载 `ApeRadar-win-x64.zip`，解压后运行 `ApeRadar.exe`。
 
-开发版 [2.1.1-ex.12-dev.29](https://github.com/slowpoke0520/aperader_ex/releases/tag/v2.1.1-ex.12-dev.29) 增加常遇玩家、名单编辑和阵容刷新优化。已有客户端可在“设置 → 高级 → 更新渠道”选择“开发版”，保存后点击“软件更新”。稳定版渠道只接收正式版本。
+开发版 [2.1.1-ex.12-dev.29](https://github.com/slowpoke0520/aperader_ex/releases/tag/v2.1.1-ex.12-dev.29) 增加常遇玩家、名单编辑和阵容刷新优化。已有客户端可在“设置 → 通用 → 更新渠道”选择“开发版”，保存后点击“软件更新”。稳定版渠道只接收正式版本。
 
 [Windows 性能诊断与实测](./tools/perf/README.md) 包含离线对照脚本、主窗口监测脚本和复核标准。
 
 运行环境：Windows x64。Release 提供 .NET 8 自包含程序，不需要另外安装 .NET Desktop Runtime。
 
 首次运行后，打开“设置”，选择《战舰世界》安装目录。进入战斗时，程序会自动读取对局并显示双方玩家数据。
+
+### 主线新增操作（尚未发布）
+
+- 在设置里按 `Ctrl+F`，输入“游戏路径”或“更新渠道”。用方向键选择，按回车跳到对应控件，按 `Esc` 清空搜索。定位设置不会修改选项。
+- 对局历史读取失败时，点击“重新加载”可以保留筛选。选定时间内没有对局时，可以查看全部时间或检查游戏路径。在单场详情按 `Esc` 返回。
+- 常遇玩家没有匹配结果时，点击“重置玩家筛选”即可重新查看当前账号的玩家。读取失败时可以直接重试。
 
 ## 快速开始：记录并查看一艘船的对局表现
 

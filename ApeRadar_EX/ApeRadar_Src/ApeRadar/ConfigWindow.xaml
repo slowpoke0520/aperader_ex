@@ -11,7 +11,8 @@
         xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
         mc:Ignorable="d"
         Style="{StaticResource {x:Type Window}}"
-        Title="{DynamicResource WindowTitleConfig}" ResizeMode="CanResize" WindowStartupLocation="CenterOwner" Width="1100" Height="700" MinWidth="600" MinHeight="360" Closing="ConfigWindow_Closing">
+        Title="{DynamicResource WindowTitleConfig}" ResizeMode="CanResize" WindowStartupLocation="CenterOwner" Width="1100" Height="700" MinWidth="600" MinHeight="360"
+        PreviewKeyDown="Settings_PreviewKeyDown">
     <Window.Resources>
         <cvt:ComboBoxSecondaryServerVisibilityConverter x:Key="CvtSecondaryServer"/>
         <cvt:ContextMenuItemCheckOnWoWSNumbersIsEnabledConverter x:Key="CvtContextMenuItemWoWSNumbersIsEnabled"/>
@@ -22,7 +23,6 @@
         <cvt:ContextMenuItemEditNoteIsEnabledConverter x:Key="CvtContextMenuItemEditNoteIsEnabled"/>
         <cvt:ContextMenuItemClearNoteIsEnabledConverter x:Key="CvtContextMenuItemClearNoteIsEnabled"/>
         <cvt:ServerNameConverter x:Key="CvtServerName"/>
-        <cvt:WatchStatusColorConverter x:Key="CvtWatchStatusColor"/>
         <cvt:WeightedWinratePieChartWeightConverter x:Key="CvtWeightedWinratePieChartWeight"/>
         <DataTemplate x:Key="ServerHeaderTemplate">
             <TextBlock Text="{DynamicResource DataGridHeaderServer}" FontSize="12"/>
@@ -116,11 +116,66 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource WindowTitleConfig}"
                                    Style="{StaticResource PageTitleStyle}" Margin="12,0,8,10"/>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      Focusable="False" CanContentScroll="False">
-                            <TabPanel x:Name="HeaderPanel" IsItemsHost="True" VerticalAlignment="Top"
-                                      KeyboardNavigation.TabIndex="1" KeyboardNavigation.TabNavigation="Once"/>
-                        </ScrollViewer>
+                        <Grid DockPanel.Dock="Top" Margin="5,0,5,8">
+                            <TextBox x:Name="SettingsSearchBox" Padding="8,6,30,6" MinHeight="32" MaxLength="100"
+                                     AutomationProperties.Name="{DynamicResource SettingsSearch}" ToolTip="{DynamicResource SettingsSearchHelp}"
+                                     TextChanged="SettingsSearch_Changed"/>
+                            <DockPanel x:Name="SearchHint" Margin="9,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       TextElement.Foreground="{StaticResource TextSecondaryBrush}" Visibility="Collapsed">
+                                <TextBlock DockPanel.Dock="Right" Text="Ctrl+F" FontSize="11" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource SettingsSearch}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <Button x:Name="SettingsClearSearch" Content="×" Width="24" MinHeight="24" Height="24" Margin="0,0,4,0"
+                                    HorizontalAlignment="Right" Padding="0" Click="SettingsClearSearch_Click"
+                                    ToolTip="{DynamicResource WatchSearchClear}" AutomationProperties.Name="{DynamicResource WatchSearchClear}"/>
+                        </Grid>
+                        <Grid>
+                            <ScrollViewer x:Name="CategoryScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Focusable="False" CanContentScroll="False" Visibility="Collapsed">
+                                <TabPanel x:Name="HeaderPanel" IsItemsHost="True" VerticalAlignment="Top"
+                                          KeyboardNavigation.TabIndex="1" KeyboardNavigation.TabNavigation="Once"/>
+                            </ScrollViewer>
+                            <Grid x:Name="SearchResults">
+                                <ListBox x:Name="SettingsMatches" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                                         AutomationProperties.Name="{DynamicResource SettingsSearch}" IsTextSearchEnabled="False">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="Highlight" CornerRadius="6" Margin="0,1">
+                                                            <ContentPresenter/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="Highlight" Property="Background" Value="{StaticResource SelectionBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Click="SettingsMatch_Click" Padding="7,6" Margin="0,1" BorderThickness="0"
+                                                    Background="Transparent" Focusable="False" HorizontalContentAlignment="Stretch"
+                                                    AutomationProperties.Name="{Binding Caption}">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Caption}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Section}" Foreground="{StaticResource TextSecondaryBrush}"
+                                                               FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="SettingsSearchEmpty" Text="{DynamicResource SettingsSearchEmpty}" Margin="12,8"
+                                           Visibility="Collapsed" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}"
+                                           AutomationProperties.LiveSetting="Polite"/>
+                            </Grid>
+                        </Grid>
                     </DockPanel>
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Margin="10,0,0,0" Padding="12">
@@ -131,6 +186,17 @@
                     </ScrollViewer>
                 </Border>
             </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger SourceName="SettingsSearchBox" Property="Text" Value="">
+                    <Setter TargetName="SearchHint" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="SettingsClearSearch" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="CategoryScroll" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="SearchResults" Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <Trigger SourceName="SettingsMatches" Property="HasItems" Value="False">
+                    <Setter TargetName="SettingsSearchEmpty" Property="Visibility" Value="Visible"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
         </ControlTemplate>
         <Style x:Key="DataGridPlayerListRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
             <Setter Property="Height" Value="42"/>
@@ -151,7 +217,7 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <StackPanel Width="190" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelServer}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox x:Name="ComboBoxServer" DisplayMemberPath="Content" SelectedValuePath="Value" Width="180" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <ComboBox x:Name="ComboBoxServer" AutomationProperties.Name="{DynamicResource LabelServer}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="180" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <model:ListItem Content="{DynamicResource ComboBoxItemServerAuto}" Value="AUTO"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemServerRU}" Value="RU"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemServerEU}" Value="EU"/>
@@ -162,7 +228,7 @@
                                     </StackPanel>
                                     <StackPanel Width="190" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelShipNameLanguage}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox x:Name="ComboBoxShipNameLanguage" DisplayMemberPath="Content" SelectedValuePath="Value" HorizontalAlignment="Left" VerticalAlignment="Center" Width="180" Margin="5">
+                                        <ComboBox x:Name="ComboBoxShipNameLanguage" AutomationProperties.Name="{DynamicResource LabelShipNameLanguage}" DisplayMemberPath="Content" SelectedValuePath="Value" HorizontalAlignment="Left" VerticalAlignment="Center" Width="180" Margin="5">
                                             <model:ListItem Content="{DynamicResource ComboBoxItemLanguageAuto}" Value="AUTO"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemLanguageEnglish}" Value="EN_US"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemLanguageSimplifiedChinese}" Value="ZH_CN"/>
@@ -171,7 +237,7 @@
                                     <StackPanel Width="265" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource SettingRetries}" Style="{StaticResource SettingLabel}"/>
                                         <StackPanel Orientation="Horizontal">
-                                            <Slider ToolTip="{DynamicResource ToolTipMaximumRetryAttemptsOnError}" x:Name="SliderMaximumRetryAttemptsOnError" Minimum="0" Maximum="5" Value="2" Width="100" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                            <Slider ToolTip="{DynamicResource ToolTipMaximumRetryAttemptsOnError}" x:Name="SliderMaximumRetryAttemptsOnError" AutomationProperties.Name="{DynamicResource SettingRetries}" Minimum="0" Maximum="5" Value="2" Width="100" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
                                             <TextBox Text="{Binding ElementName=SliderMaximumRetryAttemptsOnError,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </StackPanel>
@@ -188,7 +254,7 @@
                                 <TextBlock Text="{DynamicResource LabelGamePath}" Style="{StaticResource SettingLabel}"/>
                                 <DockPanel Margin="0,0,0,12" MaxWidth="800">
                                     <Button DockPanel.Dock="Right" x:Name="BtnBrowse" Content="{DynamicResource BtnBrowse}" HorizontalAlignment="Left" Height="32" VerticalAlignment="Center" Width="100" Click="BtnBrowse_Click" Margin="5"/>
-                                    <ComboBox ToolTip="{DynamicResource ToolTipGamePath}" x:Name="ComboBoxGamePath" VerticalAlignment="Center" IsEditable="True" Margin="5"/>
+                                    <ComboBox ToolTip="{DynamicResource ToolTipGamePath}" x:Name="ComboBoxGamePath" AutomationProperties.Name="{DynamicResource LabelGamePath}" VerticalAlignment="Center" IsEditable="True" Margin="5"/>
                                 </DockPanel>
                                 <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource BtnSoftwareUpdate}" Style="{StaticResource SectionTitleStyle}"/></Border>
                                 <WrapPanel Margin="0">
@@ -202,7 +268,7 @@
                                     </StackPanel>
                                     <StackPanel Width="218" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelSoftwareUpdateChannel}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox ToolTip="{DynamicResource ToolTipSoftwareUpdateChannel}" x:Name="ComboBoxSoftwareUpdateChannel" DisplayMemberPath="Content" SelectedValuePath="Value" Width="200" Margin="5,4,5,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <ComboBox ToolTip="{DynamicResource ToolTipSoftwareUpdateChannel}" x:Name="ComboBoxSoftwareUpdateChannel" AutomationProperties.Name="{DynamicResource LabelSoftwareUpdateChannel}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="200" Margin="5,4,5,2" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <model:ListItem Content="{DynamicResource ComboBoxItemSoftwareUpdateChannelStable}" Value="STABLE"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemSoftwareUpdateChannelDevelopment}" Value="DEVELOPMENT"/>
                                         </ComboBox>
@@ -241,14 +307,14 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <StackPanel Width="234" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelMainInterfaceStyle}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox x:Name="ComboBoxMainInterfaceStyle" SelectedValuePath="Tag" Width="218" Margin="5" HorizontalAlignment="Left">
+                                        <ComboBox x:Name="ComboBoxMainInterfaceStyle" AutomationProperties.Name="{DynamicResource LabelMainInterfaceStyle}" SelectedValuePath="Tag" Width="218" Margin="5" HorizontalAlignment="Left">
                                             <ComboBoxItem Tag="Dashboard" Content="{DynamicResource MainInterfaceDashboard}"/>
                                             <ComboBoxItem Tag="Legacy" Content="{DynamicResource MainInterfaceLegacy}"/>
                                         </ComboBox>
                                     </StackPanel>
                                     <StackPanel Width="150" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelColorStyle}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox ToolTip="{DynamicResource ToolTipColorStyle}" x:Name="ComboBoxColorStyle" HorizontalAlignment="Left" VerticalAlignment="Center" Width="128" Margin="5">
+                                        <ComboBox ToolTip="{DynamicResource ToolTipColorStyle}" x:Name="ComboBoxColorStyle" AutomationProperties.Name="{DynamicResource LabelColorStyle}" HorizontalAlignment="Left" VerticalAlignment="Center" Width="128" Margin="5">
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemNoColor}"/>
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItem4Colors}"/>
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItem8Colors}"/>
@@ -271,7 +337,7 @@
                                 </WrapPanel>
                                 <WrapPanel Margin="0">
                                     <TextBlock Text="{DynamicResource LabelRosterPerformanceMetric}" Style="{StaticResource SettingLabel}"/>
-                                    <ComboBox x:Name="ComboBoxRosterPerformanceMetric" SelectedValuePath="Tag" Width="148" Margin="4,2,5,2">
+                                    <ComboBox x:Name="ComboBoxRosterPerformanceMetric" AutomationProperties.Name="{DynamicResource LabelRosterPerformanceMetric}" SelectedValuePath="Tag" Width="148" Margin="4,2,5,2">
                                         <ComboBoxItem Tag="PR" Content="{DynamicResource RosterPerformancePR}"/>
                                         <ComboBoxItem Tag="Winrate" Content="{DynamicResource RosterPerformanceWinrate}"/>
                                     </ComboBox>
@@ -289,7 +355,7 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <StackPanel Width="146" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelColumnVisibilityPR}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox x:Name="ComboBoxPRVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                        <ComboBox x:Name="ComboBoxPRVisibility" AutomationProperties.Name="{DynamicResource LabelColumnVisibilityPR}" Width="120" Margin="5" HorizontalAlignment="Left">
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
@@ -297,7 +363,7 @@
                                     </StackPanel>
                                     <StackPanel Width="180" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelColumnVisibilityShipAvgDmg}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox x:Name="ComboBoxShipAvgDmgVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                        <ComboBox x:Name="ComboBoxShipAvgDmgVisibility" AutomationProperties.Name="{DynamicResource LabelColumnVisibilityShipAvgDmg}" Width="120" Margin="5" HorizontalAlignment="Left">
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
@@ -305,7 +371,7 @@
                                     </StackPanel>
                                     <StackPanel Width="154" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelColumnVisibilityTag}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox x:Name="ComboBoxTagVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                        <ComboBox x:Name="ComboBoxTagVisibility" AutomationProperties.Name="{DynamicResource LabelColumnVisibilityTag}" Width="120" Margin="5" HorizontalAlignment="Left">
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
                                             <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
@@ -318,19 +384,19 @@
                                         <WrapPanel Margin="0,0,0,8">
                                             <StackPanel Width="165" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelApeIcon}" Style="{StaticResource SettingLabel}"/>
-                                                <TextBox x:Name="TxtApeIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                                <TextBox x:Name="TxtApeIcon" AutomationProperties.Name="{DynamicResource LabelApeIcon}" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
                                             </StackPanel>
                                             <StackPanel Width="165" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelUnicumIcon}" Style="{StaticResource SettingLabel}"/>
-                                                <TextBox x:Name="TxtUnicumIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                                <TextBox x:Name="TxtUnicumIcon" AutomationProperties.Name="{DynamicResource LabelUnicumIcon}" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
                                             </StackPanel>
                                             <StackPanel Width="165" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelHiddenIcon}" Style="{StaticResource SettingLabel}"/>
-                                                <TextBox x:Name="TxtHiddenIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                                <TextBox x:Name="TxtHiddenIcon" AutomationProperties.Name="{DynamicResource LabelHiddenIcon}" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
                                             </StackPanel>
                                             <StackPanel Width="165" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelWatchIcon}" Style="{StaticResource SettingLabel}"/>
-                                                <TextBox x:Name="TxtWatchIcon" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
+                                                <TextBox x:Name="TxtWatchIcon" AutomationProperties.Name="{DynamicResource LabelWatchIcon}" TextWrapping="Wrap" FontSize="20" Width="50" Margin="5" MaxLines="1" Padding="0,3,0,3" HorizontalAlignment="Left"/>
                                             </StackPanel>
                                         </WrapPanel>
                                     </StackPanel>
@@ -341,7 +407,7 @@
                                         <WrapPanel Margin="0,0,0,8">
                                             <StackPanel Width="158" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelRosterDisplay}" Style="{StaticResource SettingLabel}"/>
-                                                <ComboBox x:Name="ComboBoxRosterDisplayDensity" SelectedValuePath="Tag" Width="125" Margin="5">
+                                                <ComboBox x:Name="ComboBoxRosterDisplayDensity" AutomationProperties.Name="{DynamicResource LabelRosterDisplay}" SelectedValuePath="Tag" Width="125" Margin="5">
                                                     <ComboBoxItem Tag="Standard" Content="{DynamicResource RosterDensityStandard}"/>
                                                     <ComboBoxItem Tag="Compact" Content="{DynamicResource RosterDensityCompact}"/>
                                                     <ComboBoxItem Tag="Comfortable" Content="{DynamicResource RosterDensityComfortable}"/>
@@ -350,28 +416,28 @@
                                             <StackPanel Width="156" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelFontSizePlayerColumn}" Style="{StaticResource SettingLabel}"/>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Slider x:Name="SliderPlayerColumnFontSize" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
+                                                    <Slider x:Name="SliderPlayerColumnFontSize" AutomationProperties.Name="{DynamicResource LabelFontSizePlayerColumn}" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
                                                     <TextBox Text="{Binding ElementName=SliderPlayerColumnFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </StackPanel>
                                             <StackPanel Width="156" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelFontSizeStatisticsColumn}" Style="{StaticResource SettingLabel}"/>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Slider x:Name="SliderStatisticsColumnFontSize" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
+                                                    <Slider x:Name="SliderStatisticsColumnFontSize" AutomationProperties.Name="{DynamicResource LabelFontSizeStatisticsColumn}" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
                                                     <TextBox Text="{Binding ElementName=SliderStatisticsColumnFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </StackPanel>
                                             <StackPanel Width="156" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelFontSizeDetailedStatistics}" Style="{StaticResource SettingLabel}"/>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Slider x:Name="SliderDetailedStatisticsFontSize" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
+                                                    <Slider x:Name="SliderDetailedStatisticsFontSize" AutomationProperties.Name="{DynamicResource LabelFontSizeDetailedStatistics}" Minimum="10" Maximum="22" Value="18" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
                                                     <TextBox Text="{Binding ElementName=SliderDetailedStatisticsFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </StackPanel>
                                             <StackPanel Width="156" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelFontSizeOutputText}" Style="{StaticResource SettingLabel}"/>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Slider x:Name="SliderOutputTextFontSize" Minimum="10" Maximum="22" Value="14" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
+                                                    <Slider x:Name="SliderOutputTextFontSize" AutomationProperties.Name="{DynamicResource LabelFontSizeOutputText}" Minimum="10" Maximum="22" Value="14" Width="84" Margin="5" TickPlacement="BottomRight" IsSnapToTickEnabled="True"/>
                                                     <TextBox Text="{Binding ElementName=SliderOutputTextFontSize,Path=Value,UpdateSourceTrigger=PropertyChanged}" Width="32" Padding="1,4" TextAlignment="Center" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </StackPanel>
@@ -379,7 +445,7 @@
                                         <WrapPanel Margin="0,0,0,8">
                                             <StackPanel Width="168" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelColumnVisibilityAccount}" Style="{StaticResource SettingLabel}"/>
-                                                <ComboBox x:Name="ComboBoxAccountWinrateVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                <ComboBox x:Name="ComboBoxAccountWinrateVisibility" AutomationProperties.Name="{DynamicResource LabelColumnVisibilityAccount}" Width="120" Margin="5" HorizontalAlignment="Left">
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
@@ -387,7 +453,7 @@
                                             </StackPanel>
                                             <StackPanel Width="168" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelColumnVisibilityWeighted}" Style="{StaticResource SettingLabel}"/>
-                                                <ComboBox x:Name="ComboBoxWeightedWinrateVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                <ComboBox x:Name="ComboBoxWeightedWinrateVisibility" AutomationProperties.Name="{DynamicResource LabelColumnVisibilityWeighted}" Width="120" Margin="5" HorizontalAlignment="Left">
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
@@ -395,7 +461,7 @@
                                             </StackPanel>
                                             <StackPanel Width="168" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelColumnVisibilityShip}" Style="{StaticResource SettingLabel}"/>
-                                                <ComboBox x:Name="ComboBoxShipWinrateVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                <ComboBox x:Name="ComboBoxShipWinrateVisibility" AutomationProperties.Name="{DynamicResource LabelColumnVisibilityShip}" Width="120" Margin="5" HorizontalAlignment="Left">
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
@@ -403,7 +469,7 @@
                                             </StackPanel>
                                             <StackPanel Width="168" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelColumnVisibilityAccountAvgExp}" Style="{StaticResource SettingLabel}"/>
-                                                <ComboBox x:Name="ComboBoxAccountAvgExpVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                <ComboBox x:Name="ComboBoxAccountAvgExpVisibility" AutomationProperties.Name="{DynamicResource LabelColumnVisibilityAccountAvgExp}" Width="120" Margin="5" HorizontalAlignment="Left">
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
@@ -411,7 +477,7 @@
                                             </StackPanel>
                                             <StackPanel Width="168" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelColumnVisibilityShipAvgExp}" Style="{StaticResource SettingLabel}"/>
-                                                <ComboBox x:Name="ComboBoxShipAvgExpVisibility" Width="120" Margin="5" HorizontalAlignment="Left">
+                                                <ComboBox x:Name="ComboBoxShipAvgExpVisibility" AutomationProperties.Name="{DynamicResource LabelColumnVisibilityShipAvgExp}" Width="120" Margin="5" HorizontalAlignment="Left">
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemVisible}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemFaded}"/>
                                                     <ComboBoxItem Content="{DynamicResource ComboBoxItemCollapsed}"/>
@@ -429,20 +495,20 @@
                                 <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource TabHeaderWinrateAndTag}" Style="{StaticResource SectionTitleStyle}"/></Border>
                                 <WrapPanel Margin="0,0,0,8">
                                     <TextBlock Text="{DynamicResource LabelWinrateType}" Style="{StaticResource SettingLabel}"/>
-                                    <ComboBox ToolTip="{DynamicResource ToolTipWinrateTypeUsed}" x:Name="ComboBoxWinrateTypeSelect" HorizontalAlignment="Left" VerticalAlignment="Center" Width="180" Margin="5,0,0,0">
+                                    <ComboBox ToolTip="{DynamicResource ToolTipWinrateTypeUsed}" x:Name="ComboBoxWinrateTypeSelect" AutomationProperties.Name="{DynamicResource LabelWinrateType}" HorizontalAlignment="Left" VerticalAlignment="Center" Width="180" Margin="5,0,0,0">
                                         <ComboBoxItem Content="{DynamicResource ComboBoxItemAccountWinrate}"/>
                                         <ComboBoxItem Content="{DynamicResource ComboBoxItemWeightedWinrate}"/>
                                     </ComboBox>
                                 </WrapPanel>
                                 <WrapPanel Margin="0">
                                     <TextBlock Text="{DynamicResource LabelApeIcon}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="5,0,12,0" MinWidth="65"/>
-                                    <StackPanel Orientation="Horizontal"><TextBlock Width="104" Text="{DynamicResource RateAtMost}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtApeWinrateThreshold" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="%" Margin="0,0,14,0" VerticalAlignment="Center"/></StackPanel>
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource GamesAtLeast}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtApeBattleCountThreshold" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Width="104" Text="{DynamicResource RateAtMost}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtApeWinrateThreshold" AutomationProperties.Name="{DynamicResource RateAtMost}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="%" Margin="0,0,14,0" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource GamesAtLeast}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtApeBattleCountThreshold" AutomationProperties.Name="{DynamicResource GamesAtLeast}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/></StackPanel>
                                 </WrapPanel>
                                 <WrapPanel Margin="0">
                                     <TextBlock Text="{DynamicResource LabelUnicumIcon}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="5,0,12,0" MinWidth="65"/>
-                                    <StackPanel Orientation="Horizontal"><TextBlock Width="104" Text="{DynamicResource RateAbove}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtUnicumWinrateThreshold" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="%" Margin="0,0,14,0" VerticalAlignment="Center"/></StackPanel>
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource GamesAtLeast}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtUnicumBattleCountThreshold" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Width="104" Text="{DynamicResource RateAbove}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtUnicumWinrateThreshold" AutomationProperties.Name="{DynamicResource RateAbove}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="%" Margin="0,0,14,0" VerticalAlignment="Center"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource GamesAtLeast}" Style="{StaticResource SettingLabel}"/><TextBox x:Name="TxtUnicumBattleCountThreshold" AutomationProperties.Name="{DynamicResource GamesAtLeast}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/></StackPanel>
                                 </WrapPanel>
                                 <TextBlock x:Name="ThresholdError" TextWrapping="Wrap" Foreground="#B42318" Margin="5,5" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
                                 <Border Margin="4,10" Style="{StaticResource SettingsDivider}"/>
@@ -454,19 +520,19 @@
                                         <WrapPanel Margin="0,0,0,8">
                                             <StackPanel Width="91" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelWeightedWinrateAccountSoloWeightMultiplier}" Style="{StaticResource SettingLabel}"/>
-                                                <TextBox x:Name="TxtWeightedWinrateAccountSoloWeightMultiplier" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
+                                                <TextBox x:Name="TxtWeightedWinrateAccountSoloWeightMultiplier" AutomationProperties.Name="{DynamicResource LabelWeightedWinrateAccountSoloWeightMultiplier}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
                                             </StackPanel>
                                             <StackPanel Width="91" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelWeightedWinrateAccountDiv2WeightMultiplier}" Style="{StaticResource SettingLabel}"/>
-                                                <TextBox x:Name="TxtWeightedWinrateAccountDiv2WeightMultiplier" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
+                                                <TextBox x:Name="TxtWeightedWinrateAccountDiv2WeightMultiplier" AutomationProperties.Name="{DynamicResource LabelWeightedWinrateAccountDiv2WeightMultiplier}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
                                             </StackPanel>
                                             <StackPanel Width="91" Margin="0,0,10,5">
                                                 <TextBlock Text="{DynamicResource LabelWeightedWinrateAccountDiv3WeightMultiplier}" Style="{StaticResource SettingLabel}"/>
-                                                <TextBox x:Name="TxtWeightedWinrateAccountDiv3WeightMultiplier" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
+                                                <TextBox x:Name="TxtWeightedWinrateAccountDiv3WeightMultiplier" AutomationProperties.Name="{DynamicResource LabelWeightedWinrateAccountDiv3WeightMultiplier}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/>
                                             </StackPanel>
                                         </WrapPanel>
-                                        <DockPanel><TextBox DockPanel.Dock="Right" x:Name="TxtWeightedWinrateShipMaxWeight" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="{DynamicResource ShipPercentWeight}" Style="{StaticResource SettingLabel}"/></DockPanel>
-                                        <DockPanel><TextBox DockPanel.Dock="Right" x:Name="TxtWeightedWinrateShipBattlesAtMaxWeight" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="{DynamicResource LabelWeightedWinrateShipBattlesAtMaxWeight}" Style="{StaticResource SettingLabel}"/></DockPanel>
+                                        <DockPanel><TextBox DockPanel.Dock="Right" x:Name="TxtWeightedWinrateShipMaxWeight" AutomationProperties.Name="{DynamicResource ShipPercentWeight}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="{DynamicResource ShipPercentWeight}" Style="{StaticResource SettingLabel}"/></DockPanel>
+                                        <DockPanel><TextBox DockPanel.Dock="Right" x:Name="TxtWeightedWinrateShipBattlesAtMaxWeight" AutomationProperties.Name="{DynamicResource LabelWeightedWinrateShipBattlesAtMaxWeight}" Width="82" Margin="5" TextAlignment="Center" VerticalAlignment="Center" Padding="4" MaxLines="1" MaxLength="10" HorizontalAlignment="Left"/><TextBlock Text="{DynamicResource LabelWeightedWinrateShipBattlesAtMaxWeight}" Style="{StaticResource SettingLabel}"/></DockPanel>
                                         <TextBlock Text="{DynamicResource ShipWeightDescription}" FontSize="12" Margin="5,2,5,8" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                         <TextBlock x:Name="WeightError" TextWrapping="Wrap" Foreground="#B42318" Margin="5,5" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
                                     </StackPanel>
@@ -496,10 +562,10 @@
                         <Grid Style="{StaticResource PageContent}">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource LabelOutputTextTemplateGeneralStatistics}" Style="{StaticResource SectionTitleStyle}"/></Border>
-                                <TextBox x:Name="TxtOutputTextTemplateGeneralStatistics" Height="148" TextWrapping="Wrap" Margin="4" Padding="10" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" ToolTip="{DynamicResource ToolTipGeneralStatistics}"/>
+                                <TextBox x:Name="TxtOutputTextTemplateGeneralStatistics" AutomationProperties.Name="{DynamicResource LabelOutputTextTemplateGeneralStatistics}" Height="148" TextWrapping="Wrap" Margin="4" Padding="10" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" ToolTip="{DynamicResource ToolTipGeneralStatistics}"/>
                                 <WrapPanel Margin="0,0,0,8">
                                     <TextBlock Text="{DynamicResource LabelInsertTemplateTag}" Style="{StaticResource SettingLabel}"/>
-                                    <ComboBox x:Name="ComboBoxTagInsertGeneralStatistics" DisplayMemberPath="Content" SelectedValuePath="Value" Width="250" VerticalAlignment="Center" Margin="5" SelectedIndex="0">
+                                    <ComboBox x:Name="ComboBoxTagInsertGeneralStatistics" AutomationProperties.Name="{DynamicResource LabelInsertTemplateTag}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="250" VerticalAlignment="Center" Margin="5" SelectedIndex="0">
                                         <model:ListItem Content="{DynamicResource ListItemAllyAvgAccountWinrate}" Value="AllyAvgAccountWinrate"/>
                                         <model:ListItem Content="{DynamicResource ListItemAllyAvgWeightedWinrate}" Value="AllyAvgWeightedWinrate"/>
                                         <model:ListItem Content="{DynamicResource ListItemAllyAvgBattles}" Value="AllyAvgBattles"/>
@@ -542,7 +608,7 @@
                                 </WrapPanel>
                                 <WrapPanel Margin="0">
                                     <TextBlock Text="{DynamicResource LabelDelimiter}" Style="{StaticResource SettingLabel}"/>
-                                    <TextBox x:Name="TxtDelimiter" HorizontalAlignment="Left" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" Margin="5,0,0,0" MaxLines="1" MaxLength="5"/>
+                                    <TextBox x:Name="TxtDelimiter" AutomationProperties.Name="{DynamicResource LabelDelimiter}" HorizontalAlignment="Left" TextWrapping="Wrap" VerticalAlignment="Center" Width="50" Margin="5,0,0,0" MaxLines="1" MaxLength="5"/>
                                     <CheckBox x:Name="ChkBoxShortMode" Content="{DynamicResource ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists}" VerticalAlignment="Center" Margin="4,6,18,6"/>
                                     <CheckBox x:Name="ChkBoxExcludeYourself" Content="{DynamicResource ChkBoxExcludeYourself}" VerticalAlignment="Center" Margin="4,6,18,6"/>
                                 </WrapPanel>
@@ -566,10 +632,10 @@
                         <Grid Style="{StaticResource PageContent}">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingsHeading}"><TextBlock Text="{DynamicResource LabelOutputTextTemplateParticularPlayerStatistics}" Style="{StaticResource SectionTitleStyle}"/></Border>
-                                <TextBox x:Name="TxtOutputTextTemplateParticularPlayerStatistics" Height="148" TextWrapping="Wrap" Margin="4" Padding="10" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" ToolTip="{DynamicResource ToolTipParticularPlayerStatistics}"/>
+                                <TextBox x:Name="TxtOutputTextTemplateParticularPlayerStatistics" AutomationProperties.Name="{DynamicResource LabelOutputTextTemplateParticularPlayerStatistics}" Height="148" TextWrapping="Wrap" Margin="4" Padding="10" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" ToolTip="{DynamicResource ToolTipParticularPlayerStatistics}"/>
                                 <WrapPanel Margin="0,0,0,8">
                                     <TextBlock Text="{DynamicResource LabelInsertTemplateTag}" Style="{StaticResource SettingLabel}"/>
-                                    <ComboBox x:Name="ComboBoxTagInsertParticularPlayerStatistics" DisplayMemberPath="Content" SelectedValuePath="Value" Width="250" VerticalAlignment="Center" Margin="5" SelectedIndex="0">
+                                    <ComboBox x:Name="ComboBoxTagInsertParticularPlayerStatistics" AutomationProperties.Name="{DynamicResource LabelInsertTemplateTag}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="250" VerticalAlignment="Center" Margin="5" SelectedIndex="0">
                                         <model:ListItem Content="{DynamicResource ListItemPlayerName}" Value="PlayerName"/>
                                         <model:ListItem Content="{DynamicResource ListItemClanTag}" Value="ClanTag"/>
                                         <model:ListItem Content="{DynamicResource ListItemShipName}" Value="ShipName"/>
@@ -724,18 +790,16 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <StackPanel Width="294" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelAPIType}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox ToolTip="{DynamicResource ToolTipAPIType}" x:Name="ComboBoxAPIType" DisplayMemberPath="Content" SelectedValuePath="Value" Width="280" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <ComboBox ToolTip="{DynamicResource ToolTipAPIType}" x:Name="ComboBoxAPIType" AutomationProperties.Name="{DynamicResource LabelAPIType}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="280" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeVortex}" Value="VORTEX"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublic}" Value="WG_PUBLIC"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublicWithYuyukoProxy}" Value="WG_PUBLIC_WITH_YUYUKO_PROXY"/>
                                         </ComboBox>
                                     </StackPanel>
-                                    <Grid x:Name="WgApplicationIdLabelPanel">
-                                        <StackPanel Width="294" Margin="0,0,10,5">
-                                            <TextBlock Text="{DynamicResource LabelWgApplicationId}" Style="{StaticResource SettingLabel}"/>
-                                            <TextBox ToolTip="{DynamicResource ToolTipWgApplicationId}" x:Name="TxtWgApplicationId" Width="280" Margin="5" MaxLength="64" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Grid>
+                                    <StackPanel Width="294" Margin="0,0,10,5">
+                                        <TextBlock Text="{DynamicResource LabelWgApplicationId}" Style="{StaticResource SettingLabel}"/>
+                                        <TextBox ToolTip="{DynamicResource ToolTipWgApplicationId}" x:Name="TxtWgApplicationId" AutomationProperties.Name="{DynamicResource LabelWgApplicationId}" Width="280" Margin="5" MaxLength="64" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                 </WrapPanel>
                             </Grid>
                             <Border Grid.Row="2" Style="{StaticResource SettingsDivider}" Margin="4,10"/>

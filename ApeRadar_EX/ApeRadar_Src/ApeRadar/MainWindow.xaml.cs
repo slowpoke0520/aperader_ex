@@ -945,7 +945,7 @@ namespace ApeRadar
 
         private void BtnHistory_Click(object sender, RoutedEventArgs e)
         {
-            HistoryWindow window = new(historyServices, initializeOnLoaded: true) { Owner = this };
+            HistoryWindow window = new(historyServices, initializeOnLoaded: true) { Owner = this, SettingsRequested = OpenSettings };
             if (DataContext is Battlefield battlefield && battlefield.Allies.FirstOrDefault(x => x.Relation == "0") is Player self)
                 window.SetAccountContext(ServerExt.GetNameByServer(self.Server), self.ID);
             window.Show();
@@ -991,6 +991,10 @@ namespace ApeRadar
             try
             {
                 await historyServices.InitializeAsync(Properties.Settings.Default.GamePath);
+                // A changed game path replaces the replay monitor while history windows can stay open.
+                foreach (HistoryWindow history in Application.Current.Windows.OfType<HistoryWindow>())
+                    if (history.HistoryServices == historyServices)
+                        history.UseCurrentCoordinator();
                 LogUtils.WriteInfo($"Battle history database: {historyServices.Repository.DatabasePath}");
                 await RefreshSessionSummaryAsync();
             }

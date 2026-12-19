@@ -86,7 +86,8 @@ namespace ApeRadar
             if (busy) return;
             busy = true;
             var token = lifetime.Token;
-            RefreshButton.IsEnabled = OwnerPicker.IsEnabled = false;
+            RefreshButton.IsEnabled = OwnerPicker.IsEnabled = PlayerFilters.IsEnabled = false;
+            ResetFilters.Visibility = RetryLoad.Visibility = Visibility.Collapsed;
             profiles = Array.Empty<EncounterProfile>();
             Players.ItemsSource = null;
             Profile.Visibility = Visibility.Collapsed;
@@ -143,16 +144,19 @@ namespace ApeRadar
                     Scope.Text = Text("EncounterScope", profiles.Min(x => x.First), profiles.Max(x => x.Last),
                         result.Count, profiles.Count(x => x.Total >= 2));
                 ApplyFilter();
+                PlayerFilters.IsEnabled = profiles.Count > 0;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 LogUtils.WriteError("Cannot load player encounters.", ex);
                 Empty.Text = Text("NotificationMessageHistoryUnavailable");
+                RetryLoad.Visibility = Visibility.Visible;
             }
             finally
             {
-                RefreshButton.IsEnabled = OwnerPicker.IsEnabled = true;
+                RefreshButton.IsEnabled = true;
+                OwnerPicker.IsEnabled = OwnerPicker.Items.Count > 0;
                 busy = false;
             }
         }
@@ -163,21 +167,34 @@ namespace ApeRadar
             Search.Focus();
         }
 
+        private void ResetFiltersClick(object sender, RoutedEventArgs e)
+        {
+            if (!PlayerFilters.IsEnabled) return;
+            HideFixed.IsChecked = false;
+            IncludeSingles.IsChecked = profiles[0].Total == 1;
+            if (Search.Text.Length == 0) ApplyFilter();
+            else Search.Clear(); // TextChanged applies the updated checkboxes as well.
+            Search.Focus();
+        }
+
         private void FiltersChanged(object sender, RoutedEventArgs e)
         {
-            if (!busy && IsLoaded && OwnerPicker.SelectedItem != null) ApplyFilter();
+            if (sender == Search)
+            {
+                Hint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                ClearSearch.Visibility = Search.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            }
+            if (!busy && IsLoaded && PlayerFilters.IsEnabled) ApplyFilter();
         }
 
         private void ApplyFilter()
         {
             string text = Search.Text.Trim();
             bool searching = text.Length > 0;
-            Hint.Visibility = searching ? Visibility.Collapsed : Visibility.Visible;
-            ClearSearch.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
             IncludeSingles.IsEnabled = !searching;
             IncludeSingles.ToolTip = searching ? Text("EncounterSearchAll") : null;
             var selected = Players.SelectedItem as EncounterProfile;
-            bool direct = text == requestedPlayer;
+            bool direct = searching && text == requestedPlayer;
             var matches = profiles.Where(p =>
                 (HideFixed.IsChecked != true || !fixedPlayers.Contains(p.PlayerKey)) &&
                 (searching ? (direct ? p.PlayerKey == text : p.Matches(text)) : IncludeSingles.IsChecked == true || p.Total >= 2))
@@ -186,7 +203,9 @@ namespace ApeRadar
             Players.SelectedItem = selected != null && matches.Contains(selected) ? selected : matches.FirstOrDefault();
             if (Players.SelectedItem != null) Players.ScrollIntoView(Players.SelectedItem);
             PlayerCount.Text = Text("EncounterCount", matches.Length);
-            Empty.Text = Text(profiles.Count == 0 ? "EncounterNone" : direct ? "EncounterNoPlayer" : "EncounterNoMatch");
+            ResetFilters.Visibility = profiles.Count > 0 && matches.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Empty.Text = Text(profiles.Count == 0 ? "EncounterNone" :
+                direct && matches.Length == 0 && !profiles.Any(p => p.PlayerKey == text) ? "EncounterNoPlayer" : "EncounterNoMatch");
         }
 
         private void ShowResults(TextBlock record, TextBlock rate, IEnumerable<PlayerEncounter> battles,

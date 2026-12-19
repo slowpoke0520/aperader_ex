@@ -115,6 +115,14 @@
     <system:String x:Key="HistorySourceIntervalShort">Interval</system:String>
     <system:String x:Key="HistorySourceMetadataShort">Pending</system:String>
     <system:String x:Key="HistorySourceIntervalHint">This interval contains {0} battles and does not represent an individual battle's performance.</system:String>
+    <system:String x:Key="SettingsSearch">Find a setting</system:String>
+    <system:String x:Key="SettingsSearchHelp">Ctrl+F to search, ↑ ↓ to select, Enter to jump, Esc to clear</system:String>
+    <system:String x:Key="SettingsSearchEmpty">No settings found. Try another keyword.</system:String>
+    <system:String x:Key="EncounterResetFilters">Reset player filters</system:String>
+    <system:String x:Key="HistoryReadError">Could not load battles. Retry with your current filters.</system:String>
+    <system:String x:Key="HistoryRetryLoad">Retry</system:String>
+    <system:String x:Key="HistoryCheckPath">Check game path</system:String>
+    <system:String x:Key="HistoryLoading">Loading battles…</system:String>
     <system:String x:Key="HistoryRefresh">Refresh</system:String>
     <system:String x:Key="HistoryRetryReplay">Retry replays</system:String>
     <system:String x:Key="HistoryCancelImport">Pause import</system:String>
@@ -931,7 +939,7 @@
     <system:String x:Key="HistoryNoFavorites">No favorite battles match these filters.</system:String>
     <system:String x:Key="HistoryNoShipMatches">No battles match the selected ships and filters.</system:String>
     <system:String x:Key="HistoryNoBattles">No battles recorded for the selected accounts.</system:String>
-    <system:String x:Key="HistoryShowAllBattles">Show all battles</system:String>
+    <system:String x:Key="HistoryShowAllBattles">Include non-favorites</system:String>
     <system:String x:Key="HistoryShowAllShips">Clear ship filters</system:String>
     <system:String x:Key="HistoryShowAllDates">Show all dates</system:String>
     <system:String x:Key="HistoryNoIntervals">No combined API records match these filters.</system:String>
@@ -954,7 +962,7 @@
     <system:String x:Key="HistoryOnlyFavorites">Favorites only</system:String>
     <system:String x:Key="HistoryAggregatePr">Aggregate PR</system:String>
     <system:String x:Key="HistoryNoRecordsInRange">No battles in this date range.</system:String>
-    <system:String x:Key="HistoryOpenBattleHint">Select a battle to view its details</system:String>
+    <system:String x:Key="HistoryOpenBattleHint">Select a battle for details. Esc to return.</system:String>
     <system:String x:Key="HistoryRecordManagement">Manage records</system:String>
     <system:String x:Key="HistoryApiIntervals">API intervals</system:String>
     <system:String x:Key="HistoryApiIntervalsHint">API capture periods can overlap recorded battles. Their totals are preserved separately, excluded from battle statistics, and never split into invented results.</system:String>

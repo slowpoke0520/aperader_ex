@@ -201,9 +201,9 @@
                                 </Style.Triggers>
                             </Style>
                         </WrapPanel.Style>
-                        <DatePicker Width="125" Height="32" ToolTip="{DynamicResource HistoryFromDate}" SelectedDate="{Binding FromDate}" SelectedDateChanged="Date_Changed"/>
+                        <DatePicker Width="125" Height="32" ToolTip="{DynamicResource HistoryFromDate}" SelectedDate="{Binding FromDate}" SelectedDateChanged="Filter_SelectionChanged"/>
                         <TextBlock Text="–" Margin="6,0" VerticalAlignment="Center"/>
-                        <DatePicker Width="125" Height="32" ToolTip="{DynamicResource HistoryToDate}" SelectedDate="{Binding ToDate}" SelectedDateChanged="Date_Changed"/>
+                        <DatePicker Width="125" Height="32" ToolTip="{DynamicResource HistoryToDate}" SelectedDate="{Binding ToDate}" SelectedDateChanged="Filter_SelectionChanged"/>
                     </WrapPanel>
                 </WrapPanel>
                 <Grid Grid.Row="1">
@@ -279,7 +279,16 @@
                                 <TextBlock Text="{Binding IntervalNotice}" TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}"/>
                             </Button>
                             <Grid Grid.Row="2">
-                                <DataGrid x:Name="RecordsGrid" Style="{StaticResource Table}" ItemsSource="{Binding Source={StaticResource RecordsView}}" SelectedItem="{Binding SelectedBattle, Mode=TwoWay}" PreviewMouseLeftButtonDown="RecordsGrid_MouseDown">
+                                <DataGrid x:Name="RecordsGrid" ItemsSource="{Binding Source={StaticResource RecordsView}}" SelectedItem="{Binding SelectedBattle, Mode=TwoWay}" PreviewMouseLeftButtonDown="RecordsGrid_MouseDown">
+                                    <DataGrid.Style>
+                                        <Style TargetType="DataGrid" BasedOn="{StaticResource Table}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RecordsLoadFailed}" Value="True">
+                                                    <Setter Property="Visibility" Value="Hidden"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.Style>
                                     <DataGrid.GroupStyle>
                                         <GroupStyle>
                                             <GroupStyle.HeaderTemplate>
@@ -312,24 +321,55 @@
                                         <DataGridTextColumn Header="{DynamicResource HistoryReview}" Binding="{Binding NoteSymbol}" ElementStyle="{StaticResource Cell}" Width="54" CanUserSort="False" MinWidth="54"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                <TextBlock Text="{DynamicResource HistoryLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,30,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Empty}">
                                             <Style.Triggers>
                                                 <MultiDataTrigger>
                                                     <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsBusy}" Value="True"/>
                                                         <Condition Binding="{Binding Rows.Count}" Value="0"/>
-                                                        <Condition Binding="{Binding IsBusy}" Value="False"/>
                                                     </MultiDataTrigger.Conditions>
                                                     <Setter Property="Visibility" Value="Visible"/>
                                                 </MultiDataTrigger>
                                             </Style.Triggers>
                                         </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <StackPanel x:Name="RecordsEmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,28,8,0">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Rows.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding RecordsLoadFailed}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
                                     </StackPanel.Style>
                                     <TextBlock Text="{Binding EmptyRecordsText}" TextWrapping="Wrap" TextAlignment="Center"
                                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12"/>
-                                    <Button Content="{Binding EmptyRecordsAction}" Click="EmptyRecords_Click" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Button x:Name="EmptyRecordsButton" Style="{StaticResource PrimaryButtonStyle}" Content="{Binding EmptyRecordsAction}" Click="EmptyRecords_Click" Margin="0"/>
+                                        <Button x:Name="HistoryGamePathButton" Content="{DynamicResource HistoryCheckPath}" Margin="8,0,0,0"
+                                                ToolTip="{DynamicResource DashboardOpenGamePathSettings}" Click="GamePath_Click">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ShowGamePathAction}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                             <DockPanel Grid.Row="3" Margin="0,10,0,0">
@@ -337,6 +377,9 @@
                                     <Style TargetType="DockPanel">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Rows.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding RecordsLoadFailed}" Value="True">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
                                             </DataTrigger>
                                         </Style.Triggers>

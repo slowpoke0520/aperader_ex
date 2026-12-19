@@ -240,7 +240,7 @@ public sealed class HistoryPagingTests(ITestOutputHelper output)
         Source = BattleMetricSource.ApiExact, Completeness = BattleCompleteness.Complete
     };
 
-    internal sealed class ReadRepository : HistoryReadTestRepository
+    internal class ReadRepository : HistoryReadTestRepository
     {
         public List<BattleRecord> Records { get; }
         public int AllReads, PageReads, CountReads;

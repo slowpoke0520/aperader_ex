@@ -65,7 +65,7 @@
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Margin="12">
+                    <StackPanel x:Name="PlayerFilters" DockPanel.Dock="Top" Margin="12" IsEnabled="False">
                         <Grid>
                             <TextBox x:Name="Search" TextChanged="FiltersChanged" VerticalContentAlignment="Center" MinHeight="34"
                                      Padding="8,3,30,3" AutomationProperties.Name="{DynamicResource EncounterSearch}" ToolTip="{DynamicResource EncounterSearchAll}"/>
@@ -113,8 +113,14 @@
             </Border>
             <Border Grid.Column="2" Style="{StaticResource SurfaceCardStyle}" Padding="14">
                 <Grid>
-                    <TextBlock x:Name="Empty" Text="{DynamicResource EncounterLoading}" Style="{StaticResource Muted}"
-                               HorizontalAlignment="Center" TextWrapping="Wrap" Margin="30,0" FontSize="14"/>
+                    <StackPanel VerticalAlignment="Center" Margin="30,0">
+                        <TextBlock x:Name="Empty" Text="{DynamicResource EncounterLoading}" Style="{StaticResource Muted}"
+                                   TextAlignment="Center" TextWrapping="Wrap" FontSize="14"/>
+                        <Button x:Name="ResetFilters" Style="{StaticResource PrimaryButtonStyle}" Content="{DynamicResource EncounterResetFilters}" Click="ResetFiltersClick"
+                                Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        <Button x:Name="RetryLoad" Style="{StaticResource PrimaryButtonStyle}" Content="{DynamicResource DashboardAgain}" Click="RefreshClick"
+                                Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                    </StackPanel>
                     <DockPanel x:Name="Profile" Visibility="Collapsed">
                         <StackPanel DockPanel.Dock="Top">
                             <DockPanel>
