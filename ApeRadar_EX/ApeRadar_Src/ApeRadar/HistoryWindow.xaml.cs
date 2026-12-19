@@ -495,7 +495,9 @@ namespace ApeRadar
             var selected = viewModel.SelectedSession;
             bool compare = SessionComparisonTab.IsSelected;
             await RunSafeAsync(viewModel.RetrySessionDataAsync);
-            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            // Restoring the selected tab can queue another layout pass after Loaded.
+            // Wait for its grid to be visible before deciding which control to focus.
+            await Dispatcher.Yield(DispatcherPriority.ContextIdle);
             if (!IsLoaded || !SessionsTab.IsSelected || !ReferenceEquals(selected, viewModel.SelectedSession) ||
                 viewModel.IsBattleDetailOpen || compare != SessionComparisonTab.IsSelected) return;
             if (RetrySessionDetailsButton.IsVisible) RetrySessionDetailsButton.Focus();
