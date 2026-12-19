@@ -408,7 +408,6 @@ namespace ApeRadar.ViewModels
 
         public async Task RetryPendingAsync()
         {
-            await repository.MakePendingChecksDueAsync();
             await coordinator.RetryPendingAsync();
             await RefreshAllAsync();
         }

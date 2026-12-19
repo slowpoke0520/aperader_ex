@@ -23,7 +23,7 @@ internal abstract class HistoryReadTestRepository : IHistoryRepository
     public virtual Task<IReadOnlyList<PendingResultCheck>> GetDuePendingChecksAsync(DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public virtual Task ResolveFromApiAsync(long battleId, ShipStatSnapshot before, ShipStatSnapshot after, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public virtual Task MarkPendingAttemptAsync(PendingResultCheck check, bool exhausted, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    public virtual Task MakePendingChecksDueAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public virtual Task<PendingResultCheck?> GetPendingCheckAsync(long battleId, CancellationToken cancellationToken = default) => Task.FromResult<PendingResultCheck?>(null);
     public virtual Task<IReadOnlyList<BattleSession>> GetSessionsAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public virtual Task<BattleSession?> GetLatestSessionAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public virtual Task<IReadOnlyList<BattleRecord>> GetSessionBattlesAsync(long sessionId, CancellationToken cancellationToken = default) => throw new NotSupportedException();

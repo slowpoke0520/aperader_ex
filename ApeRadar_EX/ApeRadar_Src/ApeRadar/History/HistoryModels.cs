@@ -161,6 +161,9 @@ namespace ApeRadar.History
         public double Frags { get; set; }
     }
 
+    internal readonly record struct PendingCheckSummary(
+        int Updated = 0, int Waiting = 0, int Failed = 0, int MissingSnapshot = 0, bool Busy = false);
+
     internal sealed class PendingResultCheck
     {
         public long BattleId { get; set; }

@@ -262,7 +262,7 @@ public sealed class RosterLoadUseCaseTests
             return Task.CompletedTask;
         }
 
-        public Task RetryPendingAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<PendingCheckSummary> RetryPendingAsync(long? battleId = null, CancellationToken cancellationToken = default) => Task.FromResult(new PendingCheckSummary());
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 

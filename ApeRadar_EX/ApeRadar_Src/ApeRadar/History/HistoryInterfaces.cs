@@ -25,7 +25,7 @@ namespace ApeRadar.History
         Task<IReadOnlyList<PendingResultCheck>> GetDuePendingChecksAsync(DateTimeOffset now, CancellationToken cancellationToken = default);
         Task ResolveFromApiAsync(long battleId, ShipStatSnapshot before, ShipStatSnapshot after, CancellationToken cancellationToken = default);
         Task MarkPendingAttemptAsync(PendingResultCheck check, bool exhausted, CancellationToken cancellationToken = default);
-        Task MakePendingChecksDueAsync(CancellationToken cancellationToken = default);
+        Task<PendingResultCheck?> GetPendingCheckAsync(long battleId, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<BattleSession>> GetSessionsAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default);
         Task<BattleSession?> GetLatestSessionAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<BattleRecord>> GetSessionBattlesAsync(long sessionId, CancellationToken cancellationToken = default);
@@ -72,7 +72,7 @@ namespace ApeRadar.History
         IReplayMonitor ReplayMonitor { get; }
         Task InitializeAsync(string gamePath, CancellationToken cancellationToken = default);
         Task CapturePreBattleAsync(BattleRecord battle, IReadOnlyCollection<BattlePlayerRecord> players, ShipStatSnapshot? snapshot, CancellationToken cancellationToken = default);
-        Task RetryPendingAsync(CancellationToken cancellationToken = default);
+        Task<PendingCheckSummary> RetryPendingAsync(long? battleId = null, CancellationToken cancellationToken = default);
     }
 
     internal interface IHistoryAnalysisService
