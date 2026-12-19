@@ -97,7 +97,7 @@ public sealed class CompositionRootTests
         }
 
         public Task CapturePreBattleAsync(BattleRecord battle, IReadOnlyCollection<BattlePlayerRecord> players, ShipStatSnapshot? snapshot, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task RetryPendingAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<PendingCheckSummary> RetryPendingAsync(long? battleId = null, CancellationToken cancellationToken = default) => Task.FromResult(new PendingCheckSummary());
 
         public ValueTask DisposeAsync()
         {
@@ -113,7 +113,7 @@ public sealed class CompositionRootTests
         public event EventHandler<ReplayImportProgress>? ImportProgressChanged { add => Listeners++; remove => Listeners--; }
 
         public Task StartAsync(string gamePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task RescanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public ReplayImportProgress? Progress => null;
         public Task RetryFailedAsync(CancellationToken cancellationToken = default)
         {
             Retries++;

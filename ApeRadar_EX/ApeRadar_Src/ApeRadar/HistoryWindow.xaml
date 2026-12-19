@@ -158,12 +158,12 @@
                 <Button Content="{DynamicResource HistoryRefresh}" Style="{StaticResource PrimaryButtonStyle}" Click="Refresh_Click" Height="32" Margin="0,0,6,0"/>
                 <Button Content="{DynamicResource HistoryMore}" Click="More_Click" Height="32" Margin="0">
                     <Button.ContextMenu>
-                        <ContextMenu>
+                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                             <MenuItem Header="{DynamicResource HistoryRecordManagement}" Click="ShowManagement_Click"/>
                             <Separator/>
-                            <MenuItem Header="{DynamicResource HistoryRetryReplay}" Click="RetryReplay_Click"/>
-                            <MenuItem Header="{DynamicResource HistoryRetryApi}" Click="RetryApi_Click"/>
-                            <MenuItem Header="{DynamicResource HistoryCancelImport}" Click="CancelImport_Click"/>
+                            <MenuItem x:Name="RescanReplaysItem" Header="{Binding ReplayRetryLabel}" IsEnabled="{Binding CanScanReplays}" Click="RetryReplay_Click"/>
+                            <MenuItem x:Name="RetryAllPending" Header="{DynamicResource HistoryRetryApi}" Click="RetryApi_Click" IsEnabled="{Binding CanRetryPending}"/>
+                            <MenuItem Header="{DynamicResource HistoryPauseImport}" Click="PauseImport_Click" IsEnabled="{Binding CanPauseReplay}"/>
                             <Separator/>
                             <MenuItem Header="{DynamicResource HistoryOpenData}" Click="OpenData_Click"/>
                             <MenuItem Header="{DynamicResource HistoryClear}" Click="Clear_Click" Foreground="{StaticResource ErrorBrush}"/>
@@ -596,7 +596,17 @@
                         <TextBlock Text="{Binding BattleDetailTitle}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,0"/>
                     </StackPanel>
                 </DockPanel>
-                <Grid Grid.Row="2">
+                <StackPanel Grid.Row="2">
+                    <DockPanel x:Name="PendingCheckBar" Margin="0,0,0,8" Visibility="{Binding HasPendingCheck, Converter={StaticResource WhenTrue}}">
+                        <Button x:Name="CheckBattleButton" DockPanel.Dock="Right" Content="{DynamicResource HistoryRetryBattle}"
+                                Click="CheckBattle_Click" IsEnabled="{Binding CanRetryPending}" Margin="8,0,0,0"/>
+                        <Button x:Name="CheckSourceButton" DockPanel.Dock="Right" Style="{StaticResource PlainButton}"
+                                Content="{DynamicResource HistoryCheckSource}" ToolTip="{DynamicResource DashboardOpenDataSourceSettings}"
+                                Visibility="{Binding ShowDataSourceAction, Converter={StaticResource WhenTrue}}" Click="CheckSource_Click" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="PendingCheckMessage" Text="{Binding PendingCheckText}" ToolTip="{Binding PendingCheckCode}"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
                     <Border Style="{StaticResource MetricsStrip}">
                         <Grid x:Name="BattleDetailMetricCells">
                             <Grid.ColumnDefinitions>
@@ -634,7 +644,7 @@
                             </Border>
                         </Grid>
                     </Border>
-                </Grid>
+                </StackPanel>
                 <Border Grid.Row="3" Style="{StaticResource SurfaceCardStyle}"/>
                 <TabControl Grid.Row="3" x:Name="BattleDetailTabs" BorderThickness="0" Background="Transparent" Padding="0" Margin="10,4,10,10">
                     <TabItem Header="{DynamicResource HistoryRosterSnapshot}">
@@ -818,6 +828,20 @@
                 </TabControl>
             </Grid>
         </Grid>
-        <TextBlock x:Name="HistoryStatusText" Grid.Row="2" Text="{Binding StatusText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" Margin="0,8,0,0"/>
+        <StackPanel Grid.Row="2">
+            <DockPanel x:Name="ReplayStatusBar" Margin="0,6,0,0" Visibility="{Binding ShowReplayStatus, Converter={StaticResource WhenTrue}}">
+                <Button x:Name="ReplayRetryButton" DockPanel.Dock="Right" Content="{Binding ReplayRetryLabel}" Click="RetryReplay_Click"
+                        Margin="8,0,0,0" Visibility="{Binding ShowReplayRetry, Converter={StaticResource WhenTrue}}"/>
+                <Button x:Name="ReplayPauseButton" DockPanel.Dock="Right" Content="{DynamicResource HistoryPauseImport}" Click="PauseImport_Click"
+                        Margin="8,0,0,0" Visibility="{Binding CanPauseReplay, Converter={StaticResource WhenTrue}}"/>
+                <Button x:Name="ReplayPathButton" DockPanel.Dock="Right" Content="{DynamicResource HistoryCheckPath}" Click="GamePath_Click"
+                        ToolTip="{DynamicResource DashboardOpenGamePathSettings}" Style="{StaticResource PlainButton}" Margin="8,0,0,0"
+                        Visibility="{Binding ReplayPathProblem, Converter={StaticResource WhenTrue}}"/>
+                <TextBlock x:Name="ReplayStatusMessage" Text="{Binding ReplayStatus}" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"
+                           FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding ReplayInfo}"/>
+            </DockPanel>
+            <TextBlock x:Name="HistoryStatusText" Text="{Binding StatusText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"
+                       TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
     </Grid>
 </Window>

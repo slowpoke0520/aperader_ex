@@ -515,15 +515,23 @@ namespace ApeRadar.History
                 ("$unknown", (int)BattleResult.Unknown));
         }
 
-        public async Task<IReadOnlyList<PendingResultCheck>> GetDuePendingChecksAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<PendingResultCheck>> GetDuePendingChecksAsync(DateTimeOffset now, CancellationToken cancellationToken = default) =>
+            ReadPendingChecksAsync(now, null, cancellationToken);
+
+        public async Task<PendingResultCheck?> GetPendingCheckAsync(long battleId, CancellationToken cancellationToken = default) =>
+            (await ReadPendingChecksAsync(default, battleId, cancellationToken)).SingleOrDefault();
+
+        private async Task<IReadOnlyList<PendingResultCheck>> ReadPendingChecksAsync(DateTimeOffset dueBy, long? battleId, CancellationToken cancellationToken)
         {
             await EnsureInitialized(cancellationToken);
             List<PendingResultCheck> checks = new();
             await using SqliteConnection connection = new(ConnectionString);
             await connection.OpenAsync(cancellationToken);
             await using SqliteCommand command = connection.CreateCommand();
-            command.CommandText = "SELECT BattleId,Attempt,NextAttemptAt,LastError FROM PendingResultChecks WHERE NextAttemptAt <= $now ORDER BY NextAttemptAt";
-            command.Parameters.AddWithValue("$now", now.UtcDateTime.ToString("O"));
+            command.CommandText = "SELECT BattleId,Attempt,NextAttemptAt,LastError FROM PendingResultChecks " +
+                (battleId.HasValue ? "WHERE BattleId=$id" : "WHERE NextAttemptAt <= $now ORDER BY NextAttemptAt");
+            if (battleId.HasValue) command.Parameters.AddWithValue("$id", battleId.Value);
+            else command.Parameters.AddWithValue("$now", dueBy.UtcDateTime.ToString("O"));
             await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
@@ -580,9 +588,6 @@ namespace ApeRadar.History
             }
             else await AddOrUpdatePendingCheckAsync(check, cancellationToken);
         }
-
-        public Task MakePendingChecksDueAsync(CancellationToken cancellationToken = default) =>
-            WriteAsync("UPDATE PendingResultChecks SET NextAttemptAt=$now", cancellationToken, ("$now", DateTimeOffset.UtcNow.UtcDateTime.ToString("O")));
 
         public async Task<IReadOnlyList<BattleSession>> GetSessionsAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default)
         {

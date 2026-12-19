@@ -65,15 +65,117 @@ public sealed class HistoryRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task PendingChecks_ArePersistedAndCanBeForcedDue()
+    public async Task PendingChecks_CanBeReadIndividuallyWithoutChangingTheRetrySchedule()
     {
         SqliteHistoryRepository repository = new(DatabasePath);
         long id = await repository.UpsertDraftAsync(CreateBattle(), Array.Empty<BattlePlayerRecord>(), null);
         await repository.AddOrUpdatePendingCheckAsync(new PendingResultCheck { BattleId = id, Attempt = 1, NextAttemptAt = DateTimeOffset.UtcNow.AddDays(1), LastError = "offline" });
 
         Assert.Empty(await repository.GetDuePendingChecksAsync(DateTimeOffset.UtcNow));
-        await repository.MakePendingChecksDueAsync();
-        Assert.Single(await repository.GetDuePendingChecksAsync(DateTimeOffset.UtcNow.AddSeconds(1)));
+        var reopened = new SqliteHistoryRepository(DatabasePath);
+        var pending = Assert.IsType<PendingResultCheck>(await reopened.GetPendingCheckAsync(id));
+        Assert.Equal("offline", pending.LastError);
+        Assert.Equal(1, pending.Attempt);
+        Assert.Null(await reopened.GetPendingCheckAsync(id + 1));
+        Assert.Empty(await reopened.GetDuePendingChecksAsync(DateTimeOffset.UtcNow));
+        Assert.Equal(id, Assert.Single(await reopened.GetDuePendingChecksAsync(pending.NextAttemptAt)).BattleId);
+    }
+
+    [Fact]
+    public async Task ManualCheck_IsScopedAndLeavesAutomaticAttemptsAndOtherSchedulesIntact()
+    {
+        SqliteHistoryRepository repository = new(DatabasePath);
+        var provider = new ResultProvider();
+        await using var coordinator = new BattleTrackingCoordinator(repository, new HistoryPagingTests.IdleTrackingCoordinator(), provider);
+        long id = await repository.UpsertDraftAsync(CreateBattle(), [], Snapshot(100, 50, 900_000, 65));
+        var other = CreateBattle();
+        other.BattleKey = "battle-2";
+        other.StartedAt = other.StartedAt.AddHours(-2);
+        long otherId = await repository.UpsertDraftAsync(other, [], Snapshot(100, 50, 900_000, 65));
+        Assert.NotEqual(id, otherId);
+        DateTimeOffset planned = DateTimeOffset.UtcNow.AddHours(2);
+        foreach (long key in new[] { id, otherId })
+            await repository.AddOrUpdatePendingCheckAsync(new PendingResultCheck
+            {
+                BattleId = key, Attempt = 3, NextAttemptAt = planned, LastError = "WaitingForBattleCompletion"
+            });
+
+        Assert.Equal(default, await coordinator.CheckDueAsync());
+        Assert.Empty(provider.Checked);
+        Assert.Equal(new PendingCheckSummary(Waiting: 1), await coordinator.RetryPendingAsync(id));
+        Assert.Equal(new long[] { id }, provider.Checked);
+        var waiting = Assert.IsType<PendingResultCheck>(await repository.GetPendingCheckAsync(id));
+        Assert.Equal(3, waiting.Attempt);
+        Assert.Equal(planned, waiting.NextAttemptAt);
+        Assert.Equal("StatisticsNotUpdated", waiting.LastError);
+
+        provider.Fetch = _ => Task.FromException<ShipStatSnapshot?>(new IOException("offline"));
+        Assert.Equal(new PendingCheckSummary(Failed: 1), await coordinator.RetryPendingAsync(id));
+        var offline = Assert.IsType<PendingResultCheck>(await repository.GetPendingCheckAsync(id));
+        Assert.Equal(3, offline.Attempt);
+        Assert.Equal(planned, offline.NextAttemptAt);
+        Assert.Equal("NetworkError", offline.LastError);
+        Assert.Equal("WaitingForBattleCompletion", (await repository.GetPendingCheckAsync(otherId))!.LastError);
+
+        provider.Fetch = _ => Task.FromResult<ShipStatSnapshot?>(Snapshot(101, 51, 945_000, 67));
+        Assert.Equal(new PendingCheckSummary(Updated: 1), await coordinator.RetryPendingAsync(id));
+        Assert.Null(await repository.GetPendingCheckAsync(id));
+        Assert.Equal(45_000, (await repository.GetBattleAsync(id))!.Damage);
+        Assert.Equal(planned, (await repository.GetPendingCheckAsync(otherId))!.NextAttemptAt);
+        Assert.Equal(default, await coordinator.RetryPendingAsync(id));
+        Assert.Equal(new PendingCheckSummary(Updated: 1), await coordinator.RetryPendingAsync());
+        Assert.Equal(new[] { id, id, id, otherId }, provider.Checked);
+        Assert.Equal(default, await coordinator.RetryPendingAsync());
+    }
+
+    [Fact]
+    public async Task ScheduledCheck_DoesNotRaceManualRetryOrCountCancellationAsNetworkFailure()
+    {
+        SqliteHistoryRepository repository = new(DatabasePath);
+        long id = await repository.UpsertDraftAsync(CreateBattle(), [], Snapshot(100, 50, 900_000, 65));
+        await repository.AddOrUpdatePendingCheckAsync(new PendingResultCheck
+        {
+            BattleId = id, Attempt = 2, NextAttemptAt = DateTimeOffset.UtcNow.AddMinutes(-1), LastError = "initial"
+        });
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new ResultProvider
+        {
+            Fetch = async token =>
+            {
+                started.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return null;
+            }
+        };
+        await using var coordinator = new BattleTrackingCoordinator(repository, new HistoryPagingTests.IdleTrackingCoordinator(), provider);
+        using var stop = new CancellationTokenSource();
+        var automatic = coordinator.CheckDueAsync(stop.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True((await coordinator.RetryPendingAsync(id)).Busy);
+        Assert.Single(provider.Checked);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => automatic);
+        Assert.Equal("initial", (await repository.GetPendingCheckAsync(id))!.LastError);
+
+        provider.Fetch = _ => Task.FromResult<ShipStatSnapshot?>(null);
+        Assert.Equal(new PendingCheckSummary(Failed: 1), await coordinator.CheckDueAsync());
+        var retry = Assert.IsType<PendingResultCheck>(await repository.GetPendingCheckAsync(id));
+        Assert.Equal(3, retry.Attempt);
+        Assert.Equal("StatisticsUnavailable", retry.LastError);
+        Assert.True(retry.NextAttemptAt > DateTimeOffset.UtcNow);
+        Assert.Empty(await repository.GetDuePendingChecksAsync(DateTimeOffset.UtcNow));
+    }
+
+    internal sealed class ResultProvider : ITrackedPlayerStatsProvider
+    {
+        public List<long> Checked { get; } = new();
+        public Func<CancellationToken, Task<ShipStatSnapshot?>> Fetch { get; set; } =
+            _ => Task.FromResult<ShipStatSnapshot?>(Snapshot(100, 50, 900_000, 65));
+        public Task<ShipStatSnapshot?> GetCurrentShipStatsAsync(BattleRecord battle, CancellationToken cancellationToken = default)
+        {
+            Checked.Add(battle.Id);
+            return Fetch(cancellationToken);
+        }
     }
 
     [Fact]

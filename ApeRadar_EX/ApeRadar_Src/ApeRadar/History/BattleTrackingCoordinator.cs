@@ -59,44 +59,84 @@ namespace ApeRadar.History
             }
         }
 
-        public async Task RetryPendingAsync(CancellationToken cancellationToken = default)
+        private readonly SemaphoreSlim checkGate = new(1, 1);
+
+        public Task<PendingCheckSummary> RetryPendingAsync(long? battleId = null, CancellationToken cancellationToken = default) =>
+            CheckPendingAsync(manual: true, battleId, cancellationToken);
+
+        internal Task<PendingCheckSummary> CheckDueAsync(CancellationToken cancellationToken = default) =>
+            CheckPendingAsync(manual: false, null, cancellationToken);
+
+        private async Task<PendingCheckSummary> CheckPendingAsync(bool manual, long? battleId, CancellationToken cancellationToken)
         {
-            IReadOnlyList<PendingResultCheck> checks = await repository.GetDuePendingChecksAsync(DateTimeOffset.UtcNow, cancellationToken);
-            foreach (PendingResultCheck check in checks)
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, cancellationToken);
+            CancellationToken token = linked.Token;
+            if (!await checkGate.WaitAsync(0, token).ConfigureAwait(false))
+                return new PendingCheckSummary(Busy: true);
+            try
             {
-                BattleRecord? battle = await repository.GetBattleAsync(check.BattleId, cancellationToken);
-                ShipStatSnapshot? before = await repository.GetPreBattleSnapshotAsync(check.BattleId, cancellationToken);
-                if (battle == null || before == null)
+                IReadOnlyList<PendingResultCheck> checks;
+                if (battleId.HasValue)
                 {
-                    await repository.MarkPendingAttemptAsync(check, true, cancellationToken);
-                    continue;
+                    var single = await repository.GetPendingCheckAsync(battleId.Value, token).ConfigureAwait(false);
+                    if (single == null) return default;
+                    checks = new[] { single };
                 }
-                try
+                else
                 {
-                    ShipStatSnapshot? after = await statsProvider.GetCurrentShipStatsAsync(battle, cancellationToken);
-                    if (after != null && after.Battles > before.Battles)
-                    {
-                        await repository.ResolveFromApiAsync(battle.Id, before, after, cancellationToken);
-                        continue;
-                    }
-                    check.LastError = after == null ? "StatisticsUnavailable" : "StatisticsNotUpdated";
-                }
-                catch (Exception ex)
-                {
-                    check.LastError = "NetworkError";
-                    LogUtils.WriteError($"Post-battle statistics check failed for battle {check.BattleId}.", ex);
-                    // Offline is not a terminal data state. Keep the task persistent and
-                    // retry at a low frequency without consuming one of the four API checks.
-                    check.NextAttemptAt = DateTimeOffset.UtcNow.AddMinutes(15);
-                    await repository.AddOrUpdatePendingCheckAsync(check, cancellationToken);
-                    continue;
+                    var cutoff = manual ? DateTimeOffset.MaxValue : DateTimeOffset.UtcNow;
+                    checks = await repository.GetDuePendingChecksAsync(cutoff, token).ConfigureAwait(false);
                 }
 
-                check.Attempt++;
-                bool exhausted = check.Attempt >= RetryDelays.Length;
-                if (!exhausted) check.NextAttemptAt = DateTimeOffset.UtcNow.Add(RetryDelays[check.Attempt]);
-                await repository.MarkPendingAttemptAsync(check, exhausted, cancellationToken);
+                int updated = 0, waiting = 0, failed = 0, missing = 0;
+                foreach (PendingResultCheck check in checks)
+                {
+                    token.ThrowIfCancellationRequested();
+                    BattleRecord? battle = await repository.GetBattleAsync(check.BattleId, token).ConfigureAwait(false);
+                    ShipStatSnapshot? before = await repository.GetPreBattleSnapshotAsync(check.BattleId, token).ConfigureAwait(false);
+                    if (battle == null || before == null)
+                    {
+                        check.LastError = "MissingPreBattleSnapshot";
+                        await repository.MarkPendingAttemptAsync(check, true, token).ConfigureAwait(false);
+                        missing++;
+                        continue;
+                    }
+
+                    ShipStatSnapshot? after;
+                    try
+                    {
+                        after = await statsProvider.GetCurrentShipStatsAsync(battle, token).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (!token.IsCancellationRequested)
+                    {
+                        LogUtils.WriteError($"Post-battle statistics check failed for battle {check.BattleId}.", ex);
+                        check.LastError = "NetworkError";
+                        if (!manual) check.NextAttemptAt = DateTimeOffset.UtcNow.AddMinutes(15);
+                        await repository.AddOrUpdatePendingCheckAsync(check, token).ConfigureAwait(false);
+                        failed++;
+                        continue;
+                    }
+
+                    token.ThrowIfCancellationRequested();
+                    if (after != null && after.Battles > before.Battles)
+                    {
+                        await repository.ResolveFromApiAsync(battle.Id, before, after, token).ConfigureAwait(false);
+                        updated++;
+                        continue;
+                    }
+
+                    check.LastError = after == null ? "StatisticsUnavailable" : "StatisticsNotUpdated";
+                    // A manual check must not consume the remaining automatic attempts, even during a battle.
+                    if (!manual) check.Attempt++;
+                    bool exhausted = !manual && check.Attempt >= RetryDelays.Length;
+                    if (!manual && !exhausted) check.NextAttemptAt = DateTimeOffset.UtcNow.Add(RetryDelays[check.Attempt]);
+                    await repository.MarkPendingAttemptAsync(check, exhausted, token).ConfigureAwait(false);
+                    if (after == null || exhausted) failed++;
+                    else waiting++;
+                }
+                return new PendingCheckSummary(updated, waiting, failed, missing);
             }
+            finally { checkGate.Release(); }
         }
 
         private async Task RetryLoopAsync(CancellationToken cancellationToken)
@@ -106,7 +146,11 @@ namespace ApeRadar.History
             {
                 while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    await RetryPendingAsync(cancellationToken).ConfigureAwait(false);
+                    try { await CheckDueAsync(cancellationToken).ConfigureAwait(false); }
+                    catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        LogUtils.WriteError("Could not process scheduled battle checks. Will retry on the next tick.", ex);
+                    }
                 }
             }
             catch (OperationCanceledException) { }

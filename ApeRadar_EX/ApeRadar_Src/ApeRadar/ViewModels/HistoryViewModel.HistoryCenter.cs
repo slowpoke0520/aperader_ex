@@ -41,14 +41,17 @@ namespace ApeRadar.ViewModels
 
         public async Task OpenBattleAsync(long id)
         {
-            HistoryRowViewModel? row=Rows.FirstOrDefault(x=>x.Battle.Id==id);
-            if (row==null)
-            {
-                BattleRecord? battle=await repository.GetBattleAsync(id);
-                if (battle==null || battle.BattleCount!=1) return;
-                row=new HistoryRowViewModel(battle,analysis.CalculateBattlePr(battle),analysis.CalculateBattleDamageRating(battle),analysis.CalculateBattleFragsRating(battle));
-            }
-            SelectedBattle=row;
+            var row = Rows.FirstOrDefault(x => x.Battle.Id == id) ?? await ReadSingleBattleAsync(id, default);
+            if (row != null) SelectedBattle = row;
+        }
+
+        private async Task<HistoryRowViewModel?> ReadSingleBattleAsync(long id, CancellationToken token)
+        {
+            var battle = await repository.GetBattleAsync(id, token);
+            return battle?.BattleCount == 1
+                ? new HistoryRowViewModel(battle, analysis.CalculateBattlePr(battle), analysis.CalculateBattleDamageRating(battle),
+                    analysis.CalculateBattleFragsRating(battle))
+                : null;
         }
 
         private void InitializeHistoryCenterOptions()
@@ -148,6 +151,7 @@ namespace ApeRadar.ViewModels
             DetailPotentialDamage=potential ? advanced?.PotentialDamage?.ToString("N0") ?? "—":"—";
             DetailSpottingDamage=advanced==null ? "—" : SessionAnalysisService.MetricValue(row.Battle,advanced,"SpottingDamage",ShowExperimentalMetrics)?.ToString("N0") ?? "—";
             DetailSource=row.SourceDetail;
+            if (!string.IsNullOrWhiteSpace(row.Status)) DetailSource += Environment.NewLine + row.Status;
             DetailAvailability=string.IsNullOrWhiteSpace(row.Battle.ReplayHash) ? Resource("HistoryNoReplayNotice","No parsed replay is available; replay details cannot be shown.") : "";
             if (row.Battle.Completeness!=BattleCompleteness.Complete)
                 DetailAvailability=Resource("HistoryPartialBattleNotice","Some metrics are unavailable. Missing values are excluded from their statistics.") + " " + DetailAvailability;
