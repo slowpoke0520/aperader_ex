@@ -11,6 +11,104 @@ namespace ApeRadar.Tests;
 
 public sealed partial class HistoryWindowSmokeTests
 {
+    private static void ValidateTeamFilters(MainWindow window, Battlefield battle, string language)
+    {
+        var view = window.DashboardView;
+        var dashboard = window.Dashboard;
+        void Click(Button button)
+        {
+            Assert.True(button.IsVisible && button.IsEnabled, button.Name);
+            Assert.IsAssignableFrom<System.Windows.Automation.Provider.IInvokeProvider>(
+                new System.Windows.Automation.Peers.ButtonAutomationPeer(button)).Invoke();
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+        }
+        var order = dashboard.Enemies.Select(row => row.Player).ToArray();
+        Click(view.AllyMarked);
+        var selected = Assert.Single(dashboard.Allies);
+        view.AlliesGrid.SelectedItem = selected;
+        Click(view.EnemyLow);
+        Assert.Empty(dashboard.Enemies);
+        Assert.False(view.EmptyRoster.IsVisible);
+        SaveWindowSnapshot(window, $"dashboard-{language}-filter-empty.png");
+        var clear = Assert.Single(FindVisualChildren<Button>(view), b => b.Name == "ShowTeam" && b.IsVisible);
+        Assert.Equal(window.FindResource("DashboardShowTeam"), clear.Content);
+        Assert.Contains(FindVisualChildren<TextBlock>(view), t => t.IsVisible &&
+            t.Text == (string)window.FindResource("DashboardNoLowSample"));
+        Click(clear);
+        Assert.True(view.EnemyAll.IsKeyboardFocused);
+        Assert.Same(selected, view.AlliesGrid.SelectedItem);
+        Assert.Equal(DashboardRosterFilter.Marked, dashboard.AllyFilter);
+        Assert.Equal(order, dashboard.Enemies.Select(row => row.Player));
+
+        Click(view.EnemyMarked);
+        Assert.Empty(dashboard.Enemies);
+        Click(view.AllyLow);
+        Assert.Empty(dashboard.Allies);
+        Assert.Equal(2, FindVisualChildren<Button>(view).Count(b => b.Name == "ShowTeam" && b.IsVisible));
+        var root = Assert.IsAssignableFrom<FrameworkElement>(window.Content);
+        var previous = root.LayoutTransform;
+        try
+        {
+            SetDashboardViewport(window, 1280, 720);
+            root.LayoutTransform = new System.Windows.Media.ScaleTransform(2, 2);
+            window.UpdateLayout();
+            SaveWindowSnapshot(window, $"dashboard-{language}-filter-2x.png");
+            foreach (var team in new[] { view.AllyTeam, view.EnemyTeam })
+            {
+                var action = Assert.Single(FindVisualChildren<Button>(team), b => b.Name == "ShowTeam" && b.IsVisible);
+                var panel = Assert.IsType<StackPanel>(action.Parent);
+                Rect bounds = panel.TransformToAncestor(team).TransformBounds(new Rect(panel.RenderSize));
+                Assert.InRange(bounds.Top, 36, team.ActualHeight);
+                Assert.InRange(bounds.Bottom, 36, team.ActualHeight);
+                Assert.InRange(bounds.Left, 0, team.ActualWidth);
+                Assert.InRange(bounds.Right, 0, team.ActualWidth);
+                Assert.Equal(28, action.ActualHeight);
+            }
+        }
+        finally
+        {
+            root.LayoutTransform = previous;
+            SetDashboardViewport(window, 1040, 680);
+        }
+
+        Assert.True(view.AllyLow.Focus());
+        PressKey(view.AllyLow, System.Windows.Input.Key.Escape);
+        Assert.True(view.AllyAll.IsKeyboardFocused);
+        Assert.Equal(12, dashboard.Allies.Count);
+        Assert.Equal(DashboardRosterFilter.Marked, dashboard.EnemyFilter);
+        Assert.Empty(dashboard.Enemies);
+        Click(view.EnemyAll);
+        Assert.Equal(order, dashboard.Enemies.Select(row => row.Player));
+
+        Click(view.AllyLow);
+        dashboard.Update(battle, false, dashboard.Metadata);
+        window.UpdateLayout();
+        Assert.Contains("…", view.AllyLow.Content.ToString());
+        Assert.Contains(FindVisualChildren<TextBlock>(view), t => t.IsVisible &&
+            t.Text == (string)window.FindResource("RosterStateLoading"));
+        var player = battle.Allies[0];
+        double previousBattles = player.ShipBattles;
+        player.ShipBattles = 19;
+        dashboard.Update(battle, true, dashboard.Metadata);
+        window.UpdateLayout();
+        Assert.Same(player, Assert.Single(dashboard.Allies).Player);
+        Assert.DoesNotContain(FindVisualChildren<Button>(view), b => b.Name == "ShowTeam" && b.IsVisible);
+        player.ShipBattles = previousBattles;
+        var enemies = battle.Enemies;
+        battle.Enemies = new();
+        Click(view.AllyAll);
+        dashboard.Update(battle, true, dashboard.Metadata);
+        window.UpdateLayout();
+        Assert.Contains(FindVisualChildren<TextBlock>(view), t => t.IsVisible &&
+            t.Text == (string)window.FindResource("DashboardNoTeam"));
+        Assert.DoesNotContain(FindVisualChildren<Button>(view), b => b.Name == "ShowTeam" && b.IsVisible);
+        battle.Enemies = enemies;
+        dashboard.Update(battle, true, dashboard.Metadata);
+        window.UpdateLayout();
+        Assert.Equal(order, dashboard.Enemies.Select(row => row.Player));
+    }
+
     private static void ValidatePinnedDetails(DataGrid grid, System.Windows.Controls.Primitives.Popup popup,
         PlayerDetailCard card, string language)
     {

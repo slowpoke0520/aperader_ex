@@ -67,7 +67,7 @@ public sealed class DashboardPresentationTests
         DashboardPlayerRowViewModel row = Assert.Single(dashboard.Allies);
 
         Assert.Same(player, row.Player);
-        Assert.Equal(1, dashboard.AllyMarkedCount);
+        Assert.Equal(1, dashboard.FilterCount(true, DashboardRosterFilter.Marked));
         Assert.Empty(row.VisibleIdentityStatusBadges);
         Assert.Equal(0, row.IdentityStatusBadgeCount);
         Assert.Equal("", row.OverflowBadgeText);
@@ -99,7 +99,7 @@ public sealed class DashboardPresentationTests
         BattleDashboardViewModel dashboard = CreateDashboard(player);
         dashboard.SetFilter(true, DashboardRosterFilter.LowSample);
         Assert.Same(player, Assert.Single(dashboard.Allies).Player);
-        Assert.Equal(1, dashboard.AllyLowSampleCount);
+        Assert.Equal(1, dashboard.FilterCount(true, DashboardRosterFilter.LowSample));
     }
 
     [Theory]
@@ -269,6 +269,58 @@ public sealed class DashboardPresentationTests
         Assert.Empty(Boundaries(dashboard.Allies));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChangingAFilterOnlyRefreshesTheChosenTeam(bool ally)
+    {
+        var dashboard = CreateDashboard(
+            CreatePlayer("Ally", "1", 2000, 0.52, 1200, 20, 0.51, 1100),
+            CreatePlayer("Enemy", "2", 2000, 0.52, 1200, 60, 0.51, 1100));
+        List<string?> changes = new();
+        dashboard.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        dashboard.SetFilter(ally, DashboardRosterFilter.LowSample);
+
+        Assert.Empty(ally ? dashboard.Allies : dashboard.Enemies);
+        Assert.False(dashboard.IsRosterEmpty);
+        Assert.DoesNotContain(ally ? nameof(dashboard.Enemies) : nameof(dashboard.Allies), changes);
+        changes.Clear();
+        dashboard.SetFilter(ally, DashboardRosterFilter.LowSample);
+        Assert.Empty(changes);
+
+        dashboard.SetFilter(ally, DashboardRosterFilter.All);
+        Assert.Single(dashboard.Allies);
+        Assert.Single(dashboard.Enemies);
+        Assert.DoesNotContain(ally ? nameof(dashboard.Enemies) : nameof(dashboard.Allies), changes);
+    }
+
+    [Fact]
+    public void FilterHintsFollowChangesInTheRosterWithoutASecondClick()
+    {
+        var first = CreatePlayer("First", "1", 2000, 0.52, 1200, 20, 0.51, 1100);
+        var dashboard = CreateDashboard(first);
+        dashboard.SetFilter(true, DashboardRosterFilter.Anomaly);
+        Assert.True(dashboard.AllyHint?.CanShowAll);
+        Assert.False(dashboard.EnemyHint?.CanShowAll);
+        first.IsDataFetchFailed = true;
+        dashboard.RefreshPresentation();
+        Assert.Null(dashboard.AllyHint);
+        Assert.Equal(1, dashboard.FilterCount(true, DashboardRosterFilter.Anomaly));
+        dashboard.SetFilter(true, DashboardRosterFilter.Marked);
+        first.IsCustomMarked = true;
+        dashboard.RefreshPresentation();
+        Assert.Null(dashboard.AllyHint);
+        first.IsCustomMarked = false;
+        dashboard.RefreshPresentation();
+        Assert.True(dashboard.AllyHint?.CanShowAll);
+        Assert.Empty(dashboard.Allies);
+
+        var empty = CreateDashboard();
+        empty.SetFilter(false, DashboardRosterFilter.Marked);
+        Assert.Null(empty.AllyHint);
+        Assert.Null(empty.EnemyHint);
+    }
+
     [Fact]
     public void WatchReadFailureOnlyResetsTheFilterThatDependsOnWatchStatus()
     {
@@ -279,8 +331,8 @@ public sealed class DashboardPresentationTests
         dashboard.SetFilter(false, DashboardRosterFilter.Marked);
         Assert.Empty(dashboard.Enemies);
         dashboard.SetWatchAvailability(false);
-        Assert.Null(dashboard.AllyMarkedCount);
-        Assert.Null(dashboard.EnemyMarkedCount);
+        Assert.Null(dashboard.FilterCount(true, DashboardRosterFilter.Marked));
+        Assert.Null(dashboard.FilterCount(false, DashboardRosterFilter.Marked));
         Assert.Equal(DashboardRosterFilter.LowSample, dashboard.AllyFilter);
         Assert.Equal(DashboardRosterFilter.All, dashboard.EnemyFilter);
         dashboard.SetFilter(false, DashboardRosterFilter.Marked);
@@ -288,8 +340,8 @@ public sealed class DashboardPresentationTests
         enemy.IsCustomMarked = true;
         dashboard.SetWatchAvailability(true);
         dashboard.RefreshPresentation();
-        Assert.Equal(1, dashboard.EnemyMarkedCount);
-        Assert.Equal(0, dashboard.AllyMarkedCount);
+        Assert.Equal(1, dashboard.FilterCount(false, DashboardRosterFilter.Marked));
+        Assert.Equal(0, dashboard.FilterCount(true, DashboardRosterFilter.Marked));
     }
 
     [Fact]

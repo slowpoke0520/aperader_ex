@@ -939,6 +939,12 @@
     <system:String x:Key="DashboardFilterMarked">标记</system:String>
     <system:String x:Key="DashboardFilterLowSample">低样本</system:String>
     <system:String x:Key="DashboardFilterAnomaly">异常</system:String>
+    <system:String x:Key="DashboardNoTeam">本场未提供这支队伍的名单。</system:String>
+    <system:String x:Key="DashboardNoMarked">这支队伍没有已标记的玩家。</system:String>
+    <system:String x:Key="DashboardNoLowSample">没查到单船场次少于 20 场的玩家。</system:String>
+    <system:String x:Key="DashboardNoAnomaly">这支队伍没有符合异常筛选的玩家。</system:String>
+    <system:String x:Key="DashboardShowTeam">显示全部</system:String>
+    <system:String x:Key="DashboardResetHint">按 Esc 显示本队全部玩家</system:String>
     <system:String x:Key="DashboardBadgeLowSample">低样本</system:String>
     <system:String x:Key="DashboardBadgeLowSampleTip">当前舰船场次少于20场，数据波动可能较大</system:String>
     <system:String x:Key="DashboardBadgeFetchFailed">获取失败</system:String>

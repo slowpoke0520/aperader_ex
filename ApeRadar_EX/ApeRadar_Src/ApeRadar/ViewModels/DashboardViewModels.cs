@@ -24,6 +24,8 @@ namespace ApeRadar.ViewModels
         Anomaly
     }
 
+    internal sealed record DashboardTeamHint(string Message, bool CanShowAll);
+
     internal sealed record DashboardBattleMetadata(
         string MapName,
         string Mode,
@@ -326,12 +328,35 @@ namespace ApeRadar.ViewModels
         public int AllyTotalCount => allAllies.Count;
         public int EnemyTotalCount => allEnemies.Count;
         public bool WatchListAvailable { get; private set; } = true;
-        public int? AllyMarkedCount => WatchListAvailable ? allAllies.Count(row => row.IsMarked) : null;
-        public int? EnemyMarkedCount => WatchListAvailable ? allEnemies.Count(row => row.IsMarked) : null;
-        public int AllyLowSampleCount => allAllies.Count(row => row.IsShipLowSample);
-        public int EnemyLowSampleCount => allEnemies.Count(row => row.IsShipLowSample);
-        public int AllyAnomalyCount => allAllies.Count(row => row.IsAnomaly);
-        public int EnemyAnomalyCount => allEnemies.Count(row => row.IsAnomaly);
+        public DashboardTeamHint? AllyHint => TeamHint(allAllies.Count, allies.Count, allyFilter);
+        public DashboardTeamHint? EnemyHint => TeamHint(allEnemies.Count, enemies.Count, enemyFilter);
+
+        public int? FilterCount(bool ally, DashboardRosterFilter filter)
+        {
+            var rows = ally ? allAllies : allEnemies;
+            if (filter == DashboardRosterFilter.Marked && !WatchListAvailable) return null;
+            if (rows.Count > 0 && WaitingForStats(filter)) return null;
+            return filter == DashboardRosterFilter.All ? rows.Count : rows.Count(row => Matches(row, filter));
+        }
+
+        private bool WaitingForStats(DashboardRosterFilter filter) =>
+            !loadCompleted && filter is DashboardRosterFilter.LowSample or DashboardRosterFilter.Anomaly;
+
+        private DashboardTeamHint? TeamHint(int total, int visible, DashboardRosterFilter filter)
+        {
+            if (visible > 0 || IsRosterEmpty) return null;
+            if (total == 0) return new(Text("DashboardNoTeam", "No players listed for this team."), false);
+            if (WaitingForStats(filter))
+                return new(Text("RosterStateLoading", "Waiting for statistics"), true);
+
+            return filter switch
+            {
+                DashboardRosterFilter.Marked => new(Text("DashboardNoMarked", "No marked players on this team."), true),
+                DashboardRosterFilter.LowSample => new(Text("DashboardNoLowSample", "No players found with fewer than 20 battles in their ship."), true),
+                DashboardRosterFilter.Anomaly => new(Text("DashboardNoAnomaly", "No players match the issues filter."), true),
+                _ => null
+            };
+        }
 
         public BattleDashboardViewModel(IDashboardPresentationService presentationService)
         {
@@ -370,10 +395,11 @@ namespace ApeRadar.ViewModels
         public void SetFilter(bool ally, DashboardRosterFilter value)
         {
             if (!WatchListAvailable && value == DashboardRosterFilter.Marked) return;
+            if (value == (ally ? allyFilter : enemyFilter)) return;
             if (ally) allyFilter = value;
             else enemyFilter = value;
+            ApplyFilter(ally);
             NotifyPropertyChanged(ally ? nameof(AllyFilter) : nameof(EnemyFilter));
-            ApplyFilters();
         }
 
         public void SetSortMode(int value)
@@ -406,40 +432,38 @@ namespace ApeRadar.ViewModels
 
         private void ApplyFilters()
         {
-            allies.ReplaceWith(Filter(allAllies, allyFilter));
-            enemies.ReplaceWith(Filter(allEnemies, enemyFilter));
-            NotifyPropertyChanged(nameof(Allies));
-            NotifyPropertyChanged(nameof(Enemies));
+            ApplyFilter(true);
+            ApplyFilter(false);
         }
 
-        private IReadOnlyList<DashboardPlayerRowViewModel> Filter(IReadOnlyList<DashboardPlayerRowViewModel> rows, DashboardRosterFilter filter)
+        private void ApplyFilter(bool ally)
         {
-            var visible = filter switch
-            {
-                DashboardRosterFilter.Marked => rows.Where(row => row.IsMarked).ToArray(),
-                DashboardRosterFilter.LowSample => rows.Where(row => row.IsShipLowSample).ToArray(),
-                DashboardRosterFilter.Anomaly => rows.Where(row => row.IsAnomaly).ToArray(),
-                _ => rows
-            };
+            var rows = ally ? allAllies : allEnemies;
+            DashboardRosterFilter filter = ally ? allyFilter : enemyFilter;
+            var visible = filter == DashboardRosterFilter.All ? rows : rows.Where(row => Matches(row, filter)).ToArray();
             for (int i = 0; i < visible.Count; i++)
             {
                 visible[i].StartsShipGroup = SortMode is 0 or 1 or 2 && i > 0 &&
                     !string.Equals(visible[i - 1].Player.ShipType, visible[i].Player.ShipType, StringComparison.OrdinalIgnoreCase);
             }
-            return visible;
+            (ally ? allies : enemies).ReplaceWith(visible);
+            NotifyPropertyChanged(ally ? nameof(Allies) : nameof(Enemies));
+            NotifyPropertyChanged(ally ? nameof(AllyHint) : nameof(EnemyHint));
         }
+
+        private static bool Matches(DashboardPlayerRowViewModel row, DashboardRosterFilter filter) => filter switch
+        {
+            DashboardRosterFilter.Marked => row.IsMarked,
+            DashboardRosterFilter.LowSample => row.IsShipLowSample,
+            DashboardRosterFilter.Anomaly => row.IsAnomaly,
+            _ => true
+        };
 
         private void NotifyCounts()
         {
             NotifyPropertyChanged(nameof(IsRosterEmpty));
             NotifyPropertyChanged(nameof(AllyTotalCount));
             NotifyPropertyChanged(nameof(EnemyTotalCount));
-            NotifyPropertyChanged(nameof(AllyMarkedCount));
-            NotifyPropertyChanged(nameof(EnemyMarkedCount));
-            NotifyPropertyChanged(nameof(AllyLowSampleCount));
-            NotifyPropertyChanged(nameof(EnemyLowSampleCount));
-            NotifyPropertyChanged(nameof(AllyAnomalyCount));
-            NotifyPropertyChanged(nameof(EnemyAnomalyCount));
         }
 
         private void Set<T>(ref T field, T value, [CallerMemberName] string propertyName = "")

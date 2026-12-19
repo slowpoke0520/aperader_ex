@@ -939,6 +939,12 @@
     <system:String x:Key="DashboardFilterMarked">Marked</system:String>
     <system:String x:Key="DashboardFilterLowSample">Low sample</system:String>
     <system:String x:Key="DashboardFilterAnomaly">Issues</system:String>
+    <system:String x:Key="DashboardNoTeam">No players listed for this team.</system:String>
+    <system:String x:Key="DashboardNoMarked">No marked players on this team.</system:String>
+    <system:String x:Key="DashboardNoLowSample">No players found with fewer than 20 battles in their ship.</system:String>
+    <system:String x:Key="DashboardNoAnomaly">No players match the issues filter.</system:String>
+    <system:String x:Key="DashboardShowTeam">Show all</system:String>
+    <system:String x:Key="DashboardResetHint">Press Esc to show everyone on this team</system:String>
     <system:String x:Key="DashboardBadgeLowSample">Low sample</system:String>
     <system:String x:Key="DashboardBadgeLowSampleTip">Fewer than 20 battles in the current ship; results may vary significantly</system:String>
     <system:String x:Key="DashboardBadgeFetchFailed">Failed</system:String>
