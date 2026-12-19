@@ -42,7 +42,8 @@ namespace ApeRadar.ViewModels
         private HistoryFilterOption? selectedRollingWindow;
         private DateTime? fromDate;
         private DateTime? toDate;
-        private string statusText = "";
+        private string? statusText;
+        private string listStatus = "";
         private bool isBusy;
         private ISeries[] chartSeries = Array.Empty<ISeries>();
         private Axis[] chartXAxes = Array.Empty<Axis>();
@@ -151,8 +152,18 @@ namespace ApeRadar.ViewModels
             set { if (Set(ref toDate, value)) OnPropertyChanged(nameof(DateRangeValid)); }
         }
         public bool DateRangeValid => !FromDate.HasValue || !ToDate.HasValue || FromDate.Value.Date <= ToDate.Value.Date;
-        public string StatusText { get => statusText; private set => Set(ref statusText, value); }
-        public bool IsBusy { get => isBusy; private set => Set(ref isBusy, value); }
+        public string StatusText
+        {
+            get => statusText ?? (!IsBattleDetailOpen ? listStatus :
+                SelectedBattle != null && !Rows.Contains(SelectedBattle)
+                    ? Resource("HistoryOutsidePage", "This battle is outside the current page. Back returns to your filtered list.") : "");
+            private set => Set(ref statusText, value);
+        }
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set { if (Set(ref isBusy, value)) OnPropertyChanged(nameof(CanRetryPending)); }
+        }
         public ISeries[] ChartSeries { get => chartSeries; private set => Set(ref chartSeries, value); }
         public Axis[] ChartXAxes { get => chartXAxes; private set => Set(ref chartXAxes, value); }
         public Axis[] ChartYAxes { get => chartYAxes; private set => Set(ref chartYAxes, value); }
@@ -176,13 +187,18 @@ namespace ApeRadar.ViewModels
             Set(ref selectedBattle, row, nameof(SelectedBattle));
             OnPropertyChanged(nameof(HasSelectedBattle));
             IsBattleDetailOpen = open && row != null;
+            OnPropertyChanged(nameof(StatusText));
             IsBattleDetailLoading = row != null;
             ClearBattleDetails();
             OnPropertyChanged(nameof(CanEditBattleReview));
             BattleDetailLoadTask = LoadBattleDetailsAsync(row, ++battleDetailLoadVersion);
         }
         public bool HasSelectedBattle => SelectedBattle != null;
-        public bool IsBattleDetailOpen { get => isBattleDetailOpen; set => Set(ref isBattleDetailOpen, value); }
+        public bool IsBattleDetailOpen
+        {
+            get => isBattleDetailOpen;
+            set { if (Set(ref isBattleDetailOpen, value)) OnPropertyChanged(nameof(StatusText)); }
+        }
         public bool IsBattleDetailLoading
         {
             get => isBattleDetailLoading;
@@ -325,6 +341,16 @@ namespace ApeRadar.ViewModels
                         : new Dictionary<long, BattleAdvancedMetrics>());
                 cancellationToken.ThrowIfCancellationRequested();
                 if (version != reloadVersion) return;
+                IReadOnlyDictionary<long,BattleReview> reviews = await repository.GetReviewSummariesAsync(page.Select(x=>x.Id),cancellationToken);
+                if (version != reloadVersion) return;
+                // An encounter or chart can open a battle outside the visible page.
+                HistoryRowViewModel? original = SelectedBattle;
+                HistoryRowViewModel? external = null;
+                if (IsBattleDetailOpen && original != null && page.All(x => x.Id != original.Battle.Id))
+                {
+                    external = await ReadSingleBattleAsync(original.Battle.Id, cancellationToken);
+                    if (version != reloadVersion) return;
+                }
                 long? selectedId = SelectedBattle?.Battle.Id;
                 bool detailWasOpen = IsBattleDetailOpen;
                 Rows.Clear();
@@ -338,12 +364,14 @@ namespace ApeRadar.ViewModels
                         advanced.TryGetValue(battle.Id, out BattleAdvancedMetrics? metric) ? metric : null,
                         ShowExperimentalMetrics));
                 }
-                IReadOnlyDictionary<long,BattleReview> reviews = await repository.GetReviewSummariesAsync(page.Select(x=>x.Id),cancellationToken);
-                if (version != reloadVersion) return;
                 foreach (HistoryRowViewModel row in Rows) row.ApplyReview(reviews.GetValueOrDefault(row.Battle.Id));
-                SelectBattle(selectedId.HasValue ? Rows.FirstOrDefault(x => x.Battle.Id == selectedId.Value) : null, detailWasOpen);
-                StatusText = string.Format(Resource("HistoryLoadedStatus", "Loaded {0} records"), recordCount)
+                var replacement = selectedId.HasValue ? Rows.FirstOrDefault(x => x.Battle.Id == selectedId.Value) : null;
+                if (detailWasOpen && ReferenceEquals(SelectedBattle, original)) replacement ??= external;
+                SelectBattle(replacement, detailWasOpen);
+                listStatus = string.Format(Resource("HistoryLoadedStatus", "Loaded {0} records"), recordCount)
                     + (TotalPages > 1 ? $" · {PageText}" : "");
+                statusText = null;
+                OnPropertyChanged(nameof(StatusText));
                 if (analysisChanged)
                 {
                     snapshot = await analysisLoader.LoadAsync(query, metricName, window, experimental, cancellationToken);
@@ -389,6 +417,7 @@ namespace ApeRadar.ViewModels
         internal void UseCoordinator(IBattleTrackingCoordinator current)
         {
             if (ReferenceEquals(coordinator, current)) return;
+            checkCancellation?.Cancel();
             coordinator.ReplayMonitor.ImportProgressChanged -= ReplayMonitor_ImportProgressChanged;
             coordinator = current;
             coordinator.ReplayMonitor.ImportProgressChanged += ReplayMonitor_ImportProgressChanged;
@@ -404,12 +433,6 @@ namespace ApeRadar.ViewModels
         {
             coordinator.ReplayMonitor.CancelImport();
             StatusText = Resource("HistoryImportCancelled", "Replay import paused; it will resume next time ApeRadar starts.");
-        }
-
-        public async Task RetryPendingAsync()
-        {
-            await coordinator.RetryPendingAsync();
-            await RefreshAllAsync();
         }
 
         public async Task ClearAsync()
@@ -580,6 +603,8 @@ namespace ApeRadar.ViewModels
                 IReadOnlyList<BattlePlayerRecord> players = await repository.GetBattlePlayersAsync(row.Battle.Id);
                 BattleReview? review = await repository.GetBattleReviewAsync(row.Battle.Id);
                 BattleReview? storedDraft = await repository.GetReviewDraftAsync(row.Battle.Id);
+                var pending = row.Battle.Completeness == BattleCompleteness.Complete
+                    ? null : await repository.GetPendingCheckAsync(row.Battle.Id);
                 if (version != battleDetailLoadVersion || !ReferenceEquals(row, SelectedBattle)) return;
 
                 ClearBattleDetails();
@@ -634,6 +659,7 @@ namespace ApeRadar.ViewModels
                 foreach (string tag in displayedReview.Tags.Where(x => ReviewTags.All(t => t.Key != x)))
                     AddReviewTagOption(tag, tag, true);
                 ApplyDetailMetrics(row, metric);
+                SetPendingCheck(pending);
                 OnPropertyChanged(nameof(BattleDetailTitle));
                 OnPropertyChanged(nameof(BattleDetailMetrics));
                 OnPropertyChanged(nameof(BattleDetailAdvancedSummary)); OnPropertyChanged(nameof(BattleDamageSummary));
@@ -656,6 +682,7 @@ namespace ApeRadar.ViewModels
 
         private void ClearBattleDetails()
         {
+            SetPendingCheck(null);
             loadedBattleReview = null;
             DamageBreakdowns.Clear();
             BattlePlayers.Clear();
@@ -900,6 +927,7 @@ namespace ApeRadar.ViewModels
         private void OnPropertyChanged([CallerMemberName] string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         public void Dispose()
         {
+            checkCancellation?.Cancel();
             KeepReviewDraft();
             Interlocked.Increment(ref battleDetailLoadVersion);
             Interlocked.Increment(ref reloadVersion);

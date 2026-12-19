@@ -158,11 +158,11 @@
                 <Button Content="{DynamicResource HistoryRefresh}" Style="{StaticResource PrimaryButtonStyle}" Click="Refresh_Click" Height="32" Margin="0,0,6,0"/>
                 <Button Content="{DynamicResource HistoryMore}" Click="More_Click" Height="32" Margin="0">
                     <Button.ContextMenu>
-                        <ContextMenu>
+                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                             <MenuItem Header="{DynamicResource HistoryRecordManagement}" Click="ShowManagement_Click"/>
                             <Separator/>
                             <MenuItem Header="{DynamicResource HistoryRetryReplay}" Click="RetryReplay_Click"/>
-                            <MenuItem Header="{DynamicResource HistoryRetryApi}" Click="RetryApi_Click"/>
+                            <MenuItem x:Name="RetryAllPending" Header="{DynamicResource HistoryRetryApi}" Click="RetryApi_Click" IsEnabled="{Binding CanRetryPending}"/>
                             <MenuItem Header="{DynamicResource HistoryCancelImport}" Click="CancelImport_Click"/>
                             <Separator/>
                             <MenuItem Header="{DynamicResource HistoryOpenData}" Click="OpenData_Click"/>
@@ -596,7 +596,17 @@
                         <TextBlock Text="{Binding BattleDetailTitle}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,0"/>
                     </StackPanel>
                 </DockPanel>
-                <Grid Grid.Row="2">
+                <StackPanel Grid.Row="2">
+                    <DockPanel x:Name="PendingCheckBar" Margin="0,0,0,8" Visibility="{Binding HasPendingCheck, Converter={StaticResource WhenTrue}}">
+                        <Button x:Name="CheckBattleButton" DockPanel.Dock="Right" Content="{DynamicResource HistoryRetryBattle}"
+                                Click="CheckBattle_Click" IsEnabled="{Binding CanRetryPending}" Margin="8,0,0,0"/>
+                        <Button x:Name="CheckSourceButton" DockPanel.Dock="Right" Style="{StaticResource PlainButton}"
+                                Content="{DynamicResource HistoryCheckSource}" ToolTip="{DynamicResource DashboardOpenDataSourceSettings}"
+                                Visibility="{Binding ShowDataSourceAction, Converter={StaticResource WhenTrue}}" Click="CheckSource_Click" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="PendingCheckMessage" Text="{Binding PendingCheckText}" ToolTip="{Binding PendingCheckCode}"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
                     <Border Style="{StaticResource MetricsStrip}">
                         <Grid x:Name="BattleDetailMetricCells">
                             <Grid.ColumnDefinitions>
@@ -634,7 +644,7 @@
                             </Border>
                         </Grid>
                     </Border>
-                </Grid>
+                </StackPanel>
                 <Border Grid.Row="3" Style="{StaticResource SurfaceCardStyle}"/>
                 <TabControl Grid.Row="3" x:Name="BattleDetailTabs" BorderThickness="0" Background="Transparent" Padding="0" Margin="10,4,10,10">
                     <TabItem Header="{DynamicResource HistoryRosterSnapshot}">

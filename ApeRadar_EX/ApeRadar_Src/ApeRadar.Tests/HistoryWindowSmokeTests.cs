@@ -103,6 +103,7 @@ public sealed partial class HistoryWindowSmokeTests
     private static void ValidateHistoryWindowLayout(string language)
     {
         ValidateHistoryRecovery(language);
+        ValidateResultChecks(language);
         bool previousShipTypeIconSetting = ApeRadar.Properties.Settings.Default.ShowShipTypeIcon;
         ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = true;
         HistoryAnalysisService historyAnalysis = new();

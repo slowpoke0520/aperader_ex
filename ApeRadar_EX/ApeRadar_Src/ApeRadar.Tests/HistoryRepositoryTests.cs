@@ -166,7 +166,7 @@ public sealed class HistoryRepositoryTests : IDisposable
         Assert.Empty(await repository.GetDuePendingChecksAsync(DateTimeOffset.UtcNow));
     }
 
-    private sealed class ResultProvider : ITrackedPlayerStatsProvider
+    internal sealed class ResultProvider : ITrackedPlayerStatsProvider
     {
         public List<long> Checked { get; } = new();
         public Func<CancellationToken, Task<ShipStatSnapshot?>> Fetch { get; set; } =
