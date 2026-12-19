@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Controls;
@@ -40,35 +42,14 @@ namespace ApeRadar.Utils
             }
         }
 
+        internal static string DisplayNameKey(string shipType) =>
+            "ShipType" + (IconFiles.Keys.FirstOrDefault(name => name.Equals(shipType, StringComparison.OrdinalIgnoreCase)) ?? shipType);
+
         public static string GetDisplayName(string? shipType)
         {
             if (string.IsNullOrWhiteSpace(shipType)) return "";
-            string resourceKey = $"ShipType{shipType}";
+            string resourceKey = DisplayNameKey(shipType);
             return Application.Current?.TryFindResource(resourceKey) as string ?? shipType;
-        }
-
-        public static bool ShouldShow(string? shipType) =>
-            Properties.Settings.Default.ShowShipTypeIcon && GetIcon(shipType) != null;
-
-        public static void RefreshOpenWindows()
-        {
-            if (Application.Current == null) return;
-            foreach (Window window in Application.Current.Windows)
-                RefreshVisualTree(window);
-        }
-
-        private static void RefreshVisualTree(DependencyObject parent)
-        {
-            int childCount = VisualTreeHelper.GetChildrenCount(parent);
-            for (int i = 0; i < childCount; i++)
-            {
-                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
-                if (child is ShipTypeIconBadge badge)
-                {
-                    badge.Refresh();
-                }
-                RefreshVisualTree(child);
-            }
         }
     }
 
@@ -118,26 +99,25 @@ namespace ApeRadar.Utils
             VerticalAlignment = VerticalAlignment.Center;
             SnapsToDevicePixels = true;
             Child = iconShape;
+            PropertyChangedEventManager.AddHandler(Properties.Settings.Default, VisibilityChanged,
+                nameof(Properties.Settings.ShowShipTypeIcon));
             Refresh();
         }
 
-        internal void Refresh()
+        private void VisibilityChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
+
+        private void Refresh()
         {
             ImageSource? source = Properties.Settings.Default.ShowShipTypeIcon
                 ? ShipTypePresentation.GetIcon(ShipType)
                 : null;
-            IconSource = source;
             iconShape.Background = TintBrush ?? NeutralTint;
-            iconShape.OpacityMask = source == null
-                ? null
-                : new ImageBrush(source)
-                {
-                    Stretch = Stretch.Uniform,
-                    AlignmentX = AlignmentX.Center,
-                    AlignmentY = AlignmentY.Center
-                };
-            ToolTip = source == null ? null : ShipTypePresentation.GetDisplayName(ShipType);
             Visibility = source == null ? Visibility.Collapsed : Visibility.Visible;
+            if (ReferenceEquals(source, IconSource)) return;
+            IconSource = source;
+            iconShape.OpacityMask = source == null ? null : new ImageBrush(source) { Stretch = Stretch.Uniform };
+            if (source == null) ClearValue(ToolTipProperty);
+            else SetResourceReference(ToolTipProperty, ShipTypePresentation.DisplayNameKey(ShipType));
         }
 
         private static SolidColorBrush CreateFrozenBrush(Color color)

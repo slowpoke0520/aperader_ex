@@ -382,7 +382,7 @@
 
     <system:String x:Key="SettingsCommonDisplay">新旧界面通用</system:String>
     <system:String x:Key="SkillPreview">水平列预览</system:String>
-    <system:String x:Key="RosterDisplayScope">新版名单自动调整行高，字号固定。同阶数据可在玩家详情中查看，旧版还会增加同阶列。</system:String>
+    <system:String x:Key="RosterDisplayScope">在新版名单上方点“账号”或“同阶”即可切换数据。这里的“显示同阶数据”控制玩家详情和旧版名单的同阶列。</system:String>
     <system:String x:Key="LegacySettingsOnly">仅旧版界面 · 行距、字号与数据项</system:String>
     <system:String x:Key="LegacySettingScope">名单会按可用空间缩小字号。输出文本字号用于旧版图表下方的文本框。</system:String>
     <system:String x:Key="SettingRetries">错误时最多重试次数</system:String>
@@ -646,9 +646,9 @@
     <system:String x:Key="ChkBoxShowExperimentalReplayMetrics">显示实验性 Replay 指标</system:String>
     <system:String x:Key="ToolTipShowExperimentalReplayMetrics">开启后显示尚未覆盖所有游戏版本验证的承受伤害和伤害分类。实验值会明确标记，缺失值不会按 0 计算。</system:String>
     <system:String x:Key="ChkBoxShowTierPerformanceStats">显示同阶数据</system:String>
-    <system:String x:Key="ToolTipShowTierPerformanceStats">显示玩家在当前舰船等级的总场次、胜率和 PR。同阶不足 50 场时会警告，并在悬浮详情中提供邻近等级参考；不会增加 API 请求。</system:String>
-    <system:String x:Key="ChkBoxShowShipTypeIcon">在舰船名称后显示舰种图标</system:String>
-    <system:String x:Key="ToolTipShowShipTypeIcon">使用战舰世界官方 Wiki 的舰种图标标识航母、战列舰、巡洋舰、驱逐舰和潜艇。默认关闭。</system:String>
+    <system:String x:Key="ToolTipShowTierPerformanceStats">在玩家详情和旧版名单中显示同阶场次、胜率、PR。新版名单的“同阶”按钮独立生效。</system:String>
+    <system:String x:Key="ChkBoxShowShipTypeIcon">显示舰种图标</system:String>
+    <system:String x:Key="ToolTipShowShipTypeIcon">在旧版名单、玩家详情和图表提示中显示舰种图标。</system:String>
     <system:String x:Key="ShipTypeAirCarrier">航空母舰</system:String>
     <system:String x:Key="ShipTypeBattleship">战列舰</system:String>
     <system:String x:Key="ShipTypeCruiser">巡洋舰</system:String>
@@ -840,8 +840,7 @@
     <system:String x:Key="RosterDensityCompact">紧凑</system:String>
     <system:String x:Key="RosterDensityComfortable">舒适</system:String>
     <system:String x:Key="ExpanderLegacyDisplay">自定义标志</system:String>
-    <system:String x:Key="ChkBoxShowLegacyPerformanceTag">显示胜率标志</system:String>
-    <system:String x:Key="ToolTipShowLegacyPerformanceTag">在状态区末尾以小徽章显示原有猴子或奖牌；默认关闭。</system:String>
+    <system:String x:Key="ToolTipShowLegacyPerformanceTag">开启“显示水平列”后可选显示方式。标志按“胜率与成分”中的胜率和场次判定，可在“自定义标志”更换图案。</system:String>
     <system:String x:Key="ChkBoxShowAccountRosterColumn">账号数据列</system:String>
     <system:String x:Key="ChkBoxShowShipRosterColumn">单船数据列</system:String>
     <system:String x:Key="ChkBoxShowPerformanceRosterColumn">显示水平列</system:String>
@@ -902,6 +901,8 @@
     <system:String x:Key="RosterSkillUnicum">顶尖</system:String>
     <system:String x:Key="RosterSkillSuperUnicum">超级顶尖</system:String>
     <system:String x:Key="RosterSkillUnavailableTip">账号 PR 不可用</system:String>
+    <system:String x:Key="SampleWithoutBadge">本例无标志</system:String>
+    <system:String x:Key="PerformanceMetricHelp">开启“显示水平列”后，选择按账号 PR 或胜率评价。胜率标志始终按胜率和场次判定。</system:String>
     <system:String x:Key="LabelRosterPerformanceMetric">评价依据</system:String>
     <system:String x:Key="RosterPerformancePR">账号 PR</system:String>
     <system:String x:Key="RosterPerformanceWinrate">胜率</system:String>

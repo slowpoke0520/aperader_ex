@@ -2065,7 +2065,6 @@ public sealed partial class HistoryWindowSmokeTests
         });
 
         ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = false;
-        ShipTypePresentation.RefreshOpenWindows();
         Assert.All(icons, badge =>
         {
             Assert.Equal(Visibility.Collapsed, badge.Visibility);
@@ -2073,7 +2072,6 @@ public sealed partial class HistoryWindowSmokeTests
         });
 
         ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = true;
-        ShipTypePresentation.RefreshOpenWindows();
         Assert.All(icons, badge =>
         {
             Assert.Equal(Visibility.Visible, badge.Visibility);
@@ -2236,7 +2234,9 @@ public sealed partial class HistoryWindowSmokeTests
         try
         {
             ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = false;
-            Assert.False(ShipTypePresentation.ShouldShow("Cruiser"));
+            ShipTypeIconBadge badge = new() { ShipType = "cruiser" };
+            Assert.Equal(Visibility.Collapsed, badge.Visibility);
+            Assert.Null(badge.IconSource);
             Assert.Null(ShipTypePresentation.GetIcon("Unknown"));
             foreach (string shipType in new[] { "AirCarrier", "Battleship", "Cruiser", "Destroyer", "Submarine" })
             {
@@ -2246,7 +2246,9 @@ public sealed partial class HistoryWindowSmokeTests
             }
 
             ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = true;
-            Assert.True(ShipTypePresentation.ShouldShow("Cruiser"));
+            Assert.Equal(Visibility.Visible, badge.Visibility);
+            Assert.Same(ShipTypePresentation.GetIcon("Cruiser"), badge.IconSource);
+            Assert.Equal(ShipTypePresentation.GetDisplayName("Cruiser"), badge.ToolTip);
             Assert.Equal(language == "zh-cn" ? "巡洋舰" : "Cruiser", ShipTypePresentation.GetDisplayName("Cruiser"));
 
             ShipRelationBrushConverter converter = new();
@@ -2321,6 +2323,8 @@ public sealed partial class HistoryWindowSmokeTests
         window.ConfigTabs.SelectedIndex = 5;
         window.UpdateLayout();
         Assert.False(window.BtnDefault.IsEnabled);
+        window.ConfigTabs.SelectedItem = window.WinrateSettingsTab;
+        window.ApplyDefaultsForSelectedPage();
         window.ConfigTabs.SelectedIndex = 1;
         bool persistedIconSetting = ApeRadar.Properties.Settings.Default.ShowShipTypeIcon;
         string persistedDensity = ApeRadar.Properties.Settings.Default.RosterDisplayDensity;
@@ -2334,12 +2338,40 @@ public sealed partial class HistoryWindowSmokeTests
             ApeRadar.Properties.Settings.Default.RosterPerformanceMetric = "Winrate";
             window.ChkBoxShowShipTypeIcon.IsChecked = false;
             window.ComboBoxRosterDisplayDensity.SelectedValue = "Comfortable";
-            window.ChkBoxShowLegacyPerformanceTag.IsChecked = true;
+            window.ComboBoxTagVisibility.SelectedIndex = 1;
             window.ComboBoxRosterPerformanceMetric.SelectedValue = "Winrate";
             window.ApplyDefaultsForSelectedPage();
             Assert.True(window.ChkBoxShowShipTypeIcon.IsChecked);
             Assert.Equal("Standard", window.ComboBoxRosterDisplayDensity.SelectedValue);
-            Assert.False(window.ChkBoxShowLegacyPerformanceTag.IsChecked);
+            Assert.Equal(2, window.ComboBoxTagVisibility.SelectedIndex);
+            Assert.Equal(Visibility.Collapsed, window.BadgePreview.Visibility);
+            Assert.Contains("PR 1920", window.SkillPreviewValue.Text);
+            window.ComboBoxTagVisibility.SelectedIndex = 0;
+            Assert.Equal(Visibility.Visible, window.BadgePreview.Visibility);
+            Assert.Equal(1, window.BadgePreview.Opacity);
+            window.ComboBoxTagVisibility.SelectedIndex = 1;
+            Assert.Equal(0.55, window.BadgePreview.Opacity);
+            window.TxtUnicumIcon.Text = "★";
+            Assert.Equal("★", window.BadgePreview.Text);
+            window.TxtUnicumWinrateThreshold.Text = "90";
+            Assert.Equal(window.FindResource("SampleWithoutBadge"), window.BadgePreview.Text);
+            Assert.Equal(1, window.BadgePreview.Opacity);
+            window.TxtApeWinrateThreshold.Text = "70";
+            Assert.Equal(window.TxtApeIcon.Text, window.BadgePreview.Text);
+            window.TxtApeWinrateThreshold.Text = "47";
+            window.TxtUnicumWinrateThreshold.Text = "58";
+            Assert.Equal("★", window.BadgePreview.Text);
+            window.ComboBoxRosterPerformanceMetric.SelectedValue = "Winrate";
+            window.ComboBoxWinrateTypeSelect.SelectedIndex = 1;
+            Assert.Contains($"WWR {.581:p1}", window.SkillPreviewValue.Text);
+            window.ComboBoxWinrateTypeSelect.SelectedIndex = 0;
+            Assert.Contains($"WR {.602:p1}", window.SkillPreviewValue.Text);
+            foreach (var control in new Control[] { window.ChkBoxShowShipTypeIcon, window.ChkBoxShowTierPerformanceStats,
+                window.ComboBoxTagVisibility, window.ComboBoxRosterPerformanceMetric })
+                Assert.Equal(Assert.IsType<string>(control.ToolTip), System.Windows.Automation.AutomationProperties.GetHelpText(control));
+            window.UpdateLayout();
+            SaveWindowSnapshot(window, $"config-{language}-badges.png");
+            window.ApplyDefaultsForSelectedPage();
             Assert.Equal("PR", window.ComboBoxRosterPerformanceMetric.SelectedValue);
             Assert.False(ApeRadar.Properties.Settings.Default.ShowShipTypeIcon);
             Assert.Equal("Comfortable", ApeRadar.Properties.Settings.Default.RosterDisplayDensity);
@@ -2564,6 +2596,28 @@ public sealed partial class HistoryWindowSmokeTests
         Assert.InRange(density.Bottom, 0, window.ActualHeight);
         SaveWindowSnapshot(window, $"config-search-target-{language}-600x360.png");
 
+        Assert.True(search.Focus());
+        window.ChkBoxShowPerformanceRosterColumn.IsChecked = false;
+        Assert.False(window.ComboBoxTagVisibility.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, window.BadgePreview.Visibility);
+        search.Text = (string)window.FindResource("LabelColumnVisibilityTag");
+        Press(System.Windows.Input.Key.Enter);
+        Assert.True(window.ChkBoxShowPerformanceRosterColumn.IsKeyboardFocusWithin);
+        window.ChkBoxShowPerformanceRosterColumn.IsChecked = true;
+        Assert.True(window.ComboBoxTagVisibility.IsEnabled);
+        Assert.True(search.Focus());
+        search.Text = language == "zh-cn" ? "图表提示" : "chart tooltips";
+        Press(System.Windows.Input.Key.Enter);
+        Assert.True(window.ChkBoxShowShipTypeIcon.IsKeyboardFocusWithin);
+        Assert.True(search.Focus());
+        search.Text = (string)window.FindResource("LabelColumnVisibilityTag");
+        Press(System.Windows.Input.Key.Enter);
+        Assert.True(window.ComboBoxTagVisibility.IsKeyboardFocusWithin);
+        Rect badge = window.ComboBoxTagVisibility.TransformToAncestor(window)
+            .TransformBounds(new Rect(window.ComboBoxTagVisibility.RenderSize));
+        Assert.InRange(badge.Right, 0, window.ActualWidth);
+        Assert.InRange(badge.Bottom, 0, window.ActualHeight);
+        SaveWindowSnapshot(window, $"config-{language}-badge-search.png");
         Assert.True(search.Focus());
         search.Text = "vOrTeX";
         window.UpdateLayout();

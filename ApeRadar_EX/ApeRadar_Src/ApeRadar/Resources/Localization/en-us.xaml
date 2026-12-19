@@ -290,7 +290,7 @@
     <system:String x:Key="ComboBoxItemRainbow">Rainbow</system:String>
     <system:String x:Key="ComboBoxItemVisible">Visible</system:String>
     <system:String x:Key="ComboBoxItemFaded">Faded</system:String>
-    <system:String x:Key="ComboBoxItemCollapsed">Collapsed</system:String>
+    <system:String x:Key="ComboBoxItemCollapsed">Hidden</system:String>
     <system:String x:Key="ComboBoxItemAPITypeVortex">Vortex API</system:String>
     <system:String x:Key="ComboBoxItemAPITypeWGPublic">WG Public API</system:String>
     <system:String x:Key="ComboBoxItemAPITypeWGPublicWithYuyukoProxy">WG Public API with Yuyuko Proxy</system:String>
@@ -382,7 +382,7 @@
 
     <system:String x:Key="SettingsCommonDisplay">Both interfaces</system:String>
     <system:String x:Key="SkillPreview">Skill preview</system:String>
-    <system:String x:Key="RosterDisplayScope">Dashboard rows adapt to the window. Text uses fixed sizes. Same-tier stats appear in player details and also in a separate column in Legacy.</system:String>
+    <system:String x:Key="RosterDisplayScope">Choose Account or Tier above the Dashboard roster. The same-tier setting here controls player details and the extra column in Legacy.</system:String>
     <system:String x:Key="LegacySettingsOnly">Legacy only · Density, text size and metrics</system:String>
     <system:String x:Key="LegacySettingScope">Roster text may shrink to fit. Output size applies to the text below the Legacy charts.</system:String>
     <system:String x:Key="SettingRetries">Maximum retries on error</system:String>
@@ -646,9 +646,9 @@
     <system:String x:Key="ChkBoxShowExperimentalReplayMetrics">Show experimental Replay metrics</system:String>
     <system:String x:Key="ToolTipShowExperimentalReplayMetrics">Shows damage-taken and breakdown values that are not yet verified across every game version. Experimental values are labelled and missing values never count as zero.</system:String>
     <system:String x:Key="ChkBoxShowTierPerformanceStats">Show same-tier stats</system:String>
-    <system:String x:Key="ToolTipShowTierPerformanceStats">Shows total battles, win rate, and PR at the tier of each player's current ship. Fewer than 50 same-tier battles are flagged and nearby tiers appear only as tooltip context. This adds no API requests.</system:String>
-    <system:String x:Key="ChkBoxShowShipTypeIcon">Show ship type icon after ship names</system:String>
-    <system:String x:Key="ToolTipShowShipTypeIcon">Uses the official World of Warships Wiki icons for aircraft carriers, battleships, cruisers, destroyers, and submarines. Off by default.</system:String>
+    <system:String x:Key="ToolTipShowTierPerformanceStats">Show battles, win rate and PR for the current tier in player details and Legacy. The Dashboard tier button works independently.</system:String>
+    <system:String x:Key="ChkBoxShowShipTypeIcon">Show ship class icons</system:String>
+    <system:String x:Key="ToolTipShowShipTypeIcon">Show ship class icons in Legacy rows, player details and chart tooltips.</system:String>
     <system:String x:Key="ShipTypeAirCarrier">Aircraft carrier</system:String>
     <system:String x:Key="ShipTypeBattleship">Battleship</system:String>
     <system:String x:Key="ShipTypeCruiser">Cruiser</system:String>
@@ -840,8 +840,7 @@
     <system:String x:Key="RosterDensityCompact">Compact</system:String>
     <system:String x:Key="RosterDensityComfortable">Comfortable</system:String>
     <system:String x:Key="ExpanderLegacyDisplay">Custom badges</system:String>
-    <system:String x:Key="ChkBoxShowLegacyPerformanceTag">Show win rate badges</system:String>
-    <system:String x:Key="ToolTipShowLegacyPerformanceTag">Show the original monkey or medal as a small badge at the end of the status area. Off by default.</system:String>
+    <system:String x:Key="ToolTipShowLegacyPerformanceTag">Turn on the skill column to choose a style. Badges follow win rate and battle count thresholds. Change their symbols under Custom badges.</system:String>
     <system:String x:Key="ChkBoxShowAccountRosterColumn">Account data column</system:String>
     <system:String x:Key="ChkBoxShowShipRosterColumn">Ship data column</system:String>
     <system:String x:Key="ChkBoxShowPerformanceRosterColumn">Show skill column</system:String>
@@ -902,6 +901,8 @@
     <system:String x:Key="RosterSkillUnicum">Unicum</system:String>
     <system:String x:Key="RosterSkillSuperUnicum">Super unicum</system:String>
     <system:String x:Key="RosterSkillUnavailableTip">Account PR unavailable</system:String>
+    <system:String x:Key="SampleWithoutBadge">No badge for this sample</system:String>
+    <system:String x:Key="PerformanceMetricHelp">Turn on the skill column to select account PR or win rate. Badges always use win rate and battle count.</system:String>
     <system:String x:Key="LabelRosterPerformanceMetric">Rating based on</system:String>
     <system:String x:Key="RosterPerformancePR">Account PR</system:String>
     <system:String x:Key="RosterPerformanceWinrate">Win rate</system:String>

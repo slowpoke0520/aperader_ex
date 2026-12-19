@@ -148,6 +148,16 @@ public sealed class RosterPresentationServiceTests
         Assert.DoesNotContain(row.StatusBadges, badge => badge.Kind == RosterBadgeKind.RecentEncounter);
     }
 
+    [Theory]
+    [InlineData(false, 0, 2)]
+    [InlineData(false, 1, 2)]
+    [InlineData(false, 2, 2)]
+    [InlineData(true, 0, 0)]
+    [InlineData(true, 1, 1)]
+    [InlineData(true, 2, 2)]
+    public void OneBadgeChoiceKeepsTheExistingAppearance(bool enabled, int style, int expected) =>
+        Assert.Equal(expected, RosterPresentationOptions.BadgeMode(enabled, style));
+
     [Fact]
     public void LegacyPerformanceIcon_IsOffByDefaultAndOptionalInsideColorCell()
     {
@@ -161,8 +171,11 @@ public sealed class RosterPresentationServiceTests
             player.AccountWinrate = 0.35;
 
             PlayerRosterRowViewModel disabled = CreateRow(player, new(0, 0, 0, 0, 0, 0, 0, true));
-            PlayerRosterRowViewModel enabled = CreateRow(player, new(0, 0, 0, 0, 0, 0, 0, true, ShowLegacyPerformanceTag: true, LegacyTagVisibility: 0));
+            PlayerRosterRowViewModel enabled = CreateRow(player, new(0, 0, 0, 0, 0, 0, 0, true, WinrateBadgeVisibility: 0));
 
+            var dimmed = CreateRow(player, new(0, 0, 0, 0, 0, 0, 0, true, WinrateBadgeVisibility: 1));
+            Assert.Equal(enabled.Performance.Icon, dimmed.Performance.Icon);
+            Assert.Equal(0.55, dimmed.Performance.IconOpacity);
             Assert.Empty(disabled.Performance.Icon);
             Assert.Equal(ApeRadar.Properties.Settings.Default.ApeIcon, enabled.Performance.Icon);
             Assert.Equal("#000000", enabled.Performance.ForegroundColor);
