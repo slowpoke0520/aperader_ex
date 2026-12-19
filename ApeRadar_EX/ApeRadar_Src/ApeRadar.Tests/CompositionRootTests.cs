@@ -62,12 +62,22 @@ public sealed class CompositionRootTests
         RecordingCoordinator first = Assert.Single(coordinators);
         Assert.Equal(1, first.InitializeCount);
         Assert.False(first.IsDisposed);
+        using var history = new ApeRadar.ViewModels.HistoryViewModel(services.Repository, analysis,
+            services.SessionAnalysis, services.Insights, first, "Microsoft YaHei");
+        Assert.Equal(1, first.Monitor.Listeners);
 
         await services.InitializeAsync("D:\\Games\\WorldOfWarships");
 
         Assert.True(first.IsDisposed);
         Assert.Equal(2, coordinators.Count);
         Assert.Equal(1, coordinators[1].InitializeCount);
+        history.UseCoordinator(services.Coordinator);
+        history.UseCoordinator(services.Coordinator);
+        Assert.Equal(0, first.Monitor.Listeners);
+        Assert.Equal(1, coordinators[1].Monitor.Listeners);
+        await history.RetryFailedReplaysAsync();
+        Assert.Equal(0, first.Monitor.Retries);
+        Assert.Equal(1, coordinators[1].Monitor.Retries);
 
         await services.DisposeAsync();
         Assert.True(coordinators[1].IsDisposed);
@@ -75,7 +85,8 @@ public sealed class CompositionRootTests
 
     private sealed class RecordingCoordinator : IBattleTrackingCoordinator
     {
-        public IReplayMonitor ReplayMonitor { get; } = new NullReplayMonitor();
+        public RecordingMonitor Monitor { get; } = new();
+        public IReplayMonitor ReplayMonitor => Monitor;
         public int InitializeCount { get; private set; }
         public bool IsDisposed { get; private set; }
 
@@ -95,13 +106,19 @@ public sealed class CompositionRootTests
         }
     }
 
-    private sealed class NullReplayMonitor : IReplayMonitor
+    private sealed class RecordingMonitor : IReplayMonitor
     {
-        public event EventHandler<ReplayImportProgress>? ImportProgressChanged { add { } remove { } }
+        public int Listeners { get; private set; }
+        public int Retries { get; private set; }
+        public event EventHandler<ReplayImportProgress>? ImportProgressChanged { add => Listeners++; remove => Listeners--; }
 
         public Task StartAsync(string gamePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task RescanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task RetryFailedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task RetryFailedAsync(CancellationToken cancellationToken = default)
+        {
+            Retries++;
+            return Task.CompletedTask;
+        }
         public void CancelImport() { }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

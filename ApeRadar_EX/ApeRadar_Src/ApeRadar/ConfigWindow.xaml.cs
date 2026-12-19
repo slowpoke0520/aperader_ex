@@ -5,7 +5,9 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Forms;
+using System.Windows.Automation;
+using System.Windows.Input;
+using FolderBrowserDialog = System.Windows.Forms.FolderBrowserDialog;
 using WpfTextBox = System.Windows.Controls.TextBox;
 using ApeRadar.Models;
 using ApeRadar.Services;
@@ -27,7 +29,6 @@ namespace ApeRadar
 
     partial class ConfigWindow : Window
     {
-        private readonly bool initializeRuntime;
         private readonly string initialMainInterfaceStyle;
         private readonly SettingsDraft settingsDraft;
 
@@ -421,7 +422,6 @@ namespace ApeRadar
 
         internal ConfigWindow(bool initializeRuntime)
         {
-            this.initializeRuntime = initializeRuntime;
             initialMainInterfaceStyle = NormalizeMainInterfaceStyle(Properties.Settings.Default.MainInterfaceStyle);
             settingsDraft = new SettingsDraft(Properties.Settings.Default);
             InitializeComponent();
@@ -437,12 +437,136 @@ namespace ApeRadar
             SetWatchListPlayers(WatchListDraft.ReadPlayers(WatchListUtils.ReadWatchList(WatchListPath)));
         }
 
-        private System.Windows.Controls.Control? navigationTarget;
+        private sealed record SettingMatch(TabItem Page, Control Target, Expander? Group, string Caption, string Section);
+
+        private WpfTextBox SettingsSearchBox => (WpfTextBox)ConfigTabs.Template.FindName("SettingsSearchBox", ConfigTabs);
+        private ListBox SettingsMatches => (ListBox)ConfigTabs.Template.FindName("SettingsMatches", ConfigTabs);
+
+        // Walk the declared panels, including inactive tabs. Do not index user input or watch-list data.
+        private IEnumerable<SettingMatch> SearchableSettings(TabItem page, Panel panel, Expander? group = null)
+        {
+            string section = page.Header is TextBlock header ? header.Text.ReplaceLineEndings(" ") : (string)page.Header;
+            if (group != null) section += " · " + group.Header;
+            foreach (UIElement child in panel.Children)
+            {
+                if (child is Panel nested)
+                {
+                    foreach (var item in SearchableSettings(page, nested, group)) yield return item;
+                }
+                else if (child is Expander { Content: Panel body } expander)
+                {
+                    foreach (var item in SearchableSettings(page, body, expander)) yield return item;
+                }
+                else if (child is Control control && control != WatchClearSearch)
+                {
+                    string caption = control switch
+                    {
+                        CheckBox { Content: string text } => text,
+                        Button { Content: string text } => text,
+                        Button { Content: TextBlock label } => label.Text.ReplaceLineEndings(" "),
+                        _ => AutomationProperties.GetName(control)
+                    };
+                    if (string.IsNullOrWhiteSpace(caption)) continue;
+                    if (control is Slider && group != null) caption = FindResource("LabelFontSize") + " · " + caption;
+                    if (control == TxtApeWinrateThreshold || control == TxtApeBattleCountThreshold)
+                        caption = FindResource("LabelApeIcon") + " · " + caption;
+                    if (control == TxtUnicumWinrateThreshold || control == TxtUnicumBattleCountThreshold)
+                        caption = FindResource("LabelUnicumIcon") + " · " + caption;
+                    yield return new SettingMatch(page, control, group, caption, section);
+                }
+            }
+        }
+
+        private void SettingsSearch_Changed(object sender, TextChangedEventArgs e)
+        {
+            var results = SettingsMatches;
+            string query = ((WpfTextBox)sender).Text.Trim();
+            if (query.Length == 0)
+            {
+                results.ItemsSource = null;
+                return;
+            }
+
+            bool Matches(SettingMatch item)
+            {
+                bool Contains(string? text) => text?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
+                if (Contains(item.Caption) || Contains(item.Section)) return true;
+                return item.Target is ComboBox combo && combo.Items.Cast<object>().Any(option => option switch
+                {
+                    ComboBoxItem choice => Contains(choice.Content as string),
+                    ListItem choice => Contains(choice.Content as string),
+                    _ => false
+                });
+            }
+
+            results.ItemsSource = ConfigTabs.Items.Cast<TabItem>()
+                .SelectMany(page => SearchableSettings(page, (Panel)page.Content))
+                .Where(Matches)
+                .OrderByDescending(item => item.Caption.Equals(query, StringComparison.CurrentCultureIgnoreCase))
+                .ThenByDescending(item => item.Caption.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                .ToArray();
+            if (results.HasItems)
+            {
+                results.SelectedIndex = 0;
+                results.ScrollIntoView(results.SelectedItem);
+            }
+        }
+
+        private void SettingsClearSearch_Click(object sender, RoutedEventArgs e)
+        {
+            SettingsSearchBox.Clear();
+            SettingsSearchBox.Focus();
+        }
+
+        private void Settings_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                SettingsSearchBox.Focus();
+                SettingsSearchBox.SelectAll();
+                e.Handled = true;
+                return;
+            }
+            if (!SettingsSearchBox.IsKeyboardFocusWithin && !SettingsMatches.IsKeyboardFocusWithin) return;
+            var results = SettingsMatches;
+            if (e.Key == Key.Escape)
+                SettingsClearSearch_Click(sender, e);
+            else if (e.Key == Key.Enter && results.SelectedItem is SettingMatch selected)
+                OpenSetting(selected);
+            else if (e.Key is Key.Down or Key.Up && results.HasItems && SettingsSearchBox.IsKeyboardFocusWithin)
+            {
+                int offset = e.Key == Key.Down ? 1 : -1;
+                results.SelectedIndex = Math.Clamp(results.SelectedIndex + offset, 0, results.Items.Count - 1);
+                results.ScrollIntoView(results.SelectedItem);
+            }
+            else return;
+            e.Handled = true;
+        }
+
+        private void SettingsMatch_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { DataContext: SettingMatch match }) OpenSetting(match);
+        }
+
+        private void OpenSetting(SettingMatch match)
+        {
+            if (match.Group != null) match.Group.IsExpanded = true;
+            Control target = match.Target;
+            if (!target.IsEnabled)
+            {
+                if (target == ChkBoxAutoCopy) target = ChkBoxTextOutputUnlocked;
+                if (target == ComboBoxRosterPerformanceMetric || target == ChkBoxShowLegacyPerformanceTag)
+                    target = ChkBoxShowPerformanceRosterColumn;
+            }
+            NavigateTo(match.Page, target);
+        }
+
+        private Control? navigationTarget;
         private TabItem? navigationPage;
 
         internal void NavigateTo(SettingsDestination destination)
         {
-            (TabItem Page, System.Windows.Controls.Control Target) navigation = destination switch
+            (TabItem Page, Control Target) navigation = destination switch
             {
                 SettingsDestination.GamePath => (GeneralSettingsTab, ComboBoxGamePath),
                 SettingsDestination.DataSource => (AdvancedSettingsTab, ComboBoxAPIType),
@@ -450,9 +574,14 @@ namespace ApeRadar
                 SettingsDestination.Updates => (GeneralSettingsTab, ComboBoxSoftwareUpdateChannel),
                 _ => (GeneralSettingsTab, ComboBoxServer)
             };
-            navigationTarget = navigation.Target;
-            navigationPage = navigation.Page;
-            ConfigTabs.SelectedItem = navigationPage;
+            NavigateTo(navigation.Page, navigation.Target);
+        }
+
+        private void NavigateTo(TabItem page, Control target)
+        {
+            navigationTarget = target;
+            navigationPage = page;
+            ConfigTabs.SelectedItem = page;
             if (IsLoaded) QueueNavigationFocus();
         }
 
@@ -462,10 +591,12 @@ namespace ApeRadar
         private void FocusNavigationTarget()
         {
             if (navigationTarget == null || !IsLoaded) return;
+            SettingsSearchBox.Clear();
             // Window activation can restore focus to a control on the previous tab.
             // Reapply the destination after that restoration, before focusing it.
             ConfigTabs.SelectedItem = navigationPage;
             UpdateLayout();
+            navigationPage?.BringIntoView();
             if (!navigationTarget.IsVisible) return;
             navigationTarget.BringIntoView();
             navigationTarget.Focus();
@@ -606,11 +737,6 @@ namespace ApeRadar
 
         internal static string NormalizeMainInterfaceStyle(string? value) =>
             string.Equals(value, "Legacy", StringComparison.OrdinalIgnoreCase) ? "Legacy" : "Dashboard";
-
-        private void ConfigWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
-        {
-            if (initializeRuntime) LoadSettings();
-        }
 
         private void ChkBoxTextOutputUnlocked_Checked(object sender, RoutedEventArgs e)
         {

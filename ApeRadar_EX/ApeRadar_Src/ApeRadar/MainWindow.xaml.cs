@@ -66,11 +66,6 @@ namespace ApeRadar
         private readonly ObservableCollection<string> tierMetricHeaders = new();
         public IEnumerable AlliesRosterRows => alliesRosterRows;
         public IEnumerable EnemiesRosterRows => enemiesRosterRows;
-        public IEnumerable<string> AccountMetricHeaders => accountMetricHeaders;
-        public IEnumerable<string> WeightedMetricHeaders => weightedMetricHeaders;
-        public IEnumerable<string> ShipMetricHeaders => shipMetricHeaders;
-        public IEnumerable<string> PersonalRatingMetricHeaders => personalRatingMetricHeaders;
-        public IEnumerable<string> TierMetricHeaders => tierMetricHeaders;
 
         public static readonly DependencyProperty EffectivePlayerFontSizeProperty = DependencyProperty.Register(
             nameof(EffectivePlayerFontSize), typeof(double), typeof(MainWindow), new PropertyMetadata(18d));
@@ -78,10 +73,6 @@ namespace ApeRadar
             nameof(EffectiveStatisticsFontSize), typeof(double), typeof(MainWindow), new PropertyMetadata(16d));
         public static readonly DependencyProperty EffectiveColumnHeaderHeightProperty = DependencyProperty.Register(
             nameof(EffectiveColumnHeaderHeight), typeof(double), typeof(MainWindow), new PropertyMetadata(28d));
-        public static readonly DependencyProperty IsCompactRosterProperty = DependencyProperty.Register(
-            nameof(IsCompactRoster), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
-        public static readonly DependencyProperty UseCompactStatusBadgesProperty = DependencyProperty.Register(
-            nameof(UseCompactStatusBadges), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
 
         public double EffectivePlayerFontSize
         {
@@ -99,18 +90,6 @@ namespace ApeRadar
         {
             get => (double)GetValue(EffectiveColumnHeaderHeightProperty);
             private set => SetValue(EffectiveColumnHeaderHeightProperty, value);
-        }
-
-        public bool IsCompactRoster
-        {
-            get => (bool)GetValue(IsCompactRosterProperty);
-            private set => SetValue(IsCompactRosterProperty, value);
-        }
-
-        public bool UseCompactStatusBadges
-        {
-            get => (bool)GetValue(UseCompactStatusBadgesProperty);
-            private set => SetValue(UseCompactStatusBadgesProperty, value);
         }
 
         public RosterStatusViewModel RosterStatus { get; } = new();
@@ -623,8 +602,6 @@ namespace ApeRadar
             EffectiveColumnHeaderHeight = fit.Layout.ColumnHeaderHeight;
             EffectivePlayerFontSize = fit.Layout.PlayerFontSize;
             EffectiveStatisticsFontSize = fit.Layout.StatisticsFontSize;
-            IsCompactRoster = density == RosterDisplayDensity.Compact;
-            UseCompactStatusBadges = fit.Layout.UseCompactStatusBadges;
             detailPopup.UpdateBounds();
         }
 
@@ -968,7 +945,7 @@ namespace ApeRadar
 
         private void BtnHistory_Click(object sender, RoutedEventArgs e)
         {
-            HistoryWindow window = new(historyServices, initializeOnLoaded: true) { Owner = this };
+            HistoryWindow window = new(historyServices, initializeOnLoaded: true) { Owner = this, SettingsRequested = OpenSettings };
             if (DataContext is Battlefield battlefield && battlefield.Allies.FirstOrDefault(x => x.Relation == "0") is Player self)
                 window.SetAccountContext(ServerExt.GetNameByServer(self.Server), self.ID);
             window.Show();
@@ -1014,6 +991,10 @@ namespace ApeRadar
             try
             {
                 await historyServices.InitializeAsync(Properties.Settings.Default.GamePath);
+                // A changed game path replaces the replay monitor while history windows can stay open.
+                foreach (HistoryWindow history in Application.Current.Windows.OfType<HistoryWindow>())
+                    if (history.HistoryServices == historyServices)
+                        history.UseCurrentCoordinator();
                 LogUtils.WriteInfo($"Battle history database: {historyServices.Repository.DatabasePath}");
                 await RefreshSessionSummaryAsync();
             }
@@ -1357,11 +1338,6 @@ namespace ApeRadar
             Properties.Settings.Default.Save();
 
             RefreshPlayerList();
-        }
-
-        private void HyperLinkApeRadarWebsite_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
-        {
-            Process.Start("explorer.exe", e.Uri.AbsoluteUri);
         }
 
         protected override void OnClosed(EventArgs e)

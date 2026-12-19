@@ -152,7 +152,6 @@ namespace ApeRadar.ViewModels
     {
         public RosterColumnKind Kind { get; }
         public IReadOnlyList<MetricItemViewModel> Items { get; }
-        public int MaximumLineCount => Items.Count;
         public bool IsVisible => Items.Count > 0;
 
         public RosterMetricColumnViewModel(RosterColumnKind kind, IEnumerable<MetricItemViewModel?> items)

@@ -26,7 +26,7 @@ namespace ApeRadar.ViewModels
         private readonly IHistoryAnalysisService analysis;
         private readonly ISessionAnalysisService sessionAnalysis;
         private readonly IImprovementInsightService insightService;
-        private readonly IBattleTrackingCoordinator coordinator;
+        private IBattleTrackingCoordinator coordinator;
         private readonly string chartFontFamily;
         private readonly HistoryAnalysisLoader analysisLoader;
         private HistoryAnalysisSnapshot? analysisSnapshot;
@@ -214,8 +214,18 @@ namespace ApeRadar.ViewModels
 
         public async Task InitializeAsync()
         {
-            await repository.InitializeAsync();
-            await LoadServersAsync();
+            IsBusy = true;
+            try
+            {
+                await repository.InitializeAsync();
+                await LoadServersAsync();
+            }
+            catch (Exception ex)
+            {
+                ReportLoadError(ex);
+                IsBusy = false;
+                throw;
+            }
             ApplyDateRange("week");
             await ReloadAsync();
             await LoadSessionsAsync();
@@ -314,7 +324,8 @@ namespace ApeRadar.ViewModels
                 foreach (HistoryRowViewModel row in Rows) row.ApplyReview(reviews.GetValueOrDefault(row.Battle.Id));
                 SelectedBattle = selectedId.HasValue ? Rows.FirstOrDefault(x => x.Battle.Id == selectedId.Value) : null;
                 if (SelectedBattle != null) IsBattleDetailOpen = detailWasOpen;
-                StatusText = string.Format(Resource("HistoryLoadedStatus", "Loaded {0} records"), recordCount) + $" · {PageText}";
+                StatusText = string.Format(Resource("HistoryLoadedStatus", "Loaded {0} records"), recordCount)
+                    + (TotalPages > 1 ? $" · {PageText}" : "");
                 if (analysisChanged)
                 {
                     snapshot = await analysisLoader.LoadAsync(query, metricName, window, experimental, cancellationToken);
@@ -328,20 +339,16 @@ namespace ApeRadar.ViewModels
                     ApplyMetricSamples(snapshot.Summary);
                 }
                 await LoadApiIntervalsAsync(query, cancellationToken, version);
+                if (version == reloadVersion) UpdateRecordsState(failed: false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
             catch (Exception ex)
             {
-                if (version == reloadVersion) StatusText = string.Format(Resource("HistoryLoadFailed", "Unable to load history: {0}"), ex.Message);
+                if (version == reloadVersion) ReportLoadError(ex);
             }
             finally
             {
-                if (version == reloadVersion)
-                {
-                    OnPropertyChanged(nameof(EmptyRecordsText));
-                    OnPropertyChanged(nameof(EmptyRecordsAction));
-                    IsBusy = false;
-                }
+                if (version == reloadVersion) IsBusy = false;
             }
         }
 
@@ -359,6 +366,14 @@ namespace ApeRadar.ViewModels
             if (!CanGoNext) return;
             CurrentPage++;
             await ReloadCoreAsync(debounce: false, reuseAnalysis: true);
+        }
+
+        internal void UseCoordinator(IBattleTrackingCoordinator current)
+        {
+            if (ReferenceEquals(coordinator, current)) return;
+            coordinator.ReplayMonitor.ImportProgressChanged -= ReplayMonitor_ImportProgressChanged;
+            coordinator = current;
+            coordinator.ReplayMonitor.ImportProgressChanged += ReplayMonitor_ImportProgressChanged;
         }
 
         public async Task RetryFailedReplaysAsync()
@@ -402,6 +417,12 @@ namespace ApeRadar.ViewModels
             string directory = System.IO.Path.GetDirectoryName(repository.DatabasePath)!;
             System.IO.Directory.CreateDirectory(directory);
             Process.Start(new ProcessStartInfo { FileName = "explorer.exe", ArgumentList = { directory }, UseShellExecute = true });
+        }
+
+        private void ReportLoadError(Exception exception)
+        {
+            ReportError(exception);
+            UpdateRecordsState(failed: true);
         }
 
         public void ReportError(Exception exception) =>

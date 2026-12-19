@@ -37,6 +37,11 @@ namespace ApeRadar
             this.historyServices = historyServices ?? throw new ArgumentNullException(nameof(historyServices));
             this.ownsHistoryServices = ownsHistoryServices;
             InitializeComponent();
+            KeyDown += HistoryWindow_KeyDown;
+            Loaded += (_, _) =>
+            {
+                if (SettingsRequested == null) HistoryGamePathButton.Visibility = Visibility.Collapsed;
+            };
             HistoryChart.Tooltip = new ShipAwareChartTooltip();
             string chartFontFamily = ChartFontUtils.Resolve(HistoryChart.FontFamily);
             HistoryChart.TooltipTextPaint = new SolidColorPaint
@@ -63,6 +68,8 @@ namespace ApeRadar
 
         internal History.HistoryServices HistoryServices => historyServices;
         internal long? InitialBattleId { get; init; }
+        internal Action<SettingsDestination>? SettingsRequested { get; init; }
+        internal void UseCurrentCoordinator() => viewModel.UseCoordinator(historyServices.Coordinator);
         internal void SetAccountContext(string server,string account) => viewModel.SetAccountContext(server,account);
 
         private void OpenEncounters(object sender, RoutedEventArgs e)
@@ -105,9 +112,16 @@ namespace ApeRadar
 
         private async void HistoryWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            await InitializeHistoryAsync();
+        }
+
+        private async System.Threading.Tasks.Task InitializeHistoryAsync()
+        {
+            if (viewModel.IsBusy) return;
             await RunSafeAsync(async () =>
             {
                 await viewModel.InitializeAsync();
+                if (!IsLoaded) return;
                 ready = true;
                 if (InitialBattleId is long id)
                 {
@@ -145,18 +159,10 @@ namespace ApeRadar
             }
         }
 
-        private async void Date_Changed(object sender, SelectionChangedEventArgs e)
-        {
-            if (ready && !filterRefreshInProgress)
-            {
-                viewModel.ResetPage();
-                await RunSafeAsync(() => viewModel.ReloadAsync(debounce: true));
-            }
-        }
-
         private async void EmptyRecords_Click(object sender, RoutedEventArgs e)
         {
-            if (!ready || filterRefreshInProgress) return;
+            if (!ready) { await InitializeHistoryAsync(); return; }
+            if (filterRefreshInProgress || viewModel.IsBusy) return;
             filterRefreshInProgress = true;
             try
             {
@@ -165,6 +171,9 @@ namespace ApeRadar
             }
             finally { filterRefreshInProgress = false; }
         }
+
+        private void GamePath_Click(object sender, RoutedEventArgs e) =>
+            SettingsRequested?.Invoke(SettingsDestination.GamePath);
 
         private async void ResetFilters_Click(object sender, RoutedEventArgs e)
         {
@@ -238,6 +247,13 @@ namespace ApeRadar
             }
         }
 
+        private void HistoryWindow_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || !viewModel.IsBattleDetailOpen || Keyboard.Modifiers != ModifierKeys.None) return;
+            BackToRecords_Click(sender, e);
+            e.Handled = true;
+        }
+
         private void BackToRecords_Click(object sender, RoutedEventArgs e)
         {
             viewModel.IsBattleDetailOpen = false;
@@ -305,7 +321,14 @@ namespace ApeRadar
         private async void PreviousPage_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.PreviousPageAsync);
         private async void NextPage_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.NextPageAsync);
 
-        private async void Refresh_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RefreshAllAsync);
+        private async void Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            if (!ready) { await InitializeHistoryAsync(); return; }
+            if (filterRefreshInProgress || viewModel.IsBusy) return;
+            filterRefreshInProgress = true;
+            try { await RunSafeAsync(viewModel.RefreshAllAsync); }
+            finally { filterRefreshInProgress = false; }
+        }
         private async void RetryReplay_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RetryFailedReplaysAsync);
         private void CancelImport_Click(object sender, RoutedEventArgs e) => viewModel.CancelReplayImport();
         private async void RetryApi_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RetryPendingAsync);

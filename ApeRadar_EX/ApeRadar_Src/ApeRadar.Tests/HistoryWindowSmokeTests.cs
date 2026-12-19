@@ -102,6 +102,7 @@ public sealed partial class HistoryWindowSmokeTests
 
     private static void ValidateHistoryWindowLayout(string language)
     {
+        ValidateHistoryRecovery(language);
         bool previousShipTypeIconSetting = ApeRadar.Properties.Settings.Default.ShowShipTypeIcon;
         ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = true;
         HistoryAnalysisService historyAnalysis = new();
@@ -164,6 +165,82 @@ public sealed partial class HistoryWindowSmokeTests
             window?.Close();
             historyWindowServices.DisposeAsync().AsTask().GetAwaiter().GetResult();
             ApeRadar.Properties.Settings.Default.ShowShipTypeIcon = previousShipTypeIconSetting;
+        }
+    }
+
+    private sealed class RecoveringRepository() : HistoryPagingTests.ReadRepository(0)
+    {
+        internal int Initializations;
+        internal bool FailQuery;
+        public override Task InitializeAsync(CancellationToken cancellationToken = default) =>
+            ++Initializations == 1 ? Task.FromException(new IOException("History temporarily unavailable")) : Task.CompletedTask;
+        public override Task<IReadOnlyList<HistoryFilterOption>> GetServersAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<HistoryFilterOption>>([new() { Value = "ASIA", Display = "ASIA" }]);
+        public override Task<IReadOnlyList<HistoryFilterOption>> GetAccountsAsync(string? server, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<HistoryFilterOption>>([new() { Value = "1", Display = "Tester" }]);
+        public override Task<IReadOnlyList<HistoryFilterOption>> GetShipsAsync(string? server, string? accountId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<HistoryFilterOption>>([]);
+        public override Task<IReadOnlyList<BattleSession>> GetSessionsAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<BattleSession>>([]);
+        public override Task<int> CountBattlesAsync(HistoryQuery query, CancellationToken cancellationToken = default) =>
+            FailQuery ? Task.FromException<int>(new IOException("Database busy")) : base.CountBattlesAsync(query, cancellationToken);
+    }
+
+    private static void ValidateHistoryRecovery(string language)
+    {
+        RecoveringRepository repository = new();
+        HistoryAnalysisService analysis = new();
+        HistoryServices services = new(repository, analysis, new SessionAnalysisService(analysis),
+            new ImprovementInsightService(analysis), () => new HistoryPagingTests.IdleTrackingCoordinator());
+        SettingsDestination? requested = null;
+        HistoryWindow window = new(services, initializeOnLoaded: true)
+            { Width = 860, Height = 620, SettingsRequested = destination => requested = destination };
+        window.SetAccountContext("ASIA", "1");
+        var vm = Assert.IsType<HistoryViewModel>(window.DataContext);
+        void Wait(Func<bool> condition)
+        {
+            WaitForUiCondition(condition, TimeSpan.FromSeconds(5), "History recovery", () => vm.StatusText);
+            window.UpdateLayout();
+        }
+        try
+        {
+            window.Show();
+            Wait(() => vm.RecordsLoadFailed && !vm.IsBusy);
+            Assert.Equal(language == "zh-cn" ? "重新加载" : "Retry", window.EmptyRecordsButton.Content);
+            Assert.False(window.HistoryGamePathButton.IsVisible);
+            Assert.Contains("temporarily unavailable", vm.StatusText);
+            SaveWindowSnapshot(window, $"history-{language}-retry.png");
+            window.EmptyRecordsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => !vm.RecordsLoadFailed && !vm.IsBusy && window.HistoryGamePathButton.IsVisible);
+            Assert.Equal(2, repository.Initializations);
+            Assert.Equal("1", vm.SelectedAccount?.Value);
+            window.HistoryGamePathButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(SettingsDestination.GamePath, requested);
+            AssertChildrenDoNotOverlap(window, Assert.IsType<StackPanel>(window.HistoryGamePathButton.Parent));
+            SaveWindowSnapshot(window, $"history-{language}-no-records.png");
+
+            vm.FavoritesOnly = true;
+            var from = vm.FromDate;
+            repository.FailQuery = true;
+            Task reload = vm.ReloadAsync();
+            Wait(() => reload.IsCompleted);
+            Assert.True(vm.RecordsLoadFailed);
+            Assert.Contains("Database busy", vm.StatusText);
+            repository.FailQuery = false;
+            window.EmptyRecordsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => !vm.RecordsLoadFailed && !vm.IsBusy);
+            Assert.True(vm.FavoritesOnly);
+            Assert.Equal(from, vm.FromDate);
+            Assert.Equal("1", vm.SelectedAccount?.Value);
+            Assert.False(window.HistoryGamePathButton.IsVisible);
+            window.EmptyRecordsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => !vm.FavoritesOnly && !vm.IsBusy);
+            Assert.True(window.HistoryGamePathButton.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+            services.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
     }
 
@@ -357,7 +434,11 @@ public sealed partial class HistoryWindowSmokeTests
                 0, window.ActualHeight + 1);
             SaveWindowSnapshot(window, $"history-{language}-{window.Width:0}x{window.Height:0}-detail-{section}.png");
         }
-        vm.IsBattleDetailOpen = false;
+        var escape = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+            PresentationSource.FromVisual(window), Environment.TickCount, System.Windows.Input.Key.Escape)
+            { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
+        body.RaiseEvent(escape);
+        Assert.True(escape.Handled);
         window.UpdateLayout();
         Assert.False(body.IsVisible);
         Assert.Same(vm.Rows[2], vm.SelectedBattle);
@@ -1970,8 +2051,74 @@ public sealed partial class HistoryWindowSmokeTests
         ConfigWindow.InsertTag(template, "ShipName");
         Assert.Equal("{PlayerName}{ShipName}", template.Text);
         Assert.Equal("SoraYamato", window.ParticularPlayerStatisticsPreview.Text);
+        ValidateSettingsSearch(window, language);
         ValidateDashboardSettingsNavigation(window, language);
         window.Close();
+    }
+
+    private static void ValidateSettingsSearch(ConfigWindow window, string language)
+    {
+        window.Width = 600;
+        window.Height = 360;
+        window.ConfigTabs.SelectedItem = window.GeneralSettingsTab;
+        window.Activate();
+        window.UpdateLayout();
+        T Part<T>(string name) => Assert.IsType<T>(window.ConfigTabs.Template.FindName(name, window.ConfigTabs));
+        var search = Part<TextBox>("SettingsSearchBox");
+        var results = Part<ListBox>("SettingsMatches");
+        var categories = Part<ScrollViewer>("CategoryScroll");
+        var empty = Part<TextBlock>("SettingsSearchEmpty");
+        var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(search));
+        void Press(System.Windows.Input.Key key)
+        {
+            System.Windows.Input.KeyEventArgs args = new(System.Windows.Input.Keyboard.PrimaryDevice, source,
+                Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
+            search.RaiseEvent(args);
+            Assert.True(args.Handled);
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+
+        Assert.True(search.Focus());
+        search.Text = language == "zh-cn" ? "更新" : "UPDATE";
+        window.UpdateLayout();
+        Assert.True(results.Items.Count >= 2);
+        Assert.False(categories.IsVisible);
+        Press(System.Windows.Input.Key.Down);
+        Assert.Equal(1, results.SelectedIndex);
+        Press(System.Windows.Input.Key.Up);
+        Assert.Equal(0, results.SelectedIndex);
+        SaveWindowSnapshot(window, $"config-search-{language}-600x360.png");
+
+        search.Text = "BlueHarbor"; // A player from the draft above, not a setting.
+        window.UpdateLayout();
+        Assert.Empty(results.Items);
+        Assert.True(empty.IsVisible);
+        Assert.Same(window.GeneralSettingsTab, window.ConfigTabs.SelectedItem);
+        Press(System.Windows.Input.Key.Escape);
+        Assert.Empty(search.Text);
+        Assert.True(categories.IsVisible);
+
+        search.Text = (string)window.FindResource("LabelRosterDisplay");
+        Press(System.Windows.Input.Key.Enter);
+        Assert.Same(window.AppearanceSettingsTab, window.ConfigTabs.SelectedItem);
+        Assert.True(window.ComboBoxRosterDisplayDensity.IsKeyboardFocusWithin);
+        Assert.True(categories.IsVisible);
+        Rect density = window.ComboBoxRosterDisplayDensity.TransformToAncestor(window)
+            .TransformBounds(new Rect(window.ComboBoxRosterDisplayDensity.RenderSize));
+        Assert.InRange(density.Top, 0, window.ActualHeight);
+        Assert.InRange(density.Bottom, 0, window.ActualHeight);
+        SaveWindowSnapshot(window, $"config-search-target-{language}-600x360.png");
+
+        Assert.True(search.Focus());
+        search.Text = "vOrTeX";
+        window.UpdateLayout();
+        Button result = Assert.Single(FindVisualChildren<Button>(results), button => button.DataContext == results.SelectedItem);
+        result.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Assert.Same(window.AdvancedSettingsTab, window.ConfigTabs.SelectedItem);
+        Assert.True(window.ComboBoxAPIType.IsKeyboardFocusWithin);
+        Assert.Equal("{PlayerName}{ShipName}", window.TxtOutputTextTemplateParticularPlayerStatistics.Text);
+        Assert.Empty(search.Text);
     }
 
     private static void ValidateDashboardSettingsNavigation(ConfigWindow settings, string language)

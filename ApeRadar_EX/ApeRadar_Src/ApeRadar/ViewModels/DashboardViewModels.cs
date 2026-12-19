@@ -131,12 +131,8 @@ namespace ApeRadar.ViewModels
         public string KarmaText => HasKarma
             ? Player.Karma.ToString("0", CultureInfo.CurrentCulture)
             : "";
-        public string KarmaToolTip => HasKarma
-            ? string.Format(CultureInfo.CurrentCulture, Text("DashboardKarmaTip", "Player karma: {0}"), Player.Karma.ToString("0", CultureInfo.CurrentCulture))
-            : "";
 
         public bool HasValidAccount => Available(Player.AccountWinrate, RosterMetricKind.Winrate);
-        public bool HasValidTier => Available(Player.TierWinrate, RosterMetricKind.Winrate);
         public bool HasValidShip => Available(Player.ShipWinrate, RosterMetricKind.Winrate);
         public bool HasContextWinrate => ContextWinrateMetric.IsAvailable;
         public bool HasContextPr => ContextPrMetric.IsAvailable;
@@ -231,7 +227,6 @@ namespace ApeRadar.ViewModels
         public int ContextPrValidCount { get; init; }
         public int ShipPrValidCount { get; init; }
         public int ShipLowSampleCount { get; init; }
-        public int AnomalyCount { get; init; }
         public double? ContextWinrate { get; init; }
         public double? ContextPr { get; init; }
         public double? ShipWinrate { get; init; }
@@ -268,9 +263,6 @@ namespace ApeRadar.ViewModels
         public DashboardComparisonMetric ShipPr { get; }
         public DashboardShipClassMatchup Carrier { get; init; } = new();
         public DashboardShipClassMatchup Destroyer { get; init; } = new();
-        public bool HasKeyShipMatchup => Carrier.IsVisible || Destroyer.IsVisible;
-        public string AllyCoverageText => FormatCoverage(Ally.ContextValidCount, Ally.TeamSize);
-        public string EnemyCoverageText => FormatCoverage(Enemy.ContextValidCount, Enemy.TeamSize);
         public bool CoverageInsufficient => new[] { Ally, Enemy }.Any(team =>
             Insufficient(team.ContextValidCount, team.TeamSize) || Insufficient(team.ShipValidCount, team.TeamSize) ||
             Insufficient(team.ContextPrValidCount, team.TeamSize) || Insufficient(team.ShipPrValidCount, team.TeamSize));
@@ -280,13 +272,6 @@ namespace ApeRadar.ViewModels
             ContextWinrate.CoverageText == ShipWinrate.CoverageText &&
             ContextWinrate.CoverageText == ShipPr.CoverageText
                 ? $"{Text("DashboardComparisonValidPlayers", "Valid players")}  {ContextWinrate.SideCoverageText}" : "";
-        public string CoverageNotice => CoverageInsufficient
-            ? Text("DashboardCoverageInsufficient", "Coverage is incomplete; comparisons are for reference only")
-            : Text("DashboardCoverageSufficient", "Data coverage is sufficient");
-        public string CoverageObservation => $"{Text("DashboardObservationCoverage", "Coverage")}  {Ally.ContextValidCount}/{Ally.TeamSize} · {Enemy.ContextValidCount}/{Enemy.TeamSize}" +
-            (CoverageInsufficient ? $" · {Text("DashboardCoverageLowShort", "Low coverage")}" : "");
-        public string LowSampleObservation => $"{Text("DashboardObservationLowSample", "Low sample")}  {Ally.ShipLowSampleCount} · {Enemy.ShipLowSampleCount}";
-        public string AnomalyObservation => $"{Text("DashboardObservationAnomaly", "Anomaly")}  {Ally.AnomalyCount} · {Enemy.AnomalyCount}";
 
         public DashboardSummary(DashboardRosterContext context = DashboardRosterContext.Account,
             DashboardTeamSummary? ally = null, DashboardTeamSummary? enemy = null)
@@ -307,8 +292,6 @@ namespace ApeRadar.ViewModels
         }
 
         private static bool Insufficient(int valid, int total) => total > 0 && valid * 3 < total * 2;
-        private static string FormatCoverage(int valid, int total) =>
-            string.Format(CultureInfo.CurrentCulture, Text("DashboardCoverageValue", "Valid {0}/{1}"), valid, total);
         private static string Text(string resourceKey, string fallback) =>
             System.Windows.Application.Current?.TryFindResource(resourceKey) as string ?? fallback;
     }
@@ -361,8 +344,6 @@ namespace ApeRadar.ViewModels
             Metadata = newMetadata;
             Rebuild();
         }
-
-        public void SetMetadata(DashboardBattleMetadata value) => Metadata = value;
 
         public void SetContext(DashboardRosterContext value)
         {
