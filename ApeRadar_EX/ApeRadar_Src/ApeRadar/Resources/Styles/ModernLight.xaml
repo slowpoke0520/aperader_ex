@@ -12,7 +12,6 @@
     <Color x:Key="PrimaryHoverColor">#1858B2</Color>
     <Color x:Key="TextPrimaryColor">#162235</Color>
     <Color x:Key="TextSecondaryColor">#536174</Color>
-    <Color x:Key="SuccessColor">#26734D</Color>
     <Color x:Key="WarningColor">#946200</Color>
     <Color x:Key="ErrorColor">#B3261E</Color>
 
@@ -30,7 +29,6 @@
     <SolidColorBrush x:Key="DashboardRed" Color="#C73750"/>
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}"/>
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}"/>
-    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}"/>
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}"/>
     <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}"/>
     <SolidColorBrush x:Key="RosterHoverBrush" Color="#EDF4FC"/>

@@ -59,7 +59,6 @@ namespace ApeRadar.Utils
         public static readonly TimeSpan AccountAndTierTtl = TimeSpan.FromHours(6);
         public static readonly TimeSpan IdentityTtl = TimeSpan.FromDays(7);
         public static readonly TimeSpan Retention = TimeSpan.FromDays(30);
-        public static readonly TimeSpan CacheTtl = CurrentShipTtl;
         private static readonly string CacheDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApeRadar EX", "Cache");
         private static readonly string Filename = Path.Combine(CacheDirectory, "PlayerDataCache.v2.json");
         private const string LegacyFilename = @".\PlayerDataCache.json";
@@ -207,15 +206,6 @@ namespace ApeRadar.Utils
             AtomicFileUtils.WriteAllText(Filename, JsonConvert.SerializeObject(file, Formatting.Indented));
         }
 
-        public static int Count
-        {
-            get
-            {
-                EnsureLoaded();
-                lock (syncRoot) return cache.Count;
-            }
-        }
-
         public static (long Lookups, long Hits, double HitRate) GetMetricsSnapshot()
         {
             long lookups = Interlocked.Read(ref lookupCount);
@@ -285,13 +275,6 @@ namespace ApeRadar.Utils
         {
             EnsureLoaded();
             data![ServerExt.GetNameByServer(server)]![name] = playerID;
-            Save();
-        }
-
-        public static void RemoveID(Server server, string name)
-        {
-            EnsureLoaded();
-            (data![ServerExt.GetNameByServer(server)] as JObject)?.Remove(name);
             Save();
         }
 

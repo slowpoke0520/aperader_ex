@@ -23,7 +23,6 @@
         <SolidColorBrush x:Key="DashboardText" Color="{StaticResource TextPrimaryColor}"/>
         <SolidColorBrush x:Key="DashboardMuted" Color="{StaticResource TextSecondaryColor}"/>
         <SolidColorBrush x:Key="RosterVerticalDivider" Color="#D7E0EA"/>
-        <SolidColorBrush x:Key="RosterHeaderDivider" Color="#D7E0EA"/>
         <SolidColorBrush x:Key="RosterCellDivider" Color="#F4F7FA"/>
         <SolidColorBrush x:Key="DashboardAllySurface" Color="#F6FAFF"/>
         <SolidColorBrush x:Key="DashboardEnemySurface" Color="#FFFAFB"/>

@@ -35,7 +35,6 @@ namespace ApeRadar.Utils
         SoftwareUpdateChannel Channel,
         DateTimeOffset CheckedAt)
     {
-        public bool HasUpdate => Status is SoftwareUpdateCheckStatus.UpdateAvailable or SoftwareUpdateCheckStatus.UpdateStarted;
         public DateTimeOffset? PublishedAt { get; init; }
         public string ReleaseNotes { get; init; } = "";
     }
