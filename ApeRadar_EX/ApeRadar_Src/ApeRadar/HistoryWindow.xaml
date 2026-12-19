@@ -3,6 +3,16 @@
         <cvt:BattleResultColorConverter x:Key="ResultColor"/>
         <cvt:BattleResultBackgroundColorConverter x:Key="ResultBackground"/>
         <cvt:HistoryPrColorConverter x:Key="PrColor"/>
+        <BooleanToVisibilityConverter x:Key="WhenTrue"/>
+        <Style x:Key="HistoryDateBox" TargetType="DatePicker">
+            <Setter Property="Width" Value="132"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="5,2"/>
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
         <CollectionViewSource x:Key="RecordsView" Source="{Binding Rows}">
             <CollectionViewSource.GroupDescriptions>
                 <PropertyGroupDescription PropertyName="DateGroup"/>
@@ -139,14 +149,16 @@
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,12">
             <WrapPanel x:Name="HistoryFooterButtons" DockPanel.Dock="Right" HorizontalAlignment="Right">
-                <ComboBox Width="95" ToolTip="{DynamicResource HistoryServer}" ItemsSource="{Binding Servers}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedServer}" SelectionChanged="Server_SelectionChanged" Margin="0,0,7,0"/>
-                <ComboBox Width="170" ToolTip="{DynamicResource HistoryAccount}" ItemsSource="{Binding Accounts}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedAccount}" SelectionChanged="Account_SelectionChanged" Margin="0,0,10,0"/>
+                <ComboBox Width="95" IsEnabled="{Binding IsEnabled, ElementName=HistoryFilters}" ToolTip="{DynamicResource HistoryServer}" ItemsSource="{Binding Servers}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedServer}" SelectionChanged="Server_SelectionChanged" Margin="0,0,7,0"/>
+                <ComboBox Width="170" IsEnabled="{Binding IsEnabled, ElementName=HistoryFilters}" ToolTip="{DynamicResource HistoryAccount}" ItemsSource="{Binding Accounts}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedAccount}" SelectionChanged="Account_SelectionChanged" Margin="0,0,10,0"/>
                 <Button x:Name="EncounterButton" Content="{DynamicResource EncounterNav}" Click="OpenEncounters" Height="32" Margin="0,0,6,0"/>
+                <Button x:Name="ClearHistoryFilters" Content="{DynamicResource HistoryResetFilters}" ToolTip="{DynamicResource HistoryResetFiltersHint}"
+                        Click="ResetFilters_Click" Height="32" Margin="0,0,6,0" Visibility="{Binding Visibility, ElementName=HistoryOverview}"
+                        IsEnabled="{Binding IsEnabled, ElementName=HistoryFilters}"/>
                 <Button Content="{DynamicResource HistoryRefresh}" Style="{StaticResource PrimaryButtonStyle}" Click="Refresh_Click" Height="32" Margin="0,0,6,0"/>
                 <Button Content="{DynamicResource HistoryMore}" Click="More_Click" Height="32" Margin="0">
                     <Button.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="{DynamicResource HistoryResetFilters}" Click="ResetFilters_Click"/>
                             <MenuItem Header="{DynamicResource HistoryRecordManagement}" Click="ShowManagement_Click"/>
                             <Separator/>
                             <MenuItem Header="{DynamicResource HistoryRetryReplay}" Click="RetryReplay_Click"/>
@@ -178,7 +190,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <WrapPanel x:Name="HistoryFilters" Margin="0,0,0,12">
-                    <ComboBox Width="115" ItemsSource="{Binding DateRanges}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedDateRange}" SelectionChanged="Range_SelectionChanged" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="HistoryDateRange" Width="115" ItemsSource="{Binding DateRanges}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedDateRange}" SelectionChanged="Range_SelectionChanged" Margin="0,0,10,0"/>
                     <ComboBox Width="114" ToolTip="{DynamicResource HistoryShipClass}" AutomationProperties.Name="{DynamicResource HistoryShipClass}"
                               ItemsSource="{Binding ShipTypes}" DisplayMemberPath="Display" SelectedValuePath="Value" SelectedValue="{Binding SelectedType}"
                               SelectionChanged="Filter_SelectionChanged" Margin="0,0,10,0"/>
@@ -190,7 +202,7 @@
                               SelectionChanged="Filter_SelectionChanged" Margin="0,0,10,0"/>
                     <ComboBox Width="175" ToolTip="{DynamicResource HistoryShip}" ItemsSource="{Binding Ships}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedShip}" SelectionChanged="Filter_SelectionChanged" Margin="0,0,16,0"/>
                     <CheckBox Content="{DynamicResource HistoryOnlyFavorites}" IsChecked="{Binding FavoritesOnly}" Click="FavoritesFilter_Click" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                    <WrapPanel>
+                        <WrapPanel Margin="0,6,0,0">
                         <WrapPanel.Style>
                             <Style TargetType="WrapPanel">
                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -201,12 +213,32 @@
                                 </Style.Triggers>
                             </Style>
                         </WrapPanel.Style>
-                        <DatePicker Width="125" Height="32" ToolTip="{DynamicResource HistoryFromDate}" SelectedDate="{Binding FromDate}" SelectedDateChanged="Filter_SelectionChanged"/>
-                        <TextBlock Text="–" Margin="6,0" VerticalAlignment="Center"/>
-                        <DatePicker Width="125" Height="32" ToolTip="{DynamicResource HistoryToDate}" SelectedDate="{Binding ToDate}" SelectedDateChanged="Filter_SelectionChanged"/>
+                            <Label Target="{Binding ElementName=HistoryFrom}" Content="{DynamicResource HistoryFromDate}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Padding="0,0,6,0"/>
+                            <DatePicker x:Name="HistoryFrom" Style="{StaticResource HistoryDateBox}" AutomationProperties.Name="{DynamicResource HistoryFromDate}" SelectedDate="{Binding FromDate}" SelectedDateChanged="Filter_SelectionChanged"/>
+                            <Label Target="{Binding ElementName=HistoryTo}" Content="{DynamicResource HistoryToDate}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Padding="16,0,6,0"/>
+                            <DatePicker x:Name="HistoryTo" Style="{StaticResource HistoryDateBox}" AutomationProperties.Name="{DynamicResource HistoryToDate}" SelectedDate="{Binding ToDate}" SelectedDateChanged="Filter_SelectionChanged"/>
                     </WrapPanel>
                 </WrapPanel>
-                <Grid Grid.Row="1">
+                    <Border x:Name="InvalidDates" Grid.Row="1" Grid.RowSpan="2">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource SurfaceCardStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DateRangeValid}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="{DynamicResource HistoryInvalidDates}" Foreground="{StaticResource HeadingBrush}"
+                                       FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" Margin="8,0,8,12"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button x:Name="SwapHistoryDates" Content="{DynamicResource HistorySwapDates}" Style="{StaticResource PrimaryButtonStyle}" Click="SwapDates_Click" Margin="4"/>
+                                <Button x:Name="AllHistoryDates" Content="{DynamicResource HistoryShowAllDates}" Click="AllDates_Click" Margin="4"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Grid Grid.Row="1" Visibility="{Binding DateRangeValid, Converter={StaticResource WhenTrue}}">
                     <Border Style="{StaticResource MetricsStrip}">
                         <Grid x:Name="TrendSummaryCards">
                             <Grid.ColumnDefinitions>
@@ -254,8 +286,9 @@
                         </Grid>
                     </Border>
                 </Grid>
-                <Border Grid.Row="2" Style="{StaticResource SurfaceCardStyle}"/>
-                <TabControl x:Name="HistoryTabs" Grid.Row="2" SelectedIndex="0" BorderThickness="0" Margin="10,4,10,10"
+                    <Border Grid.Row="2" Style="{StaticResource SurfaceCardStyle}" Visibility="{Binding DateRangeValid, Converter={StaticResource WhenTrue}}"/>
+                    <TabControl x:Name="HistoryTabs" Grid.Row="2" SelectedIndex="0" BorderThickness="0" Margin="10,4,10,10"
+                                Visibility="{Binding DateRangeValid, Converter={StaticResource WhenTrue}}"
                             Padding="0" Background="Transparent" SelectionChanged="HistoryTabs_SelectionChanged">
                     <TabItem Header="{DynamicResource HistoryTabBattles}">
                         <Grid Style="{StaticResource PageContent}" x:Name="RecordsLayout" Margin="0,8,0,0">
@@ -321,7 +354,7 @@
                                         <DataGridTemplateColumn Header="{DynamicResource HistoryColumnDamage}" CellTemplate="{StaticResource DamageCell}" Width="95" SortMemberPath="Battle.Damage" HeaderStyle="{StaticResource NumberHeader}" MinWidth="95"/>
                                         <DataGridTextColumn Header="{DynamicResource HistoryColumnFrags}" Binding="{Binding Frags}" ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Width="56" SortMemberPath="Battle.Frags" MinWidth="56"/>
                                         <DataGridTemplateColumn Header="PR" CellTemplate="{StaticResource PrCell}" Width="69" SortMemberPath="PrValue" HeaderStyle="{StaticResource NumberHeader}" MinWidth="69"/>
-                                        <DataGridTextColumn Header="{DynamicResource HistoryReview}" Binding="{Binding NoteSymbol}" ElementStyle="{StaticResource Cell}" Width="54" CanUserSort="False" MinWidth="54"/>
+                                        <DataGridTextColumn Header="{DynamicResource HistoryReview}" Binding="{Binding NoteSymbol}" ElementStyle="{StaticResource Cell}" Width="66" CanUserSort="False" MinWidth="66"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <TextBlock Text="{DynamicResource HistoryLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,30,0,0">

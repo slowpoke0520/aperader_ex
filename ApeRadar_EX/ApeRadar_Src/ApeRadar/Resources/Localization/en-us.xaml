@@ -91,6 +91,9 @@
     <system:String x:Key="HistoryColumnStatus">Status</system:String>
     <system:String x:Key="HistoryColumnQuality">Quality</system:String>
     <system:String x:Key="HistoryMore">More ▾</system:String>
+    <system:String x:Key="HistoryResetFiltersHint">Keep the server and account. Show all dates, ships and battles, including non-favorites.</system:String>
+    <system:String x:Key="HistoryInvalidDates">The start date is later than the end date.</system:String>
+    <system:String x:Key="HistorySwapDates">Swap dates</system:String>
     <system:String x:Key="HistoryResetFilters">Clear filters</system:String>
     <system:String x:Key="HistorySelectBattleHint">Select a battle to view its details and review</system:String>
     <system:String x:Key="HistoryBattleDetails">Battle details and review</system:String>

@@ -14,6 +14,7 @@ using System.Windows.Data;
 using System.Windows.Threading;
 using System.ComponentModel;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace ApeRadar
 {
@@ -119,10 +120,10 @@ namespace ApeRadar
             await InitializeHistoryAsync();
         }
 
-        private async System.Threading.Tasks.Task InitializeHistoryAsync()
+        private async Task InitializeHistoryAsync()
         {
             if (viewModel.IsBusy) return;
-            await RunSafeAsync(async () =>
+            await RefreshOptionsAsync(async () =>
             {
                 await viewModel.InitializeAsync();
                 if (!IsLoaded) return;
@@ -136,22 +137,31 @@ namespace ApeRadar
             });
         }
 
-        private async void Server_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async Task RefreshOptionsAsync(Func<Task> refresh)
         {
-            if (!ready || filterRefreshInProgress) return;
-            viewModel.ResetPage();
+            if (filterRefreshInProgress) return;
             filterRefreshInProgress = true;
-            try { await RunSafeAsync(() => viewModel.RefreshDependentFiltersAsync(true, false)); }
-            finally { filterRefreshInProgress = false; }
+            HistoryFilters.IsEnabled = false;
+            try { await RunSafeAsync(refresh); }
+            finally
+            {
+                filterRefreshInProgress = false;
+                HistoryFilters.IsEnabled = ready;
+            }
         }
 
-        private async void Account_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void Server_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            await ChangeAccountScopeAsync(serverChanged: true);
+
+        private async void Account_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            await ChangeAccountScopeAsync(serverChanged: false);
+
+        private async Task ChangeAccountScopeAsync(bool serverChanged)
         {
             if (!ready || filterRefreshInProgress) return;
+            recordsShip = null;
             viewModel.ResetPage();
-            filterRefreshInProgress = true;
-            try { await RunSafeAsync(() => viewModel.RefreshDependentFiltersAsync(false, true)); }
-            finally { filterRefreshInProgress = false; }
+            await RefreshOptionsAsync(() => viewModel.RefreshDependentFiltersAsync(serverChanged));
         }
 
         private async void Filter_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -167,32 +177,48 @@ namespace ApeRadar
         {
             if (!ready) { await InitializeHistoryAsync(); return; }
             if (filterRefreshInProgress || viewModel.IsBusy) return;
-            filterRefreshInProgress = true;
-            try
-            {
-                viewModel.RelaxEmptyFilter();
-                await RunSafeAsync(() => viewModel.ReloadAsync());
-            }
-            finally { filterRefreshInProgress = false; }
+            if (viewModel.RecordsLoadFailed) await RunSafeAsync(() => viewModel.ReloadAsync());
+            else await ChangeFiltersAsync(viewModel.RelaxEmptyFilter);
         }
 
         private void GamePath_Click(object sender, RoutedEventArgs e) =>
             SettingsRequested?.Invoke(SettingsDestination.GamePath);
 
-        private async void ResetFilters_Click(object sender, RoutedEventArgs e)
+        private async Task ChangeFiltersAsync(Action change)
         {
             if (!ready || filterRefreshInProgress) return;
+            // Suppress only the synchronous selection events from updating related controls.
+            // A later user action can supersede a pending query through ReloadAsync.
             filterRefreshInProgress = true;
             try
             {
-                viewModel.ApplyDateRange("week");
+                change();
+                viewModel.ResetPage();
+            }
+            finally { filterRefreshInProgress = false; }
+            await RunSafeAsync(() => viewModel.ReloadAsync());
+        }
+
+        private async void ResetFilters_Click(object sender, RoutedEventArgs e) =>
+            await ChangeFiltersAsync(() =>
+            {
+                viewModel.ApplyDateRange("all");
                 viewModel.FavoritesOnly = false;
                 recordsShip = null;
                 viewModel.ResetShipFilters();
-                viewModel.ResetPage();
-                await RunSafeAsync(() => viewModel.ReloadAsync());
-            }
-            finally { filterRefreshInProgress = false; }
+            });
+
+        private async void SwapDates_Click(object sender, RoutedEventArgs e)
+        {
+            if (viewModel.DateRangeValid) return;
+            HistoryFrom.Focus();
+            await ChangeFiltersAsync(() => (viewModel.FromDate, viewModel.ToDate) = (viewModel.ToDate, viewModel.FromDate));
+        }
+
+        private async void AllDates_Click(object sender, RoutedEventArgs e)
+        {
+            HistoryDateRange.Focus();
+            await ChangeFiltersAsync(() => viewModel.ApplyDateRange("all"));
         }
 
         private void More_Click(object sender, RoutedEventArgs e)
@@ -204,22 +230,12 @@ namespace ApeRadar
             }
         }
 
-        private async void Range_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!ready || filterRefreshInProgress) return;
-            filterRefreshInProgress = true;
-            try
-            {
-                viewModel.ApplyDateRange(viewModel.SelectedDateRange?.Value ?? "week");
-                viewModel.ResetPage();
-                await RunSafeAsync(() => viewModel.ReloadAsync());
-            }
-            finally { filterRefreshInProgress = false; }
-        }
+        private async void Range_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            await ChangeFiltersAsync(() => viewModel.ApplyDateRange(viewModel.SelectedDateRange?.Value ?? "week"));
 
         private async void FavoritesFilter_Click(object sender, RoutedEventArgs e)
         {
-            if (!ready) return;
+            if (!ready || filterRefreshInProgress) return;
             viewModel.ResetPage();
             await RunSafeAsync(() => viewModel.ReloadAsync());
         }
@@ -380,9 +396,7 @@ namespace ApeRadar
         {
             if (!ready) { await InitializeHistoryAsync(); return; }
             if (filterRefreshInProgress || viewModel.IsBusy) return;
-            filterRefreshInProgress = true;
-            try { await RunSafeAsync(viewModel.RefreshAllAsync); }
-            finally { filterRefreshInProgress = false; }
+            await RefreshOptionsAsync(viewModel.RefreshAllAsync);
         }
         private async void RetryReplay_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RetryFailedReplaysAsync);
         private void CancelImport_Click(object sender, RoutedEventArgs e) => viewModel.CancelReplayImport();

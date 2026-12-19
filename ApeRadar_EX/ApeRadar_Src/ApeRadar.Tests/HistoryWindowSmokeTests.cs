@@ -172,6 +172,8 @@ public sealed partial class HistoryWindowSmokeTests
     {
         internal int Initializations;
         internal bool FailQuery;
+        internal TaskCompletionSource<int>? HoldNextCount;
+        internal HistoryQuery? LastQuery;
         public override Task InitializeAsync(CancellationToken cancellationToken = default) =>
             ++Initializations == 1 ? Task.FromException(new IOException("History temporarily unavailable")) : Task.CompletedTask;
         public override Task<IReadOnlyList<HistoryFilterOption>> GetServersAsync(CancellationToken cancellationToken = default) =>
@@ -179,11 +181,15 @@ public sealed partial class HistoryWindowSmokeTests
         public override Task<IReadOnlyList<HistoryFilterOption>> GetAccountsAsync(string? server, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<HistoryFilterOption>>([new() { Value = "1", Display = "Tester" }]);
         public override Task<IReadOnlyList<HistoryFilterOption>> GetShipsAsync(string? server, string? accountId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<HistoryFilterOption>>([]);
+            Task.FromResult<IReadOnlyList<HistoryFilterOption>>([new() { Value = "101", Display = "Sample ship", ShipType = "Cruiser" }]);
         public override Task<IReadOnlyList<BattleSession>> GetSessionsAsync(string? server = null, string? accountId = null, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<BattleSession>>([]);
-        public override Task<int> CountBattlesAsync(HistoryQuery query, CancellationToken cancellationToken = default) =>
-            FailQuery ? Task.FromException<int>(new IOException("Database busy")) : base.CountBattlesAsync(query, cancellationToken);
+        public override Task<int> CountBattlesAsync(HistoryQuery query, CancellationToken cancellationToken = default)
+        {
+            LastQuery = query;
+            if (Interlocked.Exchange(ref HoldNextCount, null) is { } hold) return hold.Task;
+            return FailQuery ? Task.FromException<int>(new IOException("Database busy")) : base.CountBattlesAsync(query, cancellationToken);
+        }
     }
 
     private static void ValidateHistoryRecovery(string language)
@@ -206,6 +212,7 @@ public sealed partial class HistoryWindowSmokeTests
         {
             window.Show();
             Wait(() => vm.RecordsLoadFailed && !vm.IsBusy);
+            Assert.False(window.ClearHistoryFilters.IsEnabled);
             Assert.Equal(language == "zh-cn" ? "重新加载" : "Retry", window.EmptyRecordsButton.Content);
             Assert.False(window.HistoryGamePathButton.IsVisible);
             Assert.Contains("temporarily unavailable", vm.StatusText);
@@ -236,6 +243,57 @@ public sealed partial class HistoryWindowSmokeTests
             window.EmptyRecordsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(() => !vm.FavoritesOnly && !vm.IsBusy);
             Assert.True(window.HistoryGamePathButton.IsVisible);
+            Assert.True(window.ClearHistoryFilters.IsEnabled);
+            window.HistoryDateRange.SelectedItem = vm.DateRanges.Single(x => x.Value == "custom");
+            Wait(() => window.HistoryFrom.IsVisible && !vm.IsBusy);
+            var first = new DateTime(2026, 2, 3);
+            var last = new DateTime(2026, 3, 4);
+            window.HistoryTo.SelectedDate = first;
+            window.HistoryFrom.SelectedDate = last;
+            Wait(() => window.InvalidDates.IsVisible && !vm.IsBusy);
+            Assert.False(window.HistoryTabs.IsVisible);
+            Assert.False(window.TrendSummaryCards.IsVisible);
+            Assert.Equal(last, vm.FromDate);
+            Assert.Equal(first, vm.ToDate);
+            SaveWindowSnapshot(window, $"history-{language}-date-order.png");
+            window.SwapHistoryDates.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => window.HistoryTabs.IsVisible && !vm.IsBusy);
+            Assert.Equal(first, vm.FromDate);
+            Assert.Equal(last, vm.ToDate);
+            Assert.Equal("custom", vm.SelectedDateRange?.Value);
+            vm.FavoritesOnly = true;
+            vm.SelectedShip = vm.Ships.Single(s => s.Value == "101");
+            window.HistoryFrom.SelectedDate = last.AddDays(1);
+            Wait(() => window.InvalidDates.IsVisible && !vm.IsBusy);
+            window.AllHistoryDates.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => window.HistoryTabs.IsVisible && !vm.IsBusy && vm.SelectedDateRange?.Value == "all");
+            Assert.True(vm.FavoritesOnly);
+            Assert.Equal("101", vm.SelectedShip?.Value);
+            window.ClearHistoryFilters.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => !vm.IsBusy && vm.SelectedDateRange?.Value == "all");
+            Assert.Null(vm.FromDate);
+            Assert.Null(vm.ToDate);
+            Assert.False(vm.FavoritesOnly);
+            Assert.True(string.IsNullOrWhiteSpace(vm.SelectedShip?.Value));
+            Assert.Equal("ASIA", vm.SelectedServer?.Value);
+            Assert.Equal("1", vm.SelectedAccount?.Value);
+            Assert.False(window.HistoryFrom.IsVisible);
+            AssertChildrenDoNotOverlap(window, window.HistoryFooterButtons);
+            var delayed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            repository.HoldNextCount = delayed;
+            try
+            {
+                window.HistoryDateRange.SelectedItem = vm.DateRanges.Single(x => x.Value == "month");
+                Wait(() => Volatile.Read(ref repository.HoldNextCount) == null);
+                Assert.NotNull(repository.LastQuery?.From);
+                window.HistoryDateRange.SelectedItem = vm.DateRanges.Single(x => x.Value == "all");
+                Wait(() => !vm.IsBusy && repository.LastQuery?.From == null);
+                Assert.Null(repository.LastQuery?.To);
+            }
+            finally { delayed.TrySetResult(999); }
+            PumpDispatcher(TimeSpan.FromMilliseconds(50));
+            Assert.Equal(1, vm.TotalPages);
+            Assert.False(vm.RecordsLoadFailed);
         }
         finally
         {

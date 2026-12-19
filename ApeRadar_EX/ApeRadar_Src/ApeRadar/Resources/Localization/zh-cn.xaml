@@ -91,6 +91,9 @@
     <system:String x:Key="HistoryColumnStatus">状态</system:String>
     <system:String x:Key="HistoryColumnQuality">完整度</system:String>
     <system:String x:Key="HistoryMore">更多 ▾</system:String>
+    <system:String x:Key="HistoryResetFiltersHint">保留服务器和账号，查看全部时间、全部战舰，取消只看收藏。</system:String>
+    <system:String x:Key="HistoryInvalidDates">开始日期晚于结束日期，请调整日期范围</system:String>
+    <system:String x:Key="HistorySwapDates">交换起止日期</system:String>
     <system:String x:Key="HistoryResetFilters">清除筛选</system:String>
     <system:String x:Key="HistorySelectBattleHint">选中一场对局，查看详情与复盘</system:String>
     <system:String x:Key="HistoryBattleDetails">对局详情与复盘</system:String>
