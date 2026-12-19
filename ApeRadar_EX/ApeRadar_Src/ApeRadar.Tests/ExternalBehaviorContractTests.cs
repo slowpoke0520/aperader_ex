@@ -60,6 +60,52 @@ public sealed class ExternalBehaviorContractTests : IDisposable
     }
 
     [Fact]
+    public void ArenaInfo_ReadsOnlyTheUtf8MetadataBlockInAReplay()
+    {
+        string path = Path.Combine(root, "中文录像.wowsreplay");
+        byte[] header = Encoding.UTF8.GetBytes("""{"playerName":"测试水手","mapName":"海峡","vehicles":[]}""");
+        using (BinaryWriter writer = new(File.Create(path)))
+        {
+            writer.Write(new byte[] { 0x12, 0x32, 0x34, 0x11 });
+            writer.Write(2);
+            writer.Write(header.Length);
+            writer.Write(header);
+            writer.Write(new byte[] { 0x11, 0xFF, 0x00, 0xBC });
+            writer.BaseStream.SetLength(8 * 1024 * 1024);
+        }
+
+        JObject arena = FileUtils.ReadTempArenaInfoFile(path);
+        Assert.Equal("测试水手", arena["playerName"]?.Value<string>());
+        Assert.Equal("海峡", arena["mapName"]?.Value<string>());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(256)]
+    [InlineData(int.MaxValue)]
+    public void ArenaInfo_IncompleteAndInvalidReplayLengthsUseTheStableFileError(int length)
+    {
+        string path = Path.Combine(root, "bad-length.wowsreplay");
+        using (BinaryWriter writer = new(File.Create(path)))
+        {
+            writer.Write(new byte[] { 0x12, 0x32, 0x34, 0x11 });
+            writer.Write(1);
+            writer.Write(length);
+            writer.Write("{}"u8);
+        }
+        Assert.Equal("FileFormatIncorrect", Assert.Throws<FileFormatException>(() => FileUtils.ReadTempArenaInfoFile(path)).Message);
+    }
+
+    [Fact]
+    public void ArenaInfo_AllowsWhiteSpaceAndByteOrderMarkInPlainJson()
+    {
+        string path = Path.Combine(root, "spaced.json");
+        File.WriteAllText(path, "  \r\n {\"playerName\":\"水手\"}", new UTF8Encoding(true));
+        Assert.Equal("水手", FileUtils.ReadTempArenaInfoFile(path)["playerName"]?.Value<string>());
+    }
+
+    [Fact]
     public void ArenaInfo_MetadataFirstFlowReturnsTheCompleteRosterBeforeStatisticsArrive()
     {
         string path = Path.Combine(root, "tempArenaInfo-normal-flow.json");

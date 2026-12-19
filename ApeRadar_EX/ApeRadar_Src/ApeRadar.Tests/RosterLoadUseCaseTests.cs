@@ -149,6 +149,28 @@ public sealed class RosterLoadUseCaseTests
     }
 
     [Fact]
+    public async Task UnusableRosterMetadataDoesNotStartNetworkRequestsOrAutomaticRetries()
+    {
+        foreach (string field in new[] { "matchGroup", "dateTime", "vehicles" })
+        {
+            int reads = 0;
+            StubRosterCoordinator coordinator = new();
+            using var useCase = CreateUseCase(coordinator, _ =>
+            {
+                reads++;
+                var arena = CreateArena("invalid");
+                arena[field] = "";
+                return arena;
+            });
+            var error = await Assert.ThrowsAsync<FileFormatException>(() =>
+                useCase.LoadAsync(CreateCommand("invalid", maximumRetryAttempts: 3)));
+            Assert.Equal("FileFormatIncorrect", error.Message);
+            Assert.Equal(1, reads);
+            Assert.Empty(coordinator.Requests);
+        }
+    }
+
+    [Fact]
     public async Task HistoryCaptureBuildsTheExistingPendingBattleShape()
     {
         CapturingHistoryCoordinator coordinator = new();

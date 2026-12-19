@@ -4,6 +4,7 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -286,15 +287,16 @@ namespace ApeRadar.Services
             }
             Server secondaryServer = ServerExt.GetServerByName(command.SecondaryServerName);
             LogUtils.WriteInfo($"secondaryServer={ServerExt.GetNameByServer(secondaryServer)}");
-            JObject watchList = watchListReader(command.WatchListFilename);
             JObject arena = arenaReader(command.Filename);
-            string battleType = arena["matchGroup"]!.Value<string>()!;
-            DateTimeOffset battleStartTime = DateTimeOffset.ParseExact(
-                arena["dateTime"]!.Value<string>()!,
-                "dd.MM.yyyy HH:mm:ss",
-                CultureInfo.CurrentCulture);
+            if (arena["vehicles"] is not JArray vehicles || vehicles.Any(x => x is not JObject) ||
+                arena["matchGroup"] is not JValue { Value: string battleType } || string.IsNullOrWhiteSpace(battleType) ||
+                arena["dateTime"] is not JValue { Value: string date } ||
+                !DateTimeOffset.TryParseExact(date, "dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeLocal, out DateTimeOffset battleStartTime))
+                throw new FileFormatException("FileFormatIncorrect");
+            JObject watchList = watchListReader(command.WatchListFilename);
             string rawMapName = arena["mapDisplayName"]?.Value<string>() ?? arena["mapName"]?.Value<string>() ?? "";
-            int playerCount = arena["vehicles"]!.Count();
+            int playerCount = vehicles.Count;
             LogUtils.WriteInfo($"playerCount={playerCount}");
             APIType apiType = APITypeExt.GetAPITypeByName(command.ApiTypeName);
             BattleRosterRequest request = new(
