@@ -171,19 +171,4 @@ namespace ApeRadar.Utils
             return brush;
         }
     }
-
-    public sealed class WidthReductionConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            double width = value is double number && double.IsFinite(number) ? number : 0;
-            double reduction = double.TryParse(parameter?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
-                ? parsed
-                : 0;
-            return Math.Max(0, width - reduction);
-        }
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-            throw new NotSupportedException();
-    }
 }

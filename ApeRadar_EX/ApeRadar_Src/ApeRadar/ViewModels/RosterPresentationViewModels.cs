@@ -202,6 +202,9 @@ namespace ApeRadar.ViewModels
         private const int VisibleBadgeLimit = 3;
 
         public Player Player { get; }
+        public string PlayerDisplayName => string.IsNullOrWhiteSpace(Player.ClanTag)
+            ? Player.Name
+            : $"[{Player.ClanTag.Trim().Trim('[', ']')}] {Player.Name}";
         public RosterMetricColumnViewModel AccountMetrics { get; }
         public RosterMetricColumnViewModel WeightedMetrics { get; }
         public RosterMetricColumnViewModel ShipMetrics { get; }
@@ -213,6 +216,7 @@ namespace ApeRadar.ViewModels
         public int OverflowBadgeCount { get; }
         public string OverflowBadgeText => OverflowBadgeCount > 0 ? $"+{OverflowBadgeCount}" : "";
         public string AllStatusToolTip { get; }
+        public bool HasNotes => !string.IsNullOrWhiteSpace(Player.Note);
         public bool HasOverflowBadges => OverflowBadgeCount > 0;
         public PlayerDetailCardViewModel Detail { get; }
         public PlayerSkillBand SkillBand { get; }
@@ -242,7 +246,8 @@ namespace ApeRadar.ViewModels
             TierMetrics = tierMetrics;
             ContextPreview = contextPreview;
             StatusBadges = statusBadges;
-            VisibleStatusBadges = statusBadges.Take(VisibleBadgeLimit).ToArray();
+            // Notes occupy one of the three slots but need a bounded column to fold long tags.
+            VisibleStatusBadges = statusBadges.Take(VisibleBadgeLimit).Where(badge => badge.Kind != RosterBadgeKind.Note).ToArray();
             OverflowBadgeCount = Math.Max(0, statusBadges.Count - VisibleBadgeLimit);
             AllStatusToolTip = string.Join(Environment.NewLine, statusBadges.Select(badge => badge.ToolTip));
             Detail = new PlayerDetailCardViewModel(player, statusBadges);
@@ -273,6 +278,18 @@ namespace ApeRadar.ViewModels
         bool ShowCachedDataBadges = true,
         RosterPerformanceMetric PerformanceMetric = RosterPerformanceMetric.PR)
     {
+        // Match the number of lines in the classic roster, including dimmed metrics.
+        // Column titles themselves are localized by the header templates.
+        public int AccountLines => ShowAccountColumn ? Lines(AccountVisibility, 2) + Lines(AccountAverageExperienceVisibility) : 0;
+        public int WeightedLines => Lines(WeightedVisibility);
+        public int ShipLines => ShowShipColumn
+            ? Lines(ShipVisibility, 2) + Lines(ShipAverageDamageVisibility) + Lines(ShipAverageExperienceVisibility)
+            : 0;
+        public int RatingLines => Lines(PersonalRatingVisibility, 2);
+        public int TierLines => ShowTierPerformance ? 3 : 0;
+
+        private static int Lines(int visibility, int count = 1) => visibility == 2 ? 0 : count;
+
         public static RosterPresentationOptions FromCurrentSettings() => new(
             Properties.Settings.Default.AccountWinrateVisibility,
             Properties.Settings.Default.WeightedWinrateVisibility,

@@ -277,6 +277,42 @@ internal static class NoteTagsLayoutAssertions
             Assert.Equal(rowHeight, allies.RowHeight, 2);
             AssertRosterRow(RealizeRow(allies, ally, window), ally, allyBaseline, style, $"{language} {style} ally 1920x1040");
             AssertRosterRow(RealizeRow(enemies, enemy, window), enemy, enemyBaseline, style, $"{language} {style} enemy 1920x1040");
+            if (style == "Legacy")
+            {
+                const string longNote = "ImportantTeammate SecondLabel ThirdLabel";
+                var busy = players[1];
+                busy.Note = longNote;
+                busy.Karma = 128;
+                busy.IsCustomMarked = busy.IsFixedTeammate = true;
+                window.MinWidth = 800;
+                window.Width = 800;
+                Present();
+                foreach (var (grid, player) in new[] { (allies, busy), (allies, ally), (enemies, enemy) })
+                {
+                    var row = RealizeRow(grid, player, window);
+                    var name = PlayerName(row, player);
+                    Assert.True(name.ActualWidth >= 58, $"{language} {grid.Name} name reduced to {name.ActualWidth} DIP.");
+                    Assert.Equal(player.Name, name.Text);
+                    var tags = Assert.Single(Descendants(row).OfType<NoteTagsControl>(), t => t.Note == player.Note);
+                    int hidden = 3 - TagBorders(tags).Length;
+                    if (player == busy) Assert.True(hidden > 0);
+                    Assert.Equal(hidden > 0 ? $"+{hidden}" : "", tags.OverflowText.Text);
+                    if (hidden > 0)
+                    {
+                        Assert.True(tags.OverflowText.IsVisible);
+                        AssertInside(tags.OverflowText, Ancestor<DataGridCell>(name), language);
+                        AssertTextFits(tags.OverflowText, language);
+                    }
+                    AssertNoOverlap(name, tags, row, language);
+                    AssertNoOverlap(WatchBadge(row), tags, row, language);
+                    Assert.Equal(player.Note, tags.ToolTip);
+                }
+
+                window.MinWidth = window.Width = 1920;
+                Layout(window);
+                AssertRosterRow(RealizeRow(allies, ally, window), ally, allyBaseline, style, $"{language} Legacy expanded");
+                Assert.Equal(longNote, busy.Note);
+            }
             Assert.Equal(ShortNote, ally.Note);
             Assert.Equal(ShortNote, enemy.Note);
         }

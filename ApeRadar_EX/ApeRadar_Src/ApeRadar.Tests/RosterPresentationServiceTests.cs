@@ -30,6 +30,25 @@ public sealed class RosterPresentationServiceTests
         Assert.Equal(PlayerSkillBand.VeryGood, row.SkillBand);
     }
 
+    [Theory]
+    [InlineData(0, 1, 0, 1, 1, 0, 1, true)]
+    [InlineData(2, 0, 2, 1, 2, 0, 2, false)]
+    [InlineData(1, 2, 1, 2, 0, 2, 0, false)]
+    [InlineData(2, 2, 2, 2, 2, 2, 2, true)]
+    public void ClassicLayoutCountsOnlyVisibleMetricLines(int account, int weighted, int ship,
+        int accountXp, int shipXp, int damage, int rating, bool tier)
+    {
+        var options = new RosterPresentationOptions(account, weighted, ship, accountXp, shipXp, damage, rating, tier);
+        var row = CreateRow(CreatePlayer("Lines", 800), options);
+        Assert.Equal(row.AccountMetrics.Items.Count, options.AccountLines);
+        Assert.Equal(row.WeightedMetrics.Items.Count, options.WeightedLines);
+        Assert.Equal(row.ShipMetrics.Items.Count, options.ShipLines);
+        Assert.Equal(row.PersonalRatingMetrics.Items.Count, options.RatingLines);
+        Assert.Equal(row.TierMetrics.Items.Count, options.TierLines);
+        Assert.Equal(0, (options with { ShowAccountColumn = false }).AccountLines);
+        Assert.Equal(0, (options with { ShowShipColumn = false }).ShipLines);
+    }
+
     [Fact]
     public void CompactDensity_KeepsTheSameSemanticColumnOrder()
     {
@@ -54,6 +73,23 @@ public sealed class RosterPresentationServiceTests
         Assert.NotEmpty(tierBattles.ToolTip);
         Assert.DoesNotContain(row.StatusBadges, badge => badge.Kind == RosterBadgeKind.LowTierBias);
         Assert.DoesNotContain("sample", row.ContextPreview, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ClassicRosterKeepsOneSlotForNotesAndCountsOnlyOtherHiddenBadges()
+    {
+        Player player = CreatePlayer("Badges", 8_000);
+        player.WatchStatus = WatchStatus.POSITIVE;
+        player.IsCustomMarked = player.IsFixedTeammate = true;
+        player.Note = "One Two Three Four";
+        var row = CreateRow(player, new(0, 0, 0, 0, 0, 0, 0, true));
+
+        Assert.True(row.HasNotes);
+        Assert.Equal(new[] { RosterBadgeKind.Watch, RosterBadgeKind.CustomMark },
+            row.VisibleStatusBadges.Select(badge => badge.Kind));
+        Assert.Equal("+1", row.OverflowBadgeText);
+        Assert.Equal(player.Note, row.StatusBadges.Single(badge => badge.Kind == RosterBadgeKind.Note).NoteText);
+        Assert.Contains(row.StatusBadges, badge => badge.Kind == RosterBadgeKind.FixedTeammate);
     }
 
     [Fact]
