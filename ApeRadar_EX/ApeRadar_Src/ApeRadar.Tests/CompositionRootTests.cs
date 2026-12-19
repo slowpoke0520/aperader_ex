@@ -113,7 +113,7 @@ public sealed class CompositionRootTests
         public event EventHandler<ReplayImportProgress>? ImportProgressChanged { add => Listeners++; remove => Listeners--; }
 
         public Task StartAsync(string gamePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task RescanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public ReplayImportProgress? Progress => null;
         public Task RetryFailedAsync(CancellationToken cancellationToken = default)
         {
             Retries++;

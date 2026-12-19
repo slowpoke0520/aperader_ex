@@ -270,7 +270,7 @@ public sealed class RosterLoadUseCaseTests
     {
         public event EventHandler<ReplayImportProgress>? ImportProgressChanged { add { } remove { } }
         public Task StartAsync(string gamePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task RescanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public ReplayImportProgress? Progress => null;
         public Task RetryFailedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void CancelImport() { }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

@@ -47,6 +47,7 @@ namespace ApeRadar
                 {
                     HistoryGamePathButton.Visibility = Visibility.Collapsed;
                     CheckSourceButton.Visibility = Visibility.Collapsed;
+                    ReplayPathButton.Visibility = Visibility.Collapsed;
                 }
             };
             HistoryChart.Tooltip = new ShipAwareChartTooltip();
@@ -403,7 +404,7 @@ namespace ApeRadar
             await RefreshOptionsAsync(viewModel.RefreshAllAsync);
         }
         private async void RetryReplay_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RetryFailedReplaysAsync);
-        private void CancelImport_Click(object sender, RoutedEventArgs e) => viewModel.CancelReplayImport();
+        private void PauseImport_Click(object sender, RoutedEventArgs e) => viewModel.PauseReplayImport();
         private async void RetryApi_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RetryPendingAsync);
         private async void CheckBattle_Click(object sender, RoutedEventArgs e) => await RunSafeAsync(viewModel.RetrySelectedBattleAsync);
         private void CheckSource_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(SettingsDestination.DataSource);

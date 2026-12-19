@@ -299,11 +299,14 @@ namespace ApeRadar.History
 
     internal sealed class ReplayImportProgress
     {
-        public int Total { get; init; }
-        public int Processed { get; init; }
+        public int Total => Processed + Pending;
+        public int Processed => Imported + Skipped + Failed;
+        public int Pending { get; init; }
         public int Imported { get; init; }
         public int Skipped { get; init; }
         public int Failed { get; init; }
-        public bool Cancelled { get; init; }
+        public bool Paused { get; init; }
+        public bool DirectoryMissing { get; init; }
+        public string? ScanError { get; init; }
     }
 }

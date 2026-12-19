@@ -111,8 +111,8 @@
     <system:String x:Key="HistoryCheckPath">检查游戏路径</system:String>
     <system:String x:Key="HistoryLoading">正在读取对局…</system:String>
     <system:String x:Key="HistoryRefresh">刷新</system:String>
-    <system:String x:Key="HistoryRetryReplay">重新解析录像</system:String>
-    <system:String x:Key="HistoryCancelImport">暂停导入</system:String>
+    <system:String x:Key="HistoryRetryReplay">重新扫描录像</system:String>
+    <system:String x:Key="HistoryPauseImport">暂停导入</system:String>
     <system:String x:Key="HistoryOutsidePage">这场对局不在当前页，返回列表后仍会保留筛选条件。</system:String>
     <system:String x:Key="HistoryRetryBattle">补查本场</system:String>
     <system:String x:Key="HistoryCheckSource">数据源设置</system:String>
@@ -227,9 +227,13 @@
     <system:String x:Key="ShipNation_spain">西班牙</system:String>
     <system:String x:Key="HistoryLoadedStatus">已加载 {0} 条记录。</system:String>
     <system:String x:Key="HistoryLoadFailed">无法加载历史：{0}</system:String>
-    <system:String x:Key="HistoryRetryReplayStarted">已开始重新扫描 Replay。</system:String>
+    <system:String x:Key="HistoryResumeImport">继续导入</system:String>
+    <system:String x:Key="HistoryImportPaused">录像导入已暂停，可随时继续。</system:String>
+    <system:String x:Key="HistoryScanning">正在扫描录像目录…</system:String>
+    <system:String x:Key="HistoryReplayPathMissing">找不到录像文件夹 replays，请检查游戏路径。</system:String>
+    <system:String x:Key="HistoryScanFailed">无法读取录像，请检查目录和访问权限。</system:String>
+    <system:String x:Key="HistoryReplayNothingPending">当前没有等待导入的录像。</system:String>
     <system:String x:Key="HistoryImportProgress">Replay 导入 {0}/{1}；成功 {2}，跳过 {3}，失败 {4}。</system:String>
-    <system:String x:Key="HistoryImportCancelled">Replay 导入已暂停；下次启动 ApeRadar 时会自动继续。</system:String>
     <system:String x:Key="HistoryResultWin">胜利</system:String>
     <system:String x:Key="HistoryResultLoss">失败</system:String>
     <system:String x:Key="HistoryResultDraw">平局</system:String>

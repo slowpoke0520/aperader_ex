@@ -91,6 +91,7 @@ namespace ApeRadar.ViewModels
                 MetricOptions.Add(new HistoryFilterOption { Value = "TradeRatio", Display = Resource("HistoryMetricTradeRatioExperimental", "Trade ratio (experimental)") });
             }
             coordinator.ReplayMonitor.ImportProgressChanged += ReplayMonitor_ImportProgressChanged;
+            UpdateReplayProgress(coordinator.ReplayMonitor.Progress);
             foreach (string tag in new[] { "GoodPerformance", "EarlyDeath", "LowOpportunity", "Positioning", "Clutch", "ReviewReplay" })
                 ReviewTags.Add(new ReviewTagOption(tag, Resource($"HistoryReviewTag{tag}", tag)));
             foreach (ReviewTagOption tag in ReviewTags) tag.PropertyChanged += ReviewTagChanged;
@@ -417,22 +418,17 @@ namespace ApeRadar.ViewModels
         internal void UseCoordinator(IBattleTrackingCoordinator current)
         {
             if (ReferenceEquals(coordinator, current)) return;
-            checkCancellation?.Cancel();
+            if (checkCancellation != null)
+            {
+                checkCancellation.Cancel();
+                statusText = null;
+                OnPropertyChanged(nameof(StatusText));
+            }
+            scanCancellation?.Cancel();
             coordinator.ReplayMonitor.ImportProgressChanged -= ReplayMonitor_ImportProgressChanged;
             coordinator = current;
             coordinator.ReplayMonitor.ImportProgressChanged += ReplayMonitor_ImportProgressChanged;
-        }
-
-        public async Task RetryFailedReplaysAsync()
-        {
-            StatusText = Resource("HistoryRetryReplayStarted", "Replay rescan started.");
-            await coordinator.ReplayMonitor.RetryFailedAsync();
-        }
-
-        public void CancelReplayImport()
-        {
-            coordinator.ReplayMonitor.CancelImport();
-            StatusText = Resource("HistoryImportCancelled", "Replay import paused; it will resume next time ApeRadar starts.");
+            UpdateReplayProgress(current.ReplayMonitor.Progress);
         }
 
         public async Task ClearAsync()
@@ -894,14 +890,6 @@ namespace ApeRadar.ViewModels
             FontFamily = chartFontFamily
         };
 
-        private void ReplayMonitor_ImportProgressChanged(object? sender, ReplayImportProgress e)
-        {
-            Application.Current.Dispatcher.BeginInvoke(() => StatusText = e.Cancelled
-                ? Resource("HistoryImportCancelled", "Replay import paused; it will resume next time ApeRadar starts.")
-                : string.Format(Resource("HistoryImportProgress", "Replay import {0}/{1}; imported {2}, skipped {3}, failed {4}"),
-                    e.Processed, e.Total, e.Imported, e.Skipped, e.Failed));
-        }
-
         private static string? EmptyToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
         internal static HistorySampleTier ClassifySample(int battleCount) => battleCount switch
         {
@@ -927,6 +915,7 @@ namespace ApeRadar.ViewModels
         private void OnPropertyChanged([CallerMemberName] string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         public void Dispose()
         {
+            scanCancellation?.Cancel();
             checkCancellation?.Cancel();
             KeepReviewDraft();
             Interlocked.Increment(ref battleDetailLoadVersion);

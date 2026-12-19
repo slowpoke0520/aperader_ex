@@ -88,6 +88,33 @@ public sealed partial class HistoryWindowSmokeTests
             window.RetryAllPending.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Wait(() => vm.StatusText == (string)window.FindResource("HistoryCheckEmpty"));
             Assert.Equal(2, provider.Checked.Count);
+
+            string game = Path.GetDirectoryName(repository.DatabasePath)!;
+            monitor.StartAsync(game).GetAwaiter().GetResult();
+            window.RescanReplaysItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Wait(() => vm.CanScanReplays && vm.ReplayPathProblem && window.ReplayRetryButton.IsVisible);
+            Assert.Equal(window.FindResource("HistoryReplayPathMissing"), window.ReplayStatusMessage.Text);
+            Assert.Equal(window.FindResource("HistoryCheckEmpty"), window.HistoryStatusText.Text);
+            AssertChildrenDoNotOverlap(window, window.ReplayStatusBar);
+            window.ReplayPathButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(SettingsDestination.GamePath, requested);
+            SaveWindowSnapshot(window, $"history-{language}-missing-replays.png");
+
+            string folder = Directory.CreateDirectory(Path.Combine(game, "replays")).FullName;
+            window.ReplayRetryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => vm.CanScanReplays && !vm.ReplayPathProblem);
+            Assert.Equal(window.FindResource("HistoryReplayNothingPending"), window.ReplayStatusMessage.Text);
+            Assert.False(window.ReplayRetryButton.IsVisible);
+            Assert.False(window.ReplayPauseButton.IsVisible);
+            File.WriteAllText(Path.Combine(folder, "sample.wowsreplay"), "pending");
+            window.RescanReplaysItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Wait(() => vm.CanPauseReplay && window.ReplayPauseButton.IsVisible);
+            window.ReplayPauseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => window.ReplayRetryButton.IsVisible && !vm.CanPauseReplay);
+            Assert.Equal(window.FindResource("HistoryResumeImport"), window.ReplayRetryButton.Content);
+            SaveWindowSnapshot(window, $"history-{language}-replay-paused.png");
+            window.ReplayRetryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(() => vm.CanPauseReplay && !window.ReplayRetryButton.IsVisible);
         }
         finally
         {

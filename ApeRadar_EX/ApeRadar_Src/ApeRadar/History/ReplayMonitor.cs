@@ -24,7 +24,7 @@ namespace ApeRadar.History
         private string replayDirectory = "";
         private int imported;
         private int skipped;
-        private int failed;
+        private readonly SemaphoreSlim scanGate = new(1, 1);
         private int scanTicks;
         private volatile bool importPaused;
 
@@ -36,66 +36,115 @@ namespace ApeRadar.History
 
         public event EventHandler<ReplayImportProgress>? ImportProgressChanged;
 
+        public ReplayImportProgress? Progress { get; private set; }
+
         public Task StartAsync(string gamePath, CancellationToken cancellationToken = default)
         {
-            replayDirectory = Path.Combine(gamePath ?? "", "replays");
-            if (!Directory.Exists(replayDirectory)) return Task.CompletedTask;
-
-            watcher = new FileSystemWatcher(replayDirectory, "*.wowsreplay")
-            {
-                IncludeSubdirectories = true,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                EnableRaisingEvents = true
-            };
-            watcher.Created += OnReplayChanged;
-            watcher.Changed += OnReplayChanged;
-            watcher.Renamed += OnReplayRenamed;
-            watcher.Error += OnWatcherError;
-            processingTask = ProcessLoopAsync(lifetime.Token);
-            return RescanAsync(cancellationToken);
+            replayDirectory = string.IsNullOrWhiteSpace(gamePath) ? "" : Path.Combine(gamePath, "replays");
+            return ScanAsync(false, cancellationToken);
         }
 
-        public Task RescanAsync(CancellationToken cancellationToken = default)
+        public Task RetryFailedAsync(CancellationToken cancellationToken = default) => ScanAsync(true, cancellationToken);
+
+        private async Task ScanAsync(bool retry, CancellationToken cancellationToken)
         {
-            if (!Directory.Exists(replayDirectory)) return Task.CompletedTask;
-            foreach (string path in Directory.EnumerateFiles(replayDirectory, "*.wowsreplay", SearchOption.AllDirectories).OrderBy(File.GetLastWriteTimeUtc))
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, cancellationToken);
+            var token = linked.Token;
+            await scanGate.WaitAsync(token).ConfigureAwait(false);
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                Queue(path, false);
+                // Directory enumeration and file attributes can block the UI on large or remote folders.
+                await Task.Run(() =>
+                {
+                    if (!Directory.Exists(replayDirectory))
+                    {
+                        watcher?.Dispose();
+                        watcher = null;
+                        PublishProgress(directoryMissing: true);
+                        return;
+                    }
+                    if (watcher == null)
+                    {
+                        watcher = new FileSystemWatcher(replayDirectory, "*.wowsreplay")
+                        {
+                            IncludeSubdirectories = true,
+                            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
+                        };
+                        watcher.Created += OnReplayChanged;
+                        watcher.Changed += OnReplayChanged;
+                        watcher.Deleted += OnReplayDeleted;
+                        watcher.Renamed += OnReplayRenamed;
+                        watcher.Error += OnWatcherError;
+                        watcher.EnableRaisingEvents = true;
+                    }
+
+                    // The processing loop already sorts candidates by modification time.
+                    foreach (string path in Directory.EnumerateFiles(replayDirectory, "*.wowsreplay", SearchOption.AllDirectories))
+                    {
+                        token.ThrowIfCancellationRequested();
+                        Queue(path, false, retry);
+                    }
+                    token.ThrowIfCancellationRequested();
+                    if (retry)
+                    {
+                        foreach (string path in candidates.Keys)
+                            if (!File.Exists(path)) candidates.TryRemove(path, out _);
+                        importPaused = false;
+                    }
+                    processingTask ??= ProcessLoopAsync(lifetime.Token);
+                    PublishProgress();
+                }, token).ConfigureAwait(false);
             }
-            PublishProgress();
-            return Task.CompletedTask;
-        }
-
-        public Task RetryFailedAsync(CancellationToken cancellationToken = default)
-        {
-            importPaused = false;
-            foreach (KeyValuePair<string, CandidateState> item in candidates)
-                candidates[item.Key] = item.Value with { Attempted = false, StableChecks = 0 };
-            return RescanAsync(cancellationToken);
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                watcher?.Dispose();
+                watcher = null;
+                LogUtils.WriteError("Could not scan the replay directory.", ex);
+                PublishProgress(scanError: ex.Message);
+            }
+            finally { scanGate.Release(); }
         }
 
         public void CancelImport()
         {
             importPaused = true;
-            PublishProgress(true);
+            PublishProgress();
         }
 
-        private void OnReplayChanged(object sender, FileSystemEventArgs e) => Queue(e.FullPath, true);
-        private void OnReplayRenamed(object sender, RenamedEventArgs e) => Queue(e.FullPath, true);
-        private void OnWatcherError(object sender, ErrorEventArgs e)
+        private void OnReplayChanged(object sender, FileSystemEventArgs e)
+        {
+            Queue(e.FullPath, true);
+            if (Progress?.Pending == 0) PublishProgress();
+        }
+
+        private void OnReplayRenamed(object sender, RenamedEventArgs e)
+        {
+            completedPaths.TryRemove(e.OldFullPath, out _);
+            candidates.TryRemove(e.OldFullPath, out _);
+            OnReplayChanged(sender, e);
+        }
+
+        private void OnReplayDeleted(object sender, FileSystemEventArgs e)
+        {
+            completedPaths.TryRemove(e.FullPath, out _);
+            if (candidates.TryRemove(e.FullPath, out _)) PublishProgress();
+        }
+        private async void OnWatcherError(object sender, ErrorEventArgs e)
         {
             LogUtils.WriteError("Replay watcher missed an event; rescanning.", e.GetException());
-            _ = RescanAsync(lifetime.Token);
+            try { await ScanAsync(false, lifetime.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
         }
 
-        private void Queue(string path, bool changed)
+        private void Queue(string path, bool changed, bool retry = false)
         {
             if (changed) completedPaths.TryRemove(path, out _);
             if (completedPaths.ContainsKey(path)) return;
             candidates.AddOrUpdate(path,
                 _ => new CandidateState(0, DateTime.MinValue, 0, false),
-                (_, state) => changed ? state with { StableChecks = 0, Attempted = false } : state);
+                (_, state) => changed ? state with { StableChecks = 0, Failed = false }
+                    : retry && state.Failed ? state with { Failed = false } : state);
         }
 
         private async Task ProcessLoopAsync(CancellationToken cancellationToken)
@@ -109,11 +158,15 @@ namespace ApeRadar.History
                     if (++scanTicks >= 300)
                     {
                         scanTicks = 0;
-                        await RescanAsync(cancellationToken).ConfigureAwait(false);
+                        await ScanAsync(false, cancellationToken).ConfigureAwait(false);
                     }
-                    foreach (string path in candidates.Keys.ToArray().OrderBy(GetLastWriteTimeUtcSafe))
+                    // Failed files stay available for an explicit retry or a file change, without
+                    // reading their attributes on every three-second tick.
+                    var ready = candidates.Where(item => !item.Value.Failed).Select(item => item.Key);
+                    foreach (string path in ready.OrderBy(GetLastWriteTimeUtcSafe))
                     {
                         if (cancellationToken.IsCancellationRequested) return;
+                        if (importPaused) break;
                         await TryProcessAsync(path, cancellationToken).ConfigureAwait(false);
                     }
                 }
@@ -123,15 +176,20 @@ namespace ApeRadar.History
 
         private async Task TryProcessAsync(string path, CancellationToken cancellationToken)
         {
-            if (!candidates.TryGetValue(path, out CandidateState? state) || state == null || state.Attempted || !File.Exists(path)) return;
+            if (!candidates.TryGetValue(path, out CandidateState? state) || state == null || state.Failed) return;
             FileInfo info = new(path);
+            if (!info.Exists)
+            {
+                if (candidates.TryRemove(path, out _)) PublishProgress();
+                return;
+            }
             bool unchanged = state.Length == info.Length && state.LastWriteUtc == info.LastWriteTimeUtc;
             int stableChecks = unchanged ? state.StableChecks + 1 : 0;
-            state = state with { Length = info.Length, LastWriteUtc = info.LastWriteTimeUtc, StableChecks = stableChecks };
-            candidates[path] = state;
+            var current = state with { Length = info.Length, LastWriteUtc = info.LastWriteTimeUtc, StableChecks = stableChecks };
+            if (!candidates.TryUpdate(path, current, state)) return;
+            state = current;
             if (stableChecks < 2 || !CanOpenExclusively(path)) return;
 
-            candidates[path] = state with { Attempted = true };
             bool completed = false;
             try
             {
@@ -176,29 +234,35 @@ namespace ApeRadar.History
                 if (battle != null)
                 {
                     await repository.CompleteFromReplayAsync(battle.Id, replay, path, cancellationToken);
-                    if (!replay.HasCompleteMetrics && await repository.GetPreBattleSnapshotAsync(battle.Id, cancellationToken) != null)
+                    if (!replay.HasCompleteMetrics && battle.Completeness != BattleCompleteness.Complete &&
+                        await repository.GetPreBattleSnapshotAsync(battle.Id, cancellationToken) != null)
                     {
-                        await repository.AddOrUpdatePendingCheckAsync(new PendingResultCheck
+                        // Re-reading a failed file must not reset the retry count or resurrect an exhausted task.
+                        var pending = await repository.GetPendingCheckAsync(battle.Id, cancellationToken);
+                        if (pending?.LastError == "WaitingForBattleCompletion" ||
+                            (pending == null && battle.ReplayHash != replay.FileHash))
                         {
-                            BattleId = battle.Id,
-                            Attempt = 0,
-                            NextAttemptAt = CalculateNextResultCheckAt(battle, replay, DateTimeOffset.UtcNow),
-                            LastError = replay.ErrorCode
-                        }, cancellationToken);
+                            await repository.AddOrUpdatePendingCheckAsync(new PendingResultCheck
+                            {
+                                BattleId = battle.Id,
+                                NextAttemptAt = CalculateNextResultCheckAt(battle, replay, DateTimeOffset.UtcNow),
+                                LastError = replay.ErrorCode
+                            }, cancellationToken);
+                        }
                     }
+                    // The header may have identified a battle even if the parser rejected the replay.
+                    if (replay.Status is ReplayParseStatus.Invalid or ReplayParseStatus.Unsupported) return;
                     Interlocked.Increment(ref imported);
                     completed = true;
                 }
                 else
                 {
                     await repository.RecordReplayFailureAsync(replay, path, cancellationToken);
-                    Interlocked.Increment(ref failed);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
             catch (Exception ex)
             {
-                Interlocked.Increment(ref failed);
                 LogUtils.WriteError($"Replay import failed: {path}", ex);
             }
             finally
@@ -208,6 +272,8 @@ namespace ApeRadar.History
                     completedPaths[path] = 0;
                     candidates.TryRemove(path, out _);
                 }
+                else if (!cancellationToken.IsCancellationRequested)
+                    candidates.TryUpdate(path, state with { Failed = true }, state);
                 PublishProgress();
             }
         }
@@ -266,25 +332,30 @@ namespace ApeRadar.History
             catch { return shipId; }
         }
 
-        private void PublishProgress(bool cancelled = false)
+        private void PublishProgress(bool directoryMissing = false, string? scanError = null)
         {
-            int processed = imported + skipped + failed;
-            int pending = candidates.Values.Count(candidate => !candidate.Attempted);
-            ImportProgressChanged?.Invoke(this, new ReplayImportProgress
+            var current = candidates.Values;
+            int failed = current.Count(candidate => candidate.Failed);
+            var progress = new ReplayImportProgress
         {
-            Total = processed + pending,
-            Processed = processed,
+                Pending = current.Count - failed,
             Imported = imported,
             Skipped = skipped,
             Failed = failed,
-            Cancelled = cancelled
-        });
+                Paused = importPaused,
+                DirectoryMissing = directoryMissing,
+                ScanError = scanError
+            };
+            Progress = progress;
+            ImportProgressChanged?.Invoke(this, progress);
         }
 
         public async ValueTask DisposeAsync()
         {
-            watcher?.Dispose();
             lifetime.Cancel();
+            await scanGate.WaitAsync().ConfigureAwait(false);
+            try { watcher?.Dispose(); }
+            finally { scanGate.Release(); }
             if (processingTask != null)
             {
                 try { await processingTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
@@ -293,6 +364,6 @@ namespace ApeRadar.History
             if (parser is IDisposable disposable) disposable.Dispose();
         }
 
-        private sealed record CandidateState(long Length, DateTime LastWriteUtc, int StableChecks, bool Attempted);
+        private sealed record CandidateState(long Length, DateTime LastWriteUtc, int StableChecks, bool Failed);
     }
 }

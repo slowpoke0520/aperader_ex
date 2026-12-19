@@ -298,7 +298,7 @@ public sealed class HistoryPagingTests(ITestOutputHelper output)
         public Task CapturePreBattleAsync(BattleRecord battle, IReadOnlyCollection<BattlePlayerRecord> players, ShipStatSnapshot? snapshot, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<PendingCheckSummary> RetryPendingAsync(long? battleId = null, CancellationToken cancellationToken = default) => Task.FromResult(new PendingCheckSummary());
         public Task StartAsync(string gamePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task RescanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public ReplayImportProgress? Progress => null;
         public Task RetryFailedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void CancelImport() { }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

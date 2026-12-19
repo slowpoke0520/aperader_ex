@@ -57,7 +57,7 @@ namespace ApeRadar.History
     {
         event EventHandler<ReplayImportProgress>? ImportProgressChanged;
         Task StartAsync(string gamePath, CancellationToken cancellationToken = default);
-        Task RescanAsync(CancellationToken cancellationToken = default);
+        ReplayImportProgress? Progress { get; }
         Task RetryFailedAsync(CancellationToken cancellationToken = default);
         void CancelImport();
     }

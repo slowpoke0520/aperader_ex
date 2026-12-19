@@ -111,8 +111,8 @@
     <system:String x:Key="HistoryCheckPath">Check game path</system:String>
     <system:String x:Key="HistoryLoading">Loading battles…</system:String>
     <system:String x:Key="HistoryRefresh">Refresh</system:String>
-    <system:String x:Key="HistoryRetryReplay">Retry replays</system:String>
-    <system:String x:Key="HistoryCancelImport">Pause import</system:String>
+    <system:String x:Key="HistoryRetryReplay">Rescan replays</system:String>
+    <system:String x:Key="HistoryPauseImport">Pause import</system:String>
     <system:String x:Key="HistoryOutsidePage">This battle is outside the current page. Back returns to your filtered list.</system:String>
     <system:String x:Key="HistoryRetryBattle">Check this battle</system:String>
     <system:String x:Key="HistoryCheckSource">Data source settings</system:String>
@@ -227,9 +227,13 @@
     <system:String x:Key="ShipNation_spain">Spain</system:String>
     <system:String x:Key="HistoryLoadedStatus">Loaded {0} records.</system:String>
     <system:String x:Key="HistoryLoadFailed">Unable to load history: {0}</system:String>
-    <system:String x:Key="HistoryRetryReplayStarted">Replay rescan started.</system:String>
+    <system:String x:Key="HistoryResumeImport">Resume import</system:String>
+    <system:String x:Key="HistoryImportPaused">Replay import paused. You can resume at any time.</system:String>
+    <system:String x:Key="HistoryScanning">Scanning the replay directory…</system:String>
+    <system:String x:Key="HistoryReplayPathMissing">Replay folder not found. Check your game path.</system:String>
+    <system:String x:Key="HistoryScanFailed">Cannot read replays. Check the folder and its permissions.</system:String>
+    <system:String x:Key="HistoryReplayNothingPending">No replays waiting for import.</system:String>
     <system:String x:Key="HistoryImportProgress">Replay import {0}/{1}; imported {2}, skipped {3}, failed {4}.</system:String>
-    <system:String x:Key="HistoryImportCancelled">Replay import paused; it will resume next time ApeRadar starts.</system:String>
     <system:String x:Key="HistoryResultWin">Win</system:String>
     <system:String x:Key="HistoryResultLoss">Loss</system:String>
     <system:String x:Key="HistoryResultDraw">Draw</system:String>
