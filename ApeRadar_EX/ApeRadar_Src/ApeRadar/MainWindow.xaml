@@ -73,7 +73,7 @@
         </DataTemplate>
         <DataTemplate x:Key="RosterPerformanceTemplate">
             <Border ToolTip="{Binding Performance.ToolTip}" Background="{Binding Performance.BackgroundColor}"
-                    AutomationProperties.Name="{Binding Performance.AccessibleName}">
+                    AutomationProperties.Name="{Binding Performance.ToolTip}">
                 <TextBlock Text="{Binding Performance.Icon}" TextAlignment="Center" VerticalAlignment="Center"
                            FontFamily="Segoe UI Emoji, Segoe UI Symbol" FontSize="28" FontWeight="Normal"
                            Foreground="{Binding Performance.ForegroundColor}" Opacity="{Binding Performance.IconOpacity}"/>

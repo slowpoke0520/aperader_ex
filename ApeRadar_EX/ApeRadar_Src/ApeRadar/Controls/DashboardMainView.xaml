@@ -302,7 +302,7 @@
                 <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                 <Button x:Name="OpenPlayerDetail" Style="{StaticResource RosterDetailButton}">
                     <TextBlock x:Name="PlayerName" Style="{StaticResource PlayerNameText}" TextTrimming="CharacterEllipsis" ToolTip="{cvt:PlayerNameBinding PlayerIdentityToolTip}">
-                        <Run Text="{cvt:PlayerNameBinding BaseRow.PlayerDisplayName}"/><Run Text=" "/><Run Text="{Binding KarmaText, Mode=OneWay}" BaselineAlignment="Superscript" FontSize="11" FontWeight="Normal" Foreground="{StaticResource QuietInk}"/>
+                        <Run Text="{cvt:PlayerNameBinding PlayerDisplayName}"/><Run Text=" "/><Run Text="{Binding KarmaText, Mode=OneWay}" BaselineAlignment="Superscript" FontSize="11" FontWeight="Normal" Foreground="{StaticResource QuietInk}"/>
                         <Run Text="{Binding Player.CustomMarkerIcon, Mode=OneWay}" Foreground="#996600" FontWeight="Normal"/>
                     </TextBlock>
                 </Button>
@@ -374,7 +374,7 @@
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="PerformanceTemplate">
-            <Grid ToolTip="{Binding Performance.ToolTip}" AutomationProperties.Name="{Binding Performance.AccessibleName}">
+            <Grid ToolTip="{Binding Performance.ToolTip}" AutomationProperties.Name="{Binding Performance.ToolTip}">
                 <Border Width="3" CornerRadius="1.5" Background="{Binding Performance.BackgroundColor}" HorizontalAlignment="Left" Margin="0,11"/>
                 <Grid Margin="5,3,4,3" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
@@ -386,7 +386,7 @@
                         <TextBlock x:Name="LegacyPerformanceIcon" Text="{Binding Performance.Icon}" Opacity="{Binding Performance.IconOpacity}"
                                    FontFamily="Segoe UI Emoji, Segoe UI Symbol" FontSize="14"/>
                     </Viewbox>
-                    <TextBlock x:Name="PerformanceLabel" Grid.Column="1" Text="{Binding PerformanceDisplay}" Foreground="{Binding PerformanceLabelMetric, Converter={StaticResource MetricBrush}}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PerformanceLabel" Grid.Column="1" Text="{Binding Performance.Label}" Foreground="{Binding PerformanceLabelMetric, Converter={StaticResource MetricBrush}}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
                 </Grid>
             </Grid>
         </DataTemplate>

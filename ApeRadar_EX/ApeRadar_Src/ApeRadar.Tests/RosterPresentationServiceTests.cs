@@ -16,18 +16,15 @@ public sealed class RosterPresentationServiceTests
 
         PlayerRosterRowViewModel row = CreateRow(player, options);
 
-        Assert.Equal(RosterColumnKind.Account, row.AccountMetrics.Kind);
-        Assert.Equal(RosterColumnKind.Weighted, row.WeightedMetrics.Kind);
-        Assert.Equal(RosterColumnKind.Ship, row.ShipMetrics.Kind);
-        Assert.Equal(RosterColumnKind.PersonalRating, row.PersonalRatingMetrics.Kind);
-        Assert.Equal(RosterColumnKind.Tier, row.TierMetrics.Kind);
+        Assert.Equal(new[] { RosterMetricKind.Neutral, RosterMetricKind.Winrate, RosterMetricKind.PersonalRating },
+            row.TierMetrics.Items.Select(item => item.Kind));
         Assert.Equal(new[] { RosterMetricKind.Neutral, RosterMetricKind.Winrate, RosterMetricKind.Neutral }, row.AccountMetrics.Items.Select(item => item.Kind));
         Assert.Single(row.WeightedMetrics.Items);
         Assert.Equal(RosterMetricKind.DamageRating, row.ShipMetrics.Items[2].Kind);
         Assert.Equal(new[] { RosterMetricKind.PersonalRating, RosterMetricKind.PersonalRating }, row.PersonalRatingMetrics.Items.Select(item => item.Kind));
         Assert.Empty(row.StatusBadges);
         Assert.Equal(string.Empty, row.ContextPreview);
-        Assert.Equal(PlayerSkillBand.VeryGood, row.SkillBand);
+        Assert.Equal(PlayerSkillBand.VeryGood, row.Performance.Band);
     }
 
     [Theory]
@@ -241,11 +238,11 @@ public sealed class RosterPresentationServiceTests
     {
         PlayerRosterRowViewModel row = CreateRow(CreatePlayer("Hidden columns", 8_000), new(2, 2, 2, 2, 2, 2, 2, false));
 
-        Assert.False(row.AccountMetrics.IsVisible);
-        Assert.False(row.WeightedMetrics.IsVisible);
-        Assert.False(row.ShipMetrics.IsVisible);
-        Assert.False(row.PersonalRatingMetrics.IsVisible);
-        Assert.False(row.TierMetrics.IsVisible);
+        Assert.Empty(row.AccountMetrics.Items);
+        Assert.Empty(row.WeightedMetrics.Items);
+        Assert.Empty(row.ShipMetrics.Items);
+        Assert.Empty(row.PersonalRatingMetrics.Items);
+        Assert.Empty(row.TierMetrics.Items);
     }
 
     [Fact]

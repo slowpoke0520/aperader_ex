@@ -11,16 +11,15 @@ namespace ApeRadar.Services
     {
         internal static List<DashboardPlayerRowViewModel> CreateRows(
             IEnumerable<Player> players, RosterPresentationOptions options, DashboardRosterContext context, bool completed) =>
-            players.Select(player => new DashboardPlayerRowViewModel(
-                RosterPresentationService.CreateRow(player, options), context, completed)).ToList();
+            players.Select(player => new DashboardPlayerRowViewModel(player, options, context, completed)).ToList();
 
         internal static DashboardSummary BuildSummary(
             IReadOnlyList<DashboardPlayerRowViewModel> allies,
             IReadOnlyList<DashboardPlayerRowViewModel> enemies,
             DashboardRosterContext context)
         {
-            DashboardTeamSummary ally = BuildTeamSummary(allies, context);
-            DashboardTeamSummary enemy = BuildTeamSummary(enemies, context);
+            DashboardTeamSummary ally = BuildTeamSummary(allies);
+            DashboardTeamSummary enemy = BuildTeamSummary(enemies);
             return new(context, ally, enemy)
             {
                 Carrier = BuildShipClass(Text("DashboardShipClassCarrier", "Carrier"), "AirCarrier", allies, enemies),
@@ -28,7 +27,7 @@ namespace ApeRadar.Services
             };
         }
 
-        private static DashboardTeamSummary BuildTeamSummary(IReadOnlyList<DashboardPlayerRowViewModel> rows, DashboardRosterContext context)
+        private static DashboardTeamSummary BuildTeamSummary(IReadOnlyList<DashboardPlayerRowViewModel> rows)
         {
             DashboardPlayerRowViewModel[] contextValid = rows.Where(row => row.HasContextWinrate).ToArray();
             DashboardPlayerRowViewModel[] contextPrValid = rows.Where(row => row.HasContextPr).ToArray();
@@ -43,8 +42,8 @@ namespace ApeRadar.Services
                 ContextPrValidCount = contextPrValid.Length,
                 ShipPrValidCount = shipPrValid.Length,
                 ShipLowSampleCount = rows.Count(row => row.IsShipLowSample),
-                ContextWinrate = Average(contextValid, row => context == DashboardRosterContext.Account ? row.Player.AccountWinrate : row.Player.TierWinrate),
-                ContextPr = Average(contextPrValid, row => context == DashboardRosterContext.Account ? row.Player.PR : row.Player.TierPR),
+                ContextWinrate = Average(contextValid, row => row.ContextWinrate),
+                ContextPr = Average(contextPrValid, row => row.ContextPr),
                 ShipWinrate = Average(shipValid, row => row.Player.ShipWinrate),
                 ShipPr = Average(shipPrValid, row => row.Player.ShipPR)
             };

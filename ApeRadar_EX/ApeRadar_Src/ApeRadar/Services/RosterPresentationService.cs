@@ -17,25 +17,26 @@ namespace ApeRadar.Services
         internal static IReadOnlyList<PlayerRosterRowViewModel> CreateRows(IEnumerable<Player> players, RosterPresentationOptions options) =>
             players.Select(player => CreateRow(player, options)).ToArray();
 
+        internal static string DisplayName(Player player) => string.IsNullOrWhiteSpace(player.ClanTag)
+            ? player.Name
+            : $"[{player.ClanTag.Trim().Trim('[', ']')}] {player.Name}";
+
         internal static PlayerRosterRowViewModel CreateRow(Player player, RosterPresentationOptions options)
         {
             double V(double value, RosterMetricKind kind = RosterMetricKind.Neutral) => player.VisibleValue(value, kind == RosterMetricKind.Winrate) ?? -1;
-            RosterMetricColumnViewModel account = Column(
-                RosterColumnKind.Account,
+            RosterMetricColumnViewModel account = new(
                 Number(Text("RosterMetricBattlesShort", "Games"), V(player.Battles), "0", RosterMetricKind.Neutral, options.AccountVisibility),
                 Percent(Text("RosterMetricWinrateShort", "WR"), V(player.AccountWinrate, RosterMetricKind.Winrate), RosterMetricKind.Winrate, options.AccountVisibility, RosterMetricEmphasis.Primary),
                 Number(Text("RosterMetricAvgExpShort", "XP"), V(player.AvgExpPerBattle), "0", RosterMetricKind.Neutral, options.AccountAverageExperienceVisibility));
 
-            RosterMetricColumnViewModel weighted = Column(
-                RosterColumnKind.Weighted,
+            RosterMetricColumnViewModel weighted = new(
                 Percent(Text("RosterMetricWinrateShort", "WR"), V(player.WeightedWinrate, RosterMetricKind.Winrate), RosterMetricKind.Winrate,
                     options.WeightedVisibility, RosterMetricEmphasis.Primary));
 
             double damageRating = V(player.ShipBattles) > 0 && V(player.ShipAvgDmgPerBattle) >= 0
                 ? PRUtils.CalculateDamageRating(player.ShipID, V(player.ShipBattles), player.ShipAvgDmgPerBattle * player.ShipBattles)
                 : -1;
-            RosterMetricColumnViewModel ship = Column(
-                RosterColumnKind.Ship,
+            RosterMetricColumnViewModel ship = new(
                 Number(Text("RosterMetricBattlesShort", "Games"), V(player.ShipBattles), "0", RosterMetricKind.Neutral, options.ShipVisibility),
                 Percent(Text("RosterMetricWinrateShort", "WR"), V(player.ShipWinrate, RosterMetricKind.Winrate), RosterMetricKind.Winrate, options.ShipVisibility, RosterMetricEmphasis.Primary),
                 Number(Text("RosterMetricAvgDamageShort", "Dmg"), V(player.ShipAvgDmgPerBattle), "0", RosterMetricKind.DamageRating,
@@ -43,27 +44,23 @@ namespace ApeRadar.Services
                 Number(Text("RosterMetricAvgExpShort", "XP"), V(player.ShipAvgExpPerBattle), "0", RosterMetricKind.Neutral,
                     options.ShipAverageExperienceVisibility, emphasis: RosterMetricEmphasis.Tertiary));
 
-            RosterMetricColumnViewModel personalRating = Column(
-                RosterColumnKind.PersonalRating,
+            RosterMetricColumnViewModel personalRating = new(
                 Number(Text("DataGridToolTipAccount", "Account"), V(player.PR), "0", RosterMetricKind.PersonalRating,
                     options.PersonalRatingVisibility, emphasis: RosterMetricEmphasis.Primary),
                 Number(Text("DataGridToolTipShip", "Ship"), V(player.ShipPR), "0", RosterMetricKind.PersonalRating,
                     options.PersonalRatingVisibility, emphasis: RosterMetricEmphasis.Primary));
 
             RosterMetricColumnViewModel tier = options.ShowTierPerformance
-                ? Column(
-                    RosterColumnKind.Tier,
+                ? new(
                     TierBattleMetric(player),
                     Percent(Text("RosterMetricWinrateShort", "WR"), V(player.TierWinrate, RosterMetricKind.Winrate), RosterMetricKind.Winrate, 0, RosterMetricEmphasis.Primary),
                     Number("PR", V(player.TierPR), "0", RosterMetricKind.PersonalRating, 0, emphasis: RosterMetricEmphasis.Primary))
-                : Column(RosterColumnKind.Tier);
+                : new();
 
-            IReadOnlyList<RosterStatusBadgeViewModel> badges = BuildStatusBadges(player, options);
-            PerformanceCellViewModel performance = BuildPerformanceCell(player, options);
-            PlayerSkillBand band = performance.Band;
-            string bandText = SkillBandText(band);
-            return new PlayerRosterRowViewModel(player, account, weighted, ship, personalRating, tier, BuildContextPreview(player), badges,
-                band, bandText, performance.ToolTip, performance);
+            var badges = BuildStatusBadges(player, options,
+                failed: !player.IsHidden && player.IsDataFetchFailed, loading: !player.IsHidden && !player.Identity.HasAccountId);
+            return new PlayerRosterRowViewModel(player, account, weighted, ship, personalRating, tier,
+                BuildContextPreview(player), badges, BuildPerformanceCell(player, options));
         }
 
         private static MetricItemViewModel TierBattleMetric(Player player)
@@ -82,7 +79,8 @@ namespace ApeRadar.Services
                 small ? Text("TierStatsSmallSample", "Small same-tier sample") : "");
         }
 
-        private static IReadOnlyList<RosterStatusBadgeViewModel> BuildStatusBadges(Player player, RosterPresentationOptions options)
+        internal static List<RosterStatusBadgeViewModel> BuildStatusBadges(
+            Player player, RosterPresentationOptions options, bool failed, bool loading)
         {
             List<RosterStatusBadgeViewModel> badges = new();
             if (player.WatchStatus != WatchStatus.NONE)
@@ -122,15 +120,15 @@ namespace ApeRadar.Services
                 badges.Add(new(RosterBadgeKind.Cached, RosterBadgeSeverity.Info, "◷", Text("RosterBadgeCached", "Cached"), Text("RosterBadgeCachedTip", "Showing cached data while refreshing")));
             if (player.CanShowStatistics && player.IsLowTierBiased)
                 badges.Add(new(RosterBadgeKind.LowTierBias, RosterBadgeSeverity.Warning, Text("RosterBadgeSealClubCompact", "屠"), Text("RosterBadgeSealClub", "屠幼"), BuildSealClubTooltip(player)));
-            if (!player.IsHidden && player.IsDataFetchFailed)
+            if (failed)
                 badges.Add(new(RosterBadgeKind.FetchFailed, RosterBadgeSeverity.Critical, "!", Text("DashboardBadgeFetchFailed", "Failed"), Text("DashboardBadgeFetchFailedTip", "Could not load statistics")));
-            else if (!player.IsHidden && !player.Identity.HasAccountId)
+            else if (loading)
                 badges.Add(new(RosterBadgeKind.Loading, RosterBadgeSeverity.Info, "…", Text("RosterBadgeLoading", "Loading"), Text("RosterStateLoading", "Waiting for statistics")));
 
             return badges;
         }
 
-        private static PerformanceCellViewModel BuildPerformanceCell(Player player, RosterPresentationOptions options)
+        internal static PerformanceCellViewModel BuildPerformanceCell(Player player, RosterPresentationOptions options)
         {
             bool hidden = player.IsHidden;
             double winrate = player.VisibleWinrate(Properties.Settings.Default.WinrateTypeUsed != 0) ?? -1;
@@ -169,7 +167,7 @@ namespace ApeRadar.Services
                 : string.Format(Text("RosterPerformanceTip", "{0} {1}: {2}"), metricName, formatted, bandText);
             double iconOpacity = hidden || options.WinrateBadgeVisibility != 1 ? 1 : 0.55;
             return new(options.PerformanceMetric, available ? value : null, band, background, foreground, icon, iconOpacity,
-                tooltip, tooltip);
+                tooltip, bandText);
         }
 
         private static string SkillBandColor(PlayerSkillBand band) => band switch
@@ -264,9 +262,6 @@ namespace ApeRadar.Services
             PlayerSkillBand.SuperUnicum => Text("RosterSkillSuperUnicum", "Super unicum"),
             _ => "—"
         };
-
-        private static RosterMetricColumnViewModel Column(RosterColumnKind kind, params MetricItemViewModel?[] items) =>
-            new(kind, items);
 
         private static MetricItemViewModel? Percent(string label, double value, RosterMetricKind kind, int visibility, RosterMetricEmphasis emphasis = RosterMetricEmphasis.Secondary) =>
             visibility == 2 ? null : new(label, RosterStatistic.Format(value, "P1", kind), value, kind, RosterStatistic.IsAvailable(value, kind), Opacity(visibility), emphasis);

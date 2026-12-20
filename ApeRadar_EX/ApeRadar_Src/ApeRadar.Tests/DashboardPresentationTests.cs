@@ -18,7 +18,7 @@ public sealed class DashboardPresentationTests
         Player player = CreatePlayer("huaj_block", "1", 3231, 0.544, 1456, 348, 0.532, 1487);
         player.ClanTag = clanTag;
 
-        Assert.Equal(expected, CreateRow(player, true).BaseRow.PlayerDisplayName);
+        Assert.Equal(expected, CreateRow(player, true).PlayerDisplayName);
     }
 
     [Fact]
@@ -36,12 +36,14 @@ public sealed class DashboardPresentationTests
         dashboard.SetContext(DashboardRosterContext.Tier);
 
         DashboardPlayerRowViewModel tier = Assert.Single(dashboard.Allies);
+        Assert.Same(account, tier);
         Assert.Equal("80", tier.ContextBattlesText);
         Assert.Equal("1400", tier.ContextPrMetric.DisplayValue);
         Assert.Equal("1620", tier.ShipPrMetric.DisplayValue);
 
         dashboard.SetContext(DashboardRosterContext.Account);
         DashboardPlayerRowViewModel restored = Assert.Single(dashboard.Allies);
+        Assert.Same(account, restored);
         Assert.Equal("1500", restored.ContextPrMetric.DisplayValue);
         Assert.Equal("1620", restored.ShipPrMetric.DisplayValue);
     }
@@ -73,7 +75,6 @@ public sealed class DashboardPresentationTests
         Assert.Equal(1, dashboard.FilterCount(true, DashboardRosterFilter.Marked));
         Assert.Empty(row.VisibleIdentityStatusBadges);
         Assert.Equal(0, row.IdentityStatusBadgeCount);
-        Assert.Equal("", row.OverflowBadgeText);
         RosterStatusBadgeViewModel watchBadge = Assert.Single(row.StatusBadges, badge => badge.Kind == RosterBadgeKind.Watch);
         Assert.Contains(watchBadge.ToolTip, row.PlayerIdentityToolTip);
         Assert.Contains(new PlayerDetailCardViewModel(player, row.StatusBadges).StatusBadges,
@@ -90,11 +91,8 @@ public sealed class DashboardPresentationTests
         DashboardPlayerRowViewModel row = CreateRow(player, true);
 
         Assert.Contains(row.StatusBadges, badge => badge.Kind == RosterBadgeKind.LowSample);
-        Assert.DoesNotContain(row.VisibleStatusBadges, badge => badge.Kind == RosterBadgeKind.LowSample);
         Assert.Empty(row.VisibleIdentityStatusBadges);
         Assert.Equal(0, row.IdentityStatusBadgeCount);
-        Assert.Equal(0, row.OverflowBadgeCount);
-        Assert.Equal("", row.OverflowBadgeText);
         Assert.Equal(note.Length > 0, row.HasNotes);
         Assert.Contains(new PlayerDetailCardViewModel(player, row.StatusBadges).StatusBadges,
             badge => badge.Kind == RosterBadgeKind.LowSample);
@@ -374,6 +372,39 @@ public sealed class DashboardPresentationTests
     }
 
     [Fact]
+    public void SwitchingContextUpdatesPartialBadgesAndAnomaliesForHiddenAndVisibleRows()
+    {
+        var first = CreatePlayer("First", "1", 100, .5, 1000, 30, .5, 1000);
+        first.TierPR = -1;
+        first.TierBattles = 12;
+        var enemy = CreatePlayer("Enemy", "2", 500, .7, 1800, 60, .6, 1800);
+        var dashboard = CreateDashboard(first, enemy);
+        var row = Assert.Single(dashboard.Allies);
+        var opposite = Assert.Single(dashboard.Enemies);
+        var original = opposite.StatusBadges;
+        dashboard.SetFilter(true, DashboardRosterFilter.Anomaly);
+        Assert.Empty(dashboard.Allies);
+
+        dashboard.SetContext(DashboardRosterContext.Tier);
+        Assert.Same(row, Assert.Single(dashboard.Allies));
+        Assert.Equal(1, row.IdentityStatusBadgeCount);
+        Assert.Equal(RosterBadgeKind.PartialData, Assert.Single(row.VisibleIdentityStatusBadges).Kind);
+        Assert.Contains(row.VisibleIdentityStatusBadges[0].ToolTip, row.AllStatusToolTip);
+        Assert.Equal("⚠", row.ContextWarning);
+        Assert.Null(dashboard.Summary.Ally.ContextPr);
+        Assert.Equal(1, dashboard.FilterCount(true, DashboardRosterFilter.Anomaly));
+        Assert.Same(original, Assert.Single(dashboard.Enemies).StatusBadges);
+
+        dashboard.SetContext(DashboardRosterContext.Account);
+        Assert.Empty(dashboard.Allies);
+        Assert.Empty(row.VisibleIdentityStatusBadges);
+        Assert.Empty(row.ContextWarning);
+        Assert.Empty(row.AllStatusToolTip);
+        Assert.Equal(1000, dashboard.Summary.Ally.ContextPr);
+        Assert.Equal(0, dashboard.FilterCount(true, DashboardRosterFilter.Anomaly));
+    }
+
+    [Fact]
     public void ANewMarkerUpdatesOneRowAndCanBringAFilteredPlayerBack()
     {
         var first = CreatePlayer("First", "1", 100, .5, 1000, 30, .5, 1000);
@@ -384,9 +415,8 @@ public sealed class DashboardPresentationTests
         var stable = dashboard.Allies[0];
         var opposite = Assert.Single(dashboard.Enemies);
         var totals = dashboard.Summary;
-        var options = RosterPresentationOptions.FromCurrentSettings();
         first.Note = "A private note";
-        dashboard.RefreshMarkers(RosterPresentationService.CreateRow(first, options));
+        dashboard.RefreshMarkers(first);
         Assert.Same(stable, dashboard.Allies[0]);
         Assert.True(dashboard.Allies[1].HasNotes);
         Assert.Contains(dashboard.Allies[1].StatusBadges, badge => badge.NoteText == first.Note);
@@ -394,7 +424,7 @@ public sealed class DashboardPresentationTests
         dashboard.SetFilter(true, DashboardRosterFilter.Marked);
         Assert.Empty(dashboard.Allies);
         first.IsCustomMarked = true;
-        dashboard.RefreshMarkers(RosterPresentationService.CreateRow(first, options));
+        dashboard.RefreshMarkers(first);
         Assert.Same(first, Assert.Single(dashboard.Allies).Player);
         Assert.Null(dashboard.AllyHint);
         Assert.Equal(1, dashboard.FilterCount(true, DashboardRosterFilter.Marked));
@@ -529,8 +559,9 @@ public sealed class DashboardPresentationTests
         DashboardPlayerRowViewModel row = CreateRow(player, true);
         Assert.Equal("—", row.ContextBattlesText);
         Assert.Equal("—", row.ShipDamageText);
-        Assert.All(row.BaseRow.AccountMetrics.Items, metric => Assert.False(metric.IsAvailable));
-        Assert.All(row.BaseRow.ShipMetrics.Items, metric => Assert.False(metric.IsAvailable));
+        var classic = RosterPresentationService.CreateRow(player, RosterPresentationOptions.FromCurrentSettings());
+        Assert.All(classic.AccountMetrics.Items, metric => Assert.False(metric.IsAvailable));
+        Assert.All(classic.ShipMetrics.Items, metric => Assert.False(metric.IsAvailable));
     }
 
     [Fact]
@@ -547,7 +578,8 @@ public sealed class DashboardPresentationTests
         {
             Assert.Null(row.Performance.RawValue);
             Assert.Equal("—", row.ContextBattlesText);
-            Assert.All(row.BaseRow.AccountMetrics.Items, item => Assert.False(item.IsAvailable));
+            var classic = RosterPresentationService.CreateRow(row.Player, RosterPresentationOptions.FromCurrentSettings());
+            Assert.All(classic.AccountMetrics.Items, item => Assert.False(item.IsAvailable));
         });
     }
 
@@ -575,9 +607,7 @@ public sealed class DashboardPresentationTests
 
     private static DashboardPlayerRowViewModel CreateRow(Player player, bool completed, DashboardRosterContext context = DashboardRosterContext.Account)
     {
-        PlayerRosterRowViewModel baseRow = Assert.Single(RosterPresentationService.CreateRows(
-            new[] { player }, RosterPresentationOptions.FromCurrentSettings()));
-        return new DashboardPlayerRowViewModel(baseRow, context, completed);
+        return new DashboardPlayerRowViewModel(player, RosterPresentationOptions.FromCurrentSettings(), context, completed);
     }
 
     private static Player CreatePlayer(

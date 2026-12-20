@@ -128,92 +128,111 @@ namespace ApeRadar.ViewModels
             {
                 if (startsShipGroup == value) return;
                 startsShipGroup = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StartsShipGroup)));
+                Notify(nameof(StartsShipGroup));
             }
         }
 
+        private readonly RosterPresentationOptions options;
+        private DashboardRosterContext context;
+
         public Player Player { get; }
-        public PlayerRosterRowViewModel BaseRow { get; }
-        public DashboardRosterContext Context { get; }
+        public string PlayerDisplayName => RosterPresentationService.DisplayName(Player);
         public bool LoadCompleted { get; }
-        public IReadOnlyList<RosterStatusBadgeViewModel> StatusBadges { get; }
-        public IReadOnlyList<RosterStatusBadgeViewModel> VisibleStatusBadges { get; }
-        public IReadOnlyList<RosterStatusBadgeViewModel> VisibleIdentityStatusBadges { get; }
-        public bool HasNotes => BaseRow.HasNotes;
-        public int IdentityStatusBadgeCount => StatusBadges.Count(IsIdentityBadge);
-        public int OverflowBadgeCount { get; }
-        public string OverflowBadgeText => OverflowBadgeCount > 0 ? $"+{OverflowBadgeCount}" : "";
-        public string AllStatusToolTip { get; }
-        public string PlayerIdentityToolTip => string.Join(Environment.NewLine, new[] { BaseRow.PlayerDisplayName }
+        public IReadOnlyList<RosterStatusBadgeViewModel> StatusBadges { get; private set; } = [];
+        public IReadOnlyList<RosterStatusBadgeViewModel> VisibleIdentityStatusBadges { get; private set; } = [];
+        public bool HasNotes => !string.IsNullOrWhiteSpace(Player.Note);
+        public int IdentityStatusBadgeCount { get; private set; }
+        public string AllStatusToolTip { get; private set; } = "";
+        public string PlayerIdentityToolTip => string.Join(Environment.NewLine, new[] { PlayerDisplayName }
             .Concat(StatusBadges.Where(badge => badge.Kind is RosterBadgeKind.Watch or RosterBadgeKind.CustomMark)
                 .Select(badge => badge.ToolTip)));
         public bool HasKarma => Player.Karma >= 0;
-        public string KarmaText => HasKarma
-            ? Player.Karma.ToString("0", CultureInfo.CurrentCulture)
-            : "";
+        public string KarmaText => HasKarma ? Player.Karma.ToString("0", CultureInfo.CurrentCulture) : "";
 
         public bool HasValidShip => Available(Player.ShipWinrate, RosterMetricKind.Winrate);
-        public bool HasContextWinrate => ContextWinrateMetric.IsAvailable;
-        public bool HasContextPr => ContextPrMetric.IsAvailable;
+        public bool HasContextWinrate => ContextWinrate >= 0;
+        public bool HasContextPr => ContextPr >= 0;
         public bool HasShipPr => Available(Player.ShipPR);
         public bool IsMarked => Player.WatchStatus != WatchStatus.NONE || Player.IsCustomMarked;
         public bool IsShipLowSample => Available(Player.ShipBattles) && Player.ShipBattles < 20;
         public bool IsTierLowSample => Available(Player.TierBattles) && Player.TierBattles < 50;
         public bool IsFetchFailed => LoadCompleted && Player.Availability.IsUnavailable;
         public bool IsLoading => !LoadCompleted && !Player.IsHidden && !Player.Identity.HasAccountId;
-        public bool IsAnomaly => Player.IsHidden || IsFetchFailed || Player.IsLowTierBiased ||
-            (LoadCompleted && (!HasContextWinrate || !HasContextPr || !HasValidShip || !HasShipPr));
+        private bool IsPartial => LoadCompleted && !Player.IsHidden && !IsFetchFailed &&
+            (!HasContextWinrate || !HasContextPr || !HasValidShip || !HasShipPr);
+        public bool IsAnomaly => Player.IsHidden || IsFetchFailed || Player.IsLowTierBiased || IsPartial;
 
-        public string ContextBattlesText => Format(Value(Context == DashboardRosterContext.Account ? Player.Battles : Player.TierBattles), "0");
-        public MetricItemViewModel ContextWinrateMetric => Metric(
-            Value(Context == DashboardRosterContext.Account ? Player.AccountWinrate : Player.TierWinrate, RosterMetricKind.Winrate),
-            "P1", RosterMetricKind.Winrate);
-        public MetricItemViewModel ContextPrMetric => Metric(
-            Value(Context == DashboardRosterContext.Account ? Player.PR : Player.TierPR),
-            "0", RosterMetricKind.PersonalRating);
-        public string ContextWarning => Context == DashboardRosterContext.Tier && IsTierLowSample ? "⚠" : "";
-        public string ContextToolTip => Context == DashboardRosterContext.Tier && IsTierLowSample
+        internal double ContextWinrate => Value(context == DashboardRosterContext.Account
+            ? Player.AccountWinrate : Player.TierWinrate, RosterMetricKind.Winrate);
+        internal double ContextPr => Value(context == DashboardRosterContext.Account ? Player.PR : Player.TierPR);
+        public string ContextBattlesText => Format(Value(context == DashboardRosterContext.Account ? Player.Battles : Player.TierBattles), "0");
+        public MetricItemViewModel ContextWinrateMetric => Metric(ContextWinrate, "P1", RosterMetricKind.Winrate);
+        public MetricItemViewModel ContextPrMetric => Metric(ContextPr, "0", RosterMetricKind.PersonalRating);
+        public string ContextWarning => context == DashboardRosterContext.Tier && IsTierLowSample ? "⚠" : "";
+        public string ContextToolTip => context == DashboardRosterContext.Tier && IsTierLowSample
             ? Text("TierStatsSmallSample", "Small same-tier sample")
             : "";
+        public string ContextPrLabel => context == DashboardRosterContext.Account ? Text("DashboardContextAccount", "Account") : Text("DashboardContextTier", "Tier");
 
         public string ShipBattlesText => Format(Value(Player.ShipBattles), "0");
         public MetricItemViewModel ShipWinrateMetric => Metric(Value(Player.ShipWinrate, RosterMetricKind.Winrate), "P1", RosterMetricKind.Winrate);
         public string ShipDamageText => Format(Value(Player.ShipAvgDmgPerBattle), "0");
         public MetricItemViewModel ShipPrMetric => Metric(Value(Player.ShipPR), "0", RosterMetricKind.PersonalRating);
-        public PerformanceCellViewModel Performance => BaseRow.Performance;
-        public string PerformanceDisplay => RosterPresentationService.SkillBandText(Performance.Band);
+        public PerformanceCellViewModel Performance { get; }
         public MetricItemViewModel PerformanceLabelMetric => Metric(Performance.RawValue ?? -1, "0",
             Performance.Metric == RosterPerformanceMetric.PR ? RosterMetricKind.PersonalRating : RosterMetricKind.Winrate);
-        public string ContextPrLabel => Context == DashboardRosterContext.Account ? Text("DashboardContextAccount", "Account") : Text("DashboardContextTier", "Tier");
 
-        public DashboardPlayerRowViewModel(
-            PlayerRosterRowViewModel baseRow,
-            DashboardRosterContext context,
-            bool loadCompleted)
+        public DashboardPlayerRowViewModel(Player player, RosterPresentationOptions options,
+            DashboardRosterContext context, bool loadCompleted)
         {
-            BaseRow = baseRow;
-            Player = baseRow.Player;
-            Context = context;
+            Player = player;
+            this.options = options;
+            this.context = context;
             LoadCompleted = loadCompleted;
+            Performance = RosterPresentationService.BuildPerformanceCell(player, options);
+            UpdateBadges();
+        }
 
-            List<RosterStatusBadgeViewModel> badges = new(baseRow.StatusBadges.Where(badge => badge.Kind is not (RosterBadgeKind.Loading or RosterBadgeKind.FetchFailed)));
+        private void UpdateBadges()
+        {
+            var badges = RosterPresentationService.BuildStatusBadges(Player, options, failed: IsFetchFailed, loading: IsLoading);
             if (IsShipLowSample)
                 badges.Add(new(RosterBadgeKind.LowSample, RosterBadgeSeverity.Warning, "低", Text("DashboardBadgeLowSample", "Low sample"), Text("DashboardBadgeLowSampleTip", "Current ship has fewer than 20 battles")));
-            if (IsLoading)
-                badges.Add(new(RosterBadgeKind.Loading, RosterBadgeSeverity.Info, "…", Text("RosterBadgeLoading", "Loading"), Text("RosterStateLoading", "Waiting for statistics")));
-            else if (IsFetchFailed)
-                badges.Add(new(RosterBadgeKind.FetchFailed, RosterBadgeSeverity.Critical, "!", Text("DashboardBadgeFetchFailed", "Failed"), Text("DashboardBadgeFetchFailedTip", "Player statistics could not be loaded")));
-            else if (LoadCompleted && !Player.IsHidden && (!HasContextWinrate || !HasContextPr || !HasValidShip || !HasShipPr))
+            if (IsPartial)
                 badges.Add(new(RosterBadgeKind.PartialData, RosterBadgeSeverity.Info, "…", Text("DashboardBadgePartial", "Partial"), Text("DashboardBadgePartialTip", "Available statistics are shown; missing metrics use a dash")));
 
             StatusBadges = badges;
-            RosterStatusBadgeViewModel[] displayBadges = badges.Where(IsIdentityBadge).ToArray();
-            VisibleIdentityStatusBadges = displayBadges.Take(VisibleBadgeLimit).ToArray();
-            VisibleStatusBadges = VisibleIdentityStatusBadges
-                .Concat(badges.Where(badge => badge.Kind == RosterBadgeKind.Note)).ToArray();
-            OverflowBadgeCount = Math.Max(0, displayBadges.Length - VisibleIdentityStatusBadges.Count);
+            IdentityStatusBadgeCount = badges.Count(IsIdentityBadge);
+            VisibleIdentityStatusBadges = badges.Where(IsIdentityBadge).Take(VisibleBadgeLimit).ToArray();
             AllStatusToolTip = string.Join(Environment.NewLine, badges.Select(badge => badge.ToolTip));
         }
+
+        internal void SetContext(DashboardRosterContext value)
+        {
+            if (context == value) return;
+            bool wasPartial = IsPartial;
+            context = value;
+            if (wasPartial != IsPartial)
+            {
+                UpdateBadges();
+                Notify(nameof(StatusBadges));
+                Notify(nameof(VisibleIdentityStatusBadges));
+                Notify(nameof(IdentityStatusBadgeCount));
+                Notify(nameof(AllStatusToolTip));
+            }
+            Notify(nameof(ContextBattlesText));
+            Notify(nameof(ContextWinrateMetric));
+            Notify(nameof(ContextPrMetric));
+            Notify(nameof(ContextPrLabel));
+            if (IsTierLowSample)
+            {
+                Notify(nameof(ContextWarning));
+                Notify(nameof(ContextToolTip));
+            }
+        }
+
+        private void Notify(string property) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 
         private static bool IsIdentityBadge(RosterStatusBadgeViewModel badge) =>
             badge.Kind is not (RosterBadgeKind.Watch or RosterBadgeKind.CustomMark or RosterBadgeKind.Note or RosterBadgeKind.LowSample);
@@ -383,9 +402,10 @@ namespace ApeRadar.ViewModels
         {
             if (context == value) return;
             context = value;
+            foreach (var row in allAllies) row.SetContext(value);
+            foreach (var row in allEnemies) row.SetContext(value);
             NotifyPropertyChanged(nameof(Context));
-            NotifyPropertyChanged(nameof(ContextHeader));
-            Rebuild();
+            UpdateSummaryAndFilters();
         }
 
         public void SetWatchAvailability(bool available)
@@ -419,13 +439,13 @@ namespace ApeRadar.ViewModels
         }
 
         // Badges and notes affect marked filters, never the team statistics.
-        internal void RefreshMarkers(PlayerRosterRowViewModel replacement)
+        internal void RefreshMarkers(Player player)
         {
-            bool ally = replacement.Player.Relation is "0" or "1";
+            bool ally = player.Relation is "0" or "1";
             var rows = ally ? allAllies : allEnemies;
-            int index = rows.FindIndex(row => ReferenceEquals(row.Player, replacement.Player));
+            int index = rows.FindIndex(row => ReferenceEquals(row.Player, player));
             if (index < 0) return;
-            rows[index] = new DashboardPlayerRowViewModel(replacement, context, loadCompleted);
+            rows[index] = new DashboardPlayerRowViewModel(player, RosterPresentationOptions.FromCurrentSettings(), context, loadCompleted);
             ApplyFilter(ally);
         }
 
@@ -449,8 +469,13 @@ namespace ApeRadar.ViewModels
             var options = RosterPresentationOptions.FromCurrentSettings();
             allAllies = DashboardPresentationService.CreateRows(battlefield.Allies, options, context, loadCompleted);
             allEnemies = DashboardPresentationService.CreateRows(battlefield.Enemies, options, context, loadCompleted);
-            Summary = DashboardPresentationService.BuildSummary(allAllies, allEnemies, context);
             NotifyCounts();
+            UpdateSummaryAndFilters();
+        }
+
+        private void UpdateSummaryAndFilters()
+        {
+            Summary = DashboardPresentationService.BuildSummary(allAllies, allEnemies, context);
             ApplyFilters();
         }
 

@@ -946,7 +946,7 @@ public sealed partial class HistoryWindowSmokeTests
             TextBlock performanceIcon = Assert.Single(FindVisualChildren<TextBlock>(performanceContent), text => text.Name == "LegacyPerformanceIcon");
             Assert.Equal(ApeRadar.Properties.Settings.Default.UnicumIcon, performanceIcon.Text);
             TextBlock performanceLabel = Assert.Single(FindVisualChildren<TextBlock>(performanceContent), text => text.Name == "PerformanceLabel");
-            Assert.Equal(((DashboardPlayerRowViewModel)dashboardFirstRow.Item).PerformanceDisplay, performanceLabel.Text);
+            Assert.Equal(((DashboardPlayerRowViewModel)dashboardFirstRow.Item).Performance.Label, performanceLabel.Text);
             Assert.False(int.TryParse(performanceLabel.Text, out _));
             Assert.Equal(12, performanceLabel.FontSize);
             Assert.Contains("PR", window.DashboardView.AllyPerformanceColumn.Header.ToString());
@@ -1071,18 +1071,39 @@ public sealed partial class HistoryWindowSmokeTests
             window.DashboardView.Root.RaiseEvent(escape);
             Assert.True(escape.Handled);
             Assert.Equal(Visibility.Collapsed, window.DashboardView.AnalysisDrawer.Visibility);
+            var roster = window.DashboardView.AlliesGrid;
+            var tracked = Assert.Single(window.Dashboard.Allies, row => row.Player.Name == "Allied dashboard sample 1");
+            var trackedRow = Assert.IsType<DataGridRow>(roster.ItemContainerGenerator.ContainerFromItem(tracked));
+            var trackedShip = window.DashboardView.AllyShipColumn.GetCellContent(trackedRow);
+            int reloads = 0;
+            void Loading(object? sender, DataGridRowEventArgs args) => reloads++;
+            void CheckContext(Button button, DashboardRosterContext context, string label, string winrate, string battles, string pr)
+            {
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Assert.Equal(context, window.Dashboard.Context);
+                Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel),
+                    text => text.Name == "ComparisonMetricLabel" && text.Text == (string)window.FindResource(label));
+                Assert.Same(tracked, trackedRow.Item);
+                Assert.Same(trackedShip, window.DashboardView.AllyShipColumn.GetCellContent(trackedRow));
+                var current = window.DashboardView.AllyContextColumn.GetCellContent(trackedRow);
+                Assert.Contains(FindVisualChildren<TextBlock>(current), text => text.Text == winrate);
+                Assert.Contains(FindVisualChildren<TextBlock>(current), text => text.Text.StartsWith(battles));
+                var rating = window.DashboardView.AllyPrColumn.GetCellContent(trackedRow);
+                Assert.Contains(FindVisualChildren<TextBlock>(rating), text => text.Text.Contains(pr));
+                Assert.Contains(FindVisualChildren<TextBlock>(rating), text => text.Text.Contains("1250"));
+                Assert.Equal(0, reloads);
+            }
 
-            window.DashboardView.TierContext.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(DashboardRosterContext.Tier, window.Dashboard.Context);
-            window.UpdateLayout();
-            Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel),
-                text => text.Name == "ComparisonMetricLabel" && text.Text == (string)window.FindResource("DashboardMetricTierWinrate"));
-            Assert.Equal(13_850, Assert.Single(window.Dashboard.Allies, row => row.Player.Name == "Allied dashboard sample 1").Player.TierBattles);
-            window.DashboardView.AccountContext.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(DashboardRosterContext.Account, window.Dashboard.Context);
-            window.UpdateLayout();
-            Assert.Contains(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel),
-                text => text.Name == "ComparisonMetricLabel" && text.Text == (string)window.FindResource("DashboardMetricAccountWinrate"));
+            roster.LoadingRow += Loading;
+            window.DashboardView.EnemiesGrid.LoadingRow += Loading;
+            CheckContext(window.DashboardView.TierContext, DashboardRosterContext.Tier,
+                "DashboardMetricTierWinrate", "58.3%", "13850", "1480");
+            SaveWindowSnapshot(window, $"dashboard-{language}-tier-switch.png");
+            CheckContext(window.DashboardView.AccountContext, DashboardRosterContext.Account,
+                "DashboardMetricAccountWinrate", "60.0%", "5000", "1700");
+            roster.LoadingRow -= Loading;
+            window.DashboardView.EnemiesGrid.LoadingRow -= Loading;
 
             window.DashboardView.AllyMarked.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             DashboardPlayerRowViewModel marked = Assert.Single(window.Dashboard.Allies);
@@ -1183,7 +1204,7 @@ public sealed partial class HistoryWindowSmokeTests
 
     private static void ValidateNotificationEscape(MainWindow window, bool dashboard)
     {
-        window.RosterStatus.Set(RosterLoadState.Complete, "Player data loaded.");
+        window.RosterStatus.Set(RosterLoadState.Complete, "RosterStatusComplete");
         window.UpdateLayout();
         var popup = dashboard ? window.DashboardView.NotificationPopup : window.NotificationPopup;
         Button button = dashboard ? window.DashboardView.StatusButton : window.BtnToggleNotifications;
