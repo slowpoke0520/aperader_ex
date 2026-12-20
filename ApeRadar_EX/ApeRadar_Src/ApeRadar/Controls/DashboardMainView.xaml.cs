@@ -113,7 +113,7 @@ namespace ApeRadar.Controls
 
         private void Dashboard_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is nameof(BattleDashboardViewModel.Context) or nameof(BattleDashboardViewModel.ContextHeader))
+            if (e.PropertyName == nameof(BattleDashboardViewModel.Context))
                 UpdateContextHeader();
             if (e.PropertyName is nameof(BattleDashboardViewModel.Allies) or nameof(BattleDashboardViewModel.Enemies))
             {

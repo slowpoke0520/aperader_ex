@@ -43,38 +43,40 @@ public sealed class NoteTagPresentationTests
             player.IsDataStale = true;
         }
 
-        DashboardPlayerRowViewModel dashboard = new(CreateRow(player), DashboardRosterContext.Account, loadCompleted: true);
+        DashboardPlayerRowViewModel dashboard = new(player, new(0, 0, 0, 0, 0, 0, 0, false),
+            DashboardRosterContext.Account, loadCompleted: true);
 
-        Assert.Equal(additionalBadges ? new[] { RosterBadgeKind.RecentEncounter, RosterBadgeKind.Note } : new[] { RosterBadgeKind.Note },
-            dashboard.VisibleStatusBadges.Select(badge => badge.Kind));
+        Assert.Equal(additionalBadges ? new[] { RosterBadgeKind.RecentEncounter } : Array.Empty<RosterBadgeKind>(),
+            dashboard.VisibleIdentityStatusBadges.Select(badge => badge.Kind));
         Assert.DoesNotContain(dashboard.VisibleIdentityStatusBadges, badge => badge.Kind is RosterBadgeKind.Watch or RosterBadgeKind.CustomMark);
         Assert.Equal(additionalBadges ? 2 : 0, dashboard.IdentityStatusBadgeCount);
         Assert.True(dashboard.IsMarked);
         RosterStatusBadgeViewModel note = Assert.Single(dashboard.StatusBadges, badge => badge.Kind == RosterBadgeKind.Note);
-        Assert.Same(note, Assert.Single(dashboard.VisibleStatusBadges, badge => badge.Kind == RosterBadgeKind.Note));
+        Assert.True(dashboard.HasNotes);
         Assert.Equal(original, note.NoteText);
         Assert.Equal(additionalBadges ? 5 : 2, dashboard.StatusBadges.Count);
-        Assert.Equal(additionalBadges ? 1 : 0, dashboard.OverflowBadgeCount);
-        Assert.Equal(additionalBadges ? "+1" : "", dashboard.OverflowBadgeText);
+        Assert.Equal(additionalBadges ? "+1" : "", OverflowText(dashboard, 300));
+        Assert.Equal(additionalBadges ? "+2" : "", OverflowText(dashboard, 230));
         Assert.Contains(new PlayerDetailCardViewModel(player, dashboard.StatusBadges).StatusBadges, badge => badge.Kind == RosterBadgeKind.Watch);
     }
 
     [Theory]
-    [InlineData(false, 0, "")]
-    [InlineData(true, 0, "")]
-    public void Dashboard_NoteAndCustomMarkDoNotConsumeStatusBadgeSlots(bool customMarker, int overflow, string overflowText)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dashboard_NoteAndCustomMarkDoNotConsumeStatusBadgeSlots(bool customMarker)
     {
         Player player = CreatePlayer("One Two Three");
         player.IsCustomMarked = customMarker;
 
-        DashboardPlayerRowViewModel dashboard = new(CreateRow(player), DashboardRosterContext.Account, loadCompleted: true);
+        DashboardPlayerRowViewModel dashboard = new(player, new(0, 0, 0, 0, 0, 0, 0, false),
+            DashboardRosterContext.Account, loadCompleted: true);
 
-        Assert.Equal(RosterBadgeKind.Note, Assert.Single(dashboard.VisibleStatusBadges).Kind);
+        Assert.True(dashboard.HasNotes);
         Assert.Single(dashboard.StatusBadges, badge => badge.Kind == RosterBadgeKind.Note);
         Assert.Empty(dashboard.VisibleIdentityStatusBadges);
         Assert.Equal(0, dashboard.IdentityStatusBadgeCount);
-        Assert.Equal(overflow, dashboard.OverflowBadgeCount);
-        Assert.Equal(overflowText, dashboard.OverflowBadgeText);
+        Assert.Empty(OverflowText(dashboard, 300));
+        Assert.Empty(OverflowText(dashboard, 230));
     }
 
     [Theory]
@@ -136,6 +138,9 @@ public sealed class NoteTagPresentationTests
             Assert.Equal(ConvertOverflow(5, 249.99d), ConvertOverflow(5, 249.99d, displayed));
         }
     }
+
+    private static string OverflowText(DashboardPlayerRowViewModel row, double width) =>
+        ConvertOverflow(row.IdentityStatusBadgeCount, width, row.VisibleIdentityStatusBadges.Count);
 
     private static string ConvertOverflow(params object[] values) =>
         Assert.IsType<string>(new DashboardBadgeOverflowConverter().Convert(values, typeof(string), null!, CultureInfo.InvariantCulture));

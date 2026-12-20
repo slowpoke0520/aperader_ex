@@ -75,12 +75,11 @@ partial class MainWindow
         bool ally = player.Relation is "0" or "1";
         if (!(ally ? battle.Allies : battle.Enemies).Contains(player)) return;
 
-        var replacement = RosterPresentationService.CreateRow(player, RosterPresentationOptions.FromCurrentSettings());
         RosterSelection.Preserve(() =>
         {
             if (useDashboardInterface)
             {
-                dashboard.RefreshMarkers(replacement);
+                dashboard.RefreshMarkers(player);
                 return;
             }
             ClosePlayerDetail();
@@ -88,7 +87,7 @@ partial class MainWindow
             for (int i = 0; i < rows.Count; i++)
             {
                 if (!ReferenceEquals(rows[i].Player, player)) continue;
-                rows[i] = replacement;
+                rows[i] = RosterPresentationService.CreateRow(player, RosterPresentationOptions.FromCurrentSettings());
                 break;
             }
         }, ally ? AllyRoster : EnemyRoster);

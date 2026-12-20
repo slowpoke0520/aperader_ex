@@ -1,4 +1,5 @@
 using ApeRadar.Models;
+using ApeRadar.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -19,17 +20,6 @@ namespace ApeRadar.ViewModels
                 else if (!EqualityComparer<T>.Default.Equals(this[i], source[i])) this[i] = source[i];
             }
         }
-    }
-
-    internal enum RosterColumnKind
-    {
-        Player,
-        Account,
-        Weighted,
-        Ship,
-        PersonalRating,
-        Tier,
-        Performance
     }
 
     internal enum PlayerSkillBand
@@ -159,17 +149,9 @@ namespace ApeRadar.ViewModels
         string WarningGlyph = "",
         string ToolTip = "");
 
-    internal sealed class RosterMetricColumnViewModel
+    internal sealed class RosterMetricColumnViewModel(params MetricItemViewModel?[] items)
     {
-        public RosterColumnKind Kind { get; }
-        public IReadOnlyList<MetricItemViewModel> Items { get; }
-        public bool IsVisible => Items.Count > 0;
-
-        public RosterMetricColumnViewModel(RosterColumnKind kind, IEnumerable<MetricItemViewModel?> items)
-        {
-            Kind = kind;
-            Items = items.Where(item => item != null).Cast<MetricItemViewModel>().ToArray();
-        }
+        public IReadOnlyList<MetricItemViewModel> Items { get; } = items.OfType<MetricItemViewModel>().ToArray();
     }
 
     internal sealed record RosterStatusBadgeViewModel(
@@ -192,7 +174,7 @@ namespace ApeRadar.ViewModels
         string Icon,
         double IconOpacity,
         string ToolTip,
-        string AccessibleName)
+        string Label)
     {
         public bool HasIcon => !string.IsNullOrWhiteSpace(Icon);
     }
@@ -215,9 +197,7 @@ namespace ApeRadar.ViewModels
         private const int VisibleBadgeLimit = 3;
 
         public Player Player { get; }
-        public string PlayerDisplayName => string.IsNullOrWhiteSpace(Player.ClanTag)
-            ? Player.Name
-            : $"[{Player.ClanTag.Trim().Trim('[', ']')}] {Player.Name}";
+        public string PlayerDisplayName => RosterPresentationService.DisplayName(Player);
         public RosterMetricColumnViewModel AccountMetrics { get; }
         public RosterMetricColumnViewModel WeightedMetrics { get; }
         public RosterMetricColumnViewModel ShipMetrics { get; }
@@ -232,9 +212,6 @@ namespace ApeRadar.ViewModels
         public bool HasNotes => !string.IsNullOrWhiteSpace(Player.Note);
         public bool HasOverflowBadges => OverflowBadgeCount > 0;
         public PlayerDetailCardViewModel Detail { get; }
-        public PlayerSkillBand SkillBand { get; }
-        public string SkillBandText { get; }
-        public string SkillBandToolTip { get; }
         public PerformanceCellViewModel Performance { get; }
 
         public PlayerRosterRowViewModel(
@@ -246,9 +223,6 @@ namespace ApeRadar.ViewModels
             RosterMetricColumnViewModel tierMetrics,
             string contextPreview,
             IReadOnlyList<RosterStatusBadgeViewModel> statusBadges,
-            PlayerSkillBand skillBand,
-            string skillBandText,
-            string skillBandToolTip,
             PerformanceCellViewModel performance)
         {
             Player = player;
@@ -264,9 +238,6 @@ namespace ApeRadar.ViewModels
             OverflowBadgeCount = Math.Max(0, statusBadges.Count - VisibleBadgeLimit);
             AllStatusToolTip = string.Join(Environment.NewLine, statusBadges.Select(badge => badge.ToolTip));
             Detail = new PlayerDetailCardViewModel(player, statusBadges);
-            SkillBand = skillBand;
-            SkillBandText = skillBandText;
-            SkillBandToolTip = skillBandToolTip;
             Performance = performance;
         }
     }
