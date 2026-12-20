@@ -11,6 +11,61 @@ namespace ApeRadar.Tests;
 
 public sealed partial class HistoryWindowSmokeTests
 {
+    private static void AssertDashboardColumnsFit(MainWindow window)
+    {
+        var view = window.DashboardView;
+        DataGrid[] teams = [view.AlliesGrid, view.EnemiesGrid];
+        for (int i = 0; i < teams[0].Columns.Count; i++)
+            Assert.Equal(teams[0].Columns[i].ActualWidth, teams[1].Columns[i].ActualWidth, 1);
+
+        // A scrollbar on just one team must not shift the columns on the other team.
+        double viewport = teams.Min(grid => FindVisualChild<ScrollViewer>(grid)!.ViewportWidth);
+        double metrics = teams[0].Columns.Skip(1).Where(c => c.Visibility == Visibility.Visible).Sum(c => c.ActualWidth);
+        double playerWidth = teams[0].Columns[0].ActualWidth;
+        Assert.True(playerWidth >= 136);
+        Assert.InRange(Math.Abs(Math.Max(136, viewport - metrics) - playerWidth), 0, 1);
+    }
+
+    private static void ValidateDashboardMetricDisplay(MainWindow window, string language)
+    {
+        var view = window.DashboardView;
+        var settings = Properties.Settings.Default;
+        int originalPr = settings.PRVisibility, originalDamage = settings.ShipAvgDmgVisibility;
+        try
+        {
+            foreach (var (pr, damage) in new[] { (1, 0), (2, 1), (0, 2), (0, 0) })
+            {
+                settings.PRVisibility = pr;
+                settings.ShipAvgDmgVisibility = damage;
+                view.RefreshSettings();
+                window.UpdateLayout();
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                AssertDashboardColumnsFit(window);
+                foreach (var grid in new[] { view.AlliesGrid, view.EnemiesGrid })
+                {
+                    var row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(0));
+                    var ship = grid.Columns[2].GetCellContent(row);
+                    var damageText = Assert.Single(FindVisualChildren<TextBlock>(ship), t =>
+                        t.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "ShipDamageText");
+                    Assert.Equal(damage != 2, damageText.IsVisible);
+                    if (damage != 2) Assert.Equal(damage == 1 ? 0.55 : 1, damageText.Opacity);
+                    var rating = grid.Columns[3];
+                    Assert.Equal(pr == 2 ? Visibility.Collapsed : Visibility.Visible, rating.Visibility);
+                    if (pr == 2) continue;
+                    var values = Assert.Single(FindVisualChildren<StackPanel>(rating.GetCellContent(row)));
+                    Assert.Equal(pr == 1 ? 0.55 : 1, values.Opacity);
+                }
+                if (pr == 2) SaveWindowSnapshot(window, $"dashboard-{language}-metrics.png");
+            }
+        }
+        finally
+        {
+            settings.PRVisibility = originalPr;
+            settings.ShipAvgDmgVisibility = originalDamage;
+            view.RefreshSettings();
+        }
+    }
+
     private static void ValidateTeamFilters(MainWindow window, Battlefield battle, string language)
     {
         var view = window.DashboardView;
@@ -23,8 +78,30 @@ public sealed partial class HistoryWindowSmokeTests
             window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             window.UpdateLayout();
         }
+        void CheckHint(Button button, string key)
+        {
+            var rule = (string)window.FindResource(key);
+            Assert.Contains(rule, Assert.IsType<string>(button.ToolTip));
+            Assert.Contains(rule, System.Windows.Automation.AutomationProperties.GetHelpText(button));
+        }
+
         var order = dashboard.Enemies.Select(row => row.Player).ToArray();
+        CheckHint(view.AllyMarked, "DashboardFilterMarkedTip");
+        CheckHint(view.EnemyAnomaly, "DashboardFilterAnomalyTip");
+        SetDashboardViewport(window, 1366, 768);
+        AssertDashboardColumnsFit(window);
+        double playerWidth = view.AlliesGrid.Columns[0].ActualWidth;
         Click(view.AllyMarked);
+        AssertDashboardColumnsFit(window);
+        Assert.Equal(playerWidth, view.AlliesGrid.Columns[0].ActualWidth, 1);
+        CheckHint(view.AllyMarked, "DashboardResetHint");
+        static System.Windows.Controls.Primitives.ScrollBar VerticalBar(DataGrid grid) =>
+            Assert.Single(FindVisualChildren<System.Windows.Controls.Primitives.ScrollBar>(grid),
+                bar => bar.Orientation == Orientation.Vertical && bar.IsVisible);
+        Assert.Equal(0, VerticalBar(view.AlliesGrid).Opacity);
+        Assert.Equal(1, VerticalBar(view.EnemiesGrid).Opacity);
+        SaveWindowSnapshot(window, $"dashboard-{language}-filter-aligned.png");
+        SetDashboardViewport(window, 1040, 680);
         var selected = Assert.Single(dashboard.Allies);
         view.AlliesGrid.SelectedItem = selected;
         Click(view.EnemyLow);
@@ -53,6 +130,11 @@ public sealed partial class HistoryWindowSmokeTests
             SetDashboardViewport(window, 1280, 720);
             root.LayoutTransform = new System.Windows.Media.ScaleTransform(2, 2);
             window.UpdateLayout();
+            Assert.Equal("↓0", view.AllyLow.Content);
+            Assert.StartsWith((string)window.FindResource("DashboardFilterLowSample"),
+                System.Windows.Automation.AutomationProperties.GetName(view.AllyLow));
+            CheckHint(view.AllyLow, "DashboardBadgeLowSampleTip");
+            CheckHint(view.EnemyAnomaly, "DashboardFilterAnomalyTip");
             SaveWindowSnapshot(window, $"dashboard-{language}-filter-2x.png");
             foreach (var team in new[] { view.AllyTeam, view.EnemyTeam })
             {
@@ -85,6 +167,8 @@ public sealed partial class HistoryWindowSmokeTests
         dashboard.Update(battle, false, dashboard.Metadata);
         window.UpdateLayout();
         Assert.Contains("…", view.AllyLow.Content.ToString());
+        CheckHint(view.AllyLow, "RosterStateLoading");
+        CheckHint(view.AllyLow, "DashboardResetHint");
         Assert.Contains(FindVisualChildren<TextBlock>(view), t => t.IsVisible &&
             t.Text == (string)window.FindResource("RosterStateLoading"));
         var player = battle.Allies[0];
@@ -93,6 +177,8 @@ public sealed partial class HistoryWindowSmokeTests
         dashboard.Update(battle, true, dashboard.Metadata);
         window.UpdateLayout();
         Assert.Same(player, Assert.Single(dashboard.Allies).Player);
+        Assert.DoesNotContain((string)window.FindResource("RosterStateLoading"), Assert.IsType<string>(view.AllyLow.ToolTip));
+        Assert.Equal($"{window.FindResource("DashboardFilterLowSample")} 1", view.AllyLow.Content);
         Assert.DoesNotContain(FindVisualChildren<Button>(view), b => b.Name == "ShowTeam" && b.IsVisible);
         player.ShipBattles = previousBattles;
         var enemies = battle.Enemies;

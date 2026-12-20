@@ -14,7 +14,6 @@ namespace ApeRadar.Controls
         private readonly Popup popup;
         private readonly Border border;
         private readonly PlayerDetailCard card;
-        private readonly FrameworkElement owner;
         private readonly DataGrid alliesGrid;
         private readonly Func<TRow, PlayerDetailCardViewModel> getDetail;
         private readonly bool openIfTargetHovered;
@@ -35,7 +34,6 @@ namespace ApeRadar.Controls
             this.popup = popup;
             this.border = border;
             this.card = card;
-            this.owner = owner;
             this.alliesGrid = alliesGrid;
             this.getDetail = getDetail;
             this.openIfTargetHovered = openIfTargetHovered;
@@ -175,19 +173,11 @@ namespace ApeRadar.Controls
             closeTimer.Start();
         }
 
-        internal void UpdateBounds()
+        private void UpdateBounds(FrameworkElement target)
         {
-            System.Windows.Forms.Screen screen;
-            if (pendingTarget is FrameworkElement target && target.IsLoaded && PresentationSource.FromVisual(target) != null)
-            {
-                Point point = target.PointToScreen(new Point(target.ActualWidth / 2, target.ActualHeight / 2));
-                screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)point.X, (int)point.Y));
-            }
-            else
-            {
-                screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
-            }
-            DpiScale dpi = VisualTreeHelper.GetDpi(owner);
+            Point point = target.PointToScreen(new Point(target.ActualWidth / 2, target.ActualHeight / 2));
+            var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)point.X, (int)point.Y));
+            DpiScale dpi = VisualTreeHelper.GetDpi(target);
             border.Width = Math.Min(560, Math.Max(360, screen.WorkingArea.Width / dpi.DpiScaleX - 32));
             border.MaxHeight = Math.Min(720, Math.Max(300, screen.WorkingArea.Height / dpi.DpiScaleY * 0.70));
         }
@@ -224,7 +214,8 @@ namespace ApeRadar.Controls
         private void ShowPendingRow()
         {
             if (pendingRow == null || pendingTarget == null || !ReferenceEquals(pendingTarget.Item, pendingRow)
-                || !pendingTarget.IsVisible || pendingTarget.ContextMenu?.IsOpen == true) return;
+                || !pendingTarget.IsVisible || pendingTarget.ContextMenu?.IsOpen == true
+                || PresentationSource.FromVisual(pendingTarget) == null) return;
             closeTimer.Stop();
             bool reanchor = popup.IsOpen && !ReferenceEquals(popup.PlacementTarget, pendingTarget);
             PopupAnimation animation = popup.PopupAnimation;
@@ -247,7 +238,7 @@ namespace ApeRadar.Controls
                 popup.PlacementTarget = pendingTarget;
                 popup.Placement = PlacementMode.Custom;
                 popup.StaysOpen = true;
-                UpdateBounds();
+                UpdateBounds(pendingTarget);
                 popup.IsOpen = true;
             }
             finally { popup.PopupAnimation = animation; }

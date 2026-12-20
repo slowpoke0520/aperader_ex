@@ -529,7 +529,6 @@ namespace ApeRadar
             EffectiveColumnHeaderHeight = fit.Layout.ColumnHeaderHeight;
             EffectivePlayerFontSize = fit.Layout.PlayerFontSize;
             EffectiveStatisticsFontSize = fit.Layout.StatisticsFontSize;
-            detailPopup.UpdateBounds();
         }
 
         private static void ApplyRosterColumnWidths(DataGrid dataGrid, RosterColumnWidths widths)

@@ -857,10 +857,10 @@
     <system:String x:Key="DashboardBuild">Build</system:String>
     <system:String x:Key="DashboardDataSource">Data source: </system:String>
     <system:String x:Key="DashboardLastUpdated">Last updated: </system:String>
-    <system:String x:Key="DashboardMap">Map: </system:String>
-    <system:String x:Key="DashboardMode">Mode: </system:String>
-    <system:String x:Key="DashboardServer">Server: </system:String>
-    <system:String x:Key="DashboardStartedAt">Started: </system:String>
+    <system:String x:Key="DashboardMap">Map:&#160;</system:String>
+    <system:String x:Key="DashboardMode">Mode:&#160;</system:String>
+    <system:String x:Key="DashboardServer">Server:&#160;</system:String>
+    <system:String x:Key="DashboardStartedAt">Started:&#160;</system:String>
     <system:String x:Key="DashboardSaveScreenshot">Save screenshot</system:String>
     <system:String x:Key="DashboardColumnPlayer">Player / ship</system:String>
     <system:String x:Key="DashboardColumnCurrentShip">Current ship</system:String>
@@ -875,6 +875,8 @@
     <system:String x:Key="DashboardFilterMarked">Marked</system:String>
     <system:String x:Key="DashboardFilterLowSample">Low sample</system:String>
     <system:String x:Key="DashboardFilterAnomaly">Issues</system:String>
+    <system:String x:Key="DashboardFilterMarkedTip">Players on your watch list or with a star. A note alone does not count.</system:String>
+    <system:String x:Key="DashboardFilterAnomalyTip">Includes hidden or unavailable stats, missing win rate or PR, and large differences between low and high tiers.</system:String>
     <system:String x:Key="DashboardNoTeam">No players listed for this team.</system:String>
     <system:String x:Key="DashboardNoMarked">No marked players on this team.</system:String>
     <system:String x:Key="DashboardNoLowSample">No players found with fewer than 20 battles in their ship.</system:String>

@@ -807,8 +807,10 @@ public sealed partial class HistoryWindowSmokeTests
         string previousPerformanceMetric = ApeRadar.Properties.Settings.Default.RosterPerformanceMetric;
         int previousWinrateType = ApeRadar.Properties.Settings.Default.WinrateTypeUsed;
         int previousPr = ApeRadar.Properties.Settings.Default.PRVisibility;
+        string previousLanguage = ApeRadar.Properties.Settings.Default.Language;
         try
         {
+            ApeRadar.Properties.Settings.Default.Language = language == "zh-cn" ? "ZH_CN" : "EN_US";
             ApeRadar.Properties.Settings.Default.MainInterfaceStyle = "Dashboard";
             ApeRadar.Properties.Settings.Default.ShowAccountRosterColumn = true;
             ApeRadar.Properties.Settings.Default.ShowShipRosterColumn = true;
@@ -870,6 +872,9 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.Equal(Visibility.Collapsed, window.LegacyRoot.Visibility);
             Assert.Equal(12, window.DashboardView.AlliesGrid.Items.Count);
             Assert.Equal(12, window.DashboardView.EnemiesGrid.Items.Count);
+            Assert.True(window.DashboardView.BattleMetadataText.IsVisible);
+            Assert.Contains(window.DashboardView.BattleMetadataText.Inlines.OfType<System.Windows.Documents.Run>(),
+                run => run.Text == (language == "zh-cn" ? "北极之光" : "Northern Lights"));
             Assert.DoesNotContain(window.Dashboard.Allies, row => row.IsFetchFailed);
             Assert.Single(window.Dashboard.Enemies, row => row.IsFetchFailed);
             Assert.Equal(DashboardRosterContext.Account, window.Dashboard.Context);
@@ -879,8 +884,7 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.InRange(window.DashboardView.AlliesGrid.RowHeight, 46, 56);
             Assert.Equal(window.DashboardView.AlliesGrid.Columns.Count, window.DashboardView.EnemiesGrid.Columns.Count);
             Assert.Equal(5, window.DashboardView.AlliesGrid.Columns.Count);
-            for (int i = 0; i < window.DashboardView.AlliesGrid.Columns.Count; i++)
-                Assert.Equal(window.DashboardView.AlliesGrid.Columns[i].ActualWidth, window.DashboardView.EnemiesGrid.Columns[i].ActualWidth, 1);
+            AssertDashboardColumnsFit(window);
             Assert.False(window.DashboardView.AlliesGrid.CanUserResizeColumns);
             Assert.False(window.DashboardView.EnemiesGrid.CanUserResizeColumns);
             Assert.Equal(Visibility.Collapsed, window.DashboardView.AnalysisDrawer.Visibility);
@@ -951,6 +955,7 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.Equal(12, performanceLabel.FontSize);
             Assert.Contains("PR", window.DashboardView.AllyPerformanceColumn.Header.ToString());
             AssertDashboardSkillLabels(window, language);
+            ValidateDashboardMetricDisplay(window, language);
             foreach ((int type, string basis, string resource) in new[]
             {
                 (0, "WR", "RosterPerformanceAccountWinrate"),
@@ -1001,6 +1006,7 @@ public sealed partial class HistoryWindowSmokeTests
             ValidateNotificationEscape(window, dashboard: true);
 
             SetDashboardViewport(window, 1600, 940);
+            AssertDashboardColumnsFit(window);
             dashboardFirstRow = Assert.IsType<DataGridRow>(window.DashboardView.AlliesGrid.ItemContainerGenerator.ContainerFromIndex(0));
             dashboardEnemyFirstRow = Assert.IsType<DataGridRow>(window.DashboardView.EnemiesGrid.ItemContainerGenerator.ContainerFromIndex(0));
             ContextMenu dashboardRowMenu = Assert.IsType<ContextMenu>(dashboardFirstRow.ContextMenu);
@@ -1168,6 +1174,7 @@ public sealed partial class HistoryWindowSmokeTests
             ApeRadar.Properties.Settings.Default.RosterPerformanceMetric = previousPerformanceMetric;
             ApeRadar.Properties.Settings.Default.WinrateTypeUsed = previousWinrateType;
             ApeRadar.Properties.Settings.Default.PRVisibility = previousPr;
+            ApeRadar.Properties.Settings.Default.Language = previousLanguage;
         }
     }
 
@@ -1879,7 +1886,7 @@ public sealed partial class HistoryWindowSmokeTests
                     Assert.Equal(view.AlliesGrid.RowHeight, view.EnemiesGrid.RowHeight);
                     Assert.True(view.AllyContextColumn.ActualWidth >= 80);
                     Assert.True(view.AllyShipColumn.ActualWidth >= 180);
-                    Assert.True(view.AlliesGrid.Columns[0].ActualWidth >= 136);
+                    AssertDashboardColumnsFit(window);
                     if (scale == 1 && width >= 1366)
                     {
                         foreach (DataGrid grid in new[] { view.AlliesGrid, view.EnemiesGrid })

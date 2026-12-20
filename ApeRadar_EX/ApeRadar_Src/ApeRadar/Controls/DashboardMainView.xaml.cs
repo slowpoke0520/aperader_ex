@@ -16,6 +16,7 @@ namespace ApeRadar.Controls
     {
         private readonly PlayerDetailPopupController<DashboardPlayerRowViewModel> detailPopup;
         private bool analysisOpen;
+        private (bool Symbols, bool Tight) filterLayout;
 
         public static readonly DependencyProperty StatusProperty = DependencyProperty.Register(
             nameof(Status), typeof(RosterStatusViewModel), typeof(DashboardMainView), new PropertyMetadata(null));
@@ -53,6 +54,8 @@ namespace ApeRadar.Controls
 
             AllyContextColumn.Visibility = EnemyContextColumn.Visibility = account;
             AllyShipColumn.Visibility = EnemyShipColumn.Visibility = ship;
+            AllyPrColumn.Visibility = EnemyPrColumn.Visibility =
+                Properties.Settings.Default.PRVisibility == 2 ? Visibility.Collapsed : Visibility.Visible;
             AllyPerformanceColumn.Visibility = EnemyPerformanceColumn.Visibility = performance;
             RosterPerformanceMetric metric = RosterPerformanceMetricExtensions.Parse(Properties.Settings.Default.RosterPerformanceMetric);
             bool weighted = metric == RosterPerformanceMetric.Winrate && Properties.Settings.Default.WinrateTypeUsed != 0;
@@ -89,6 +92,9 @@ namespace ApeRadar.Controls
         internal void RefreshLanguage()
         {
             GamePathStatusText.GetBindingExpression(TextBlock.TextProperty)?.UpdateTarget();
+            // DataGridColumn does not inherit resource changes from the visual tree.
+            AllyPlayerColumn.Header = EnemyPlayerColumn.Header = FindResource("DashboardColumnPlayer");
+            AllyShipColumn.Header = EnemyShipColumn.Header = FindResource("DashboardColumnCurrentShip");
             UpdateCompactMetricWidths();
             UpdateFilterLabels();
             UpdateContextHeader();
@@ -171,19 +177,26 @@ namespace ApeRadar.Controls
                 bool unavailable = filter == DashboardRosterFilter.Marked && !count.HasValue;
                 string value = count?.ToString() ?? (unavailable ? "—" : "…");
                 string title = $"{label} {value}";
-                double width = (ally ? AlliesGrid : EnemiesGrid).ActualWidth;
                 button.Tag = filter;
                 button.IsEnabled = !unavailable;
                 button.Style = (Style)FindResource(active ? "FilterButtonActive" : "FilterButton");
                 ToolTipService.SetShowOnDisabled(button, true);
-                button.ToolTip = unavailable ? FindResource("WatchRetryBeforeEditing")
-                    : active && filter != DashboardRosterFilter.All ? $"{title}\n{FindResource("DashboardResetHint")}"
-                    : count.HasValue ? title : $"{label} · {FindResource("RosterStateLoading")}";
+                string help = unavailable ? (string)FindResource("WatchRetryBeforeEditing") : filter switch
+                {
+                    DashboardRosterFilter.Marked => (string)FindResource("DashboardFilterMarkedTip"),
+                    DashboardRosterFilter.LowSample => (string)FindResource("DashboardBadgeLowSampleTip"),
+                    DashboardRosterFilter.Anomaly => (string)FindResource("DashboardFilterAnomalyTip"),
+                    _ => ""
+                };
+                if (!unavailable && !count.HasValue) help = $"{FindResource("RosterStateLoading")}\n{help}";
+                if (active && filter != DashboardRosterFilter.All) help += $"\n{FindResource("DashboardResetHint")}";
+                button.ToolTip = help.Length == 0 ? title : $"{title}\n{help}";
                 System.Windows.Automation.AutomationProperties.SetName(button, title);
-                button.MinWidth = width < 340 ? 32 : 48;
-                double padding = width < 340 ? 3 : 5;
+                System.Windows.Automation.AutomationProperties.SetHelpText(button, help);
+                button.MinWidth = filterLayout.Tight ? 32 : 48;
+                double padding = filterLayout.Tight ? 3 : 5;
                 button.Padding = new Thickness(padding, 0, padding, 0);
-                button.Content = width < 440 ? $"{glyph}{value}" : title;
+                button.Content = filterLayout.Symbols ? $"{glyph}{value}" : title;
             }
 
             Pair(AllyAll, EnemyAll, DashboardRosterFilter.All, "DashboardFilterAll", "•");
@@ -197,11 +210,10 @@ namespace ApeRadar.Controls
             double metrics = AlliesGrid.Columns.Skip(1).Where(c => c.Visibility == Visibility.Visible).Sum(c => c.MinWidth);
             double height = ActualHeight - (RecoveryBar.IsVisible && Grid.GetRow(RecoveryBar) == 1 ? RecoveryBar.ActualHeight : 0);
             DashboardLayout layout = DashboardLayoutCalculator.Calculate(ActualWidth, height, metrics);
-            // Cap the star column when the nav rail changes width in the same layout pass.
             double teamWidth = (ActualWidth - layout.SidebarWidth - layout.PageMargin.Left - layout.PageMargin.Right - 12) / 2;
-            double budget = teamWidth - metrics - (layout.FitsFullRoster ? 0 : SystemParameters.VerticalScrollBarWidth);
-            AlliesGrid.Columns[0].MaxWidth = EnemiesGrid.Columns[0].MaxWidth =
-                Math.Max(AlliesGrid.Columns[0].MinWidth, Math.Floor(budget));
+            // Keep player columns aligned when only one team needs a scrollbar.
+            AlliesGrid.VerticalScrollBarVisibility = EnemiesGrid.VerticalScrollBarVisibility =
+                layout.FitsFullRoster ? ScrollBarVisibility.Auto : ScrollBarVisibility.Visible;
             bool compactSidebar = layout.CompactSidebar;
             SidebarColumn.Width = new GridLength(layout.SidebarWidth);
             NavBattleGroupText.Visibility = NavToolsGroupText.Visibility = compactSidebar || layout.CompactHeight ? Visibility.Collapsed : Visibility.Visible;
@@ -267,9 +279,13 @@ namespace ApeRadar.Controls
             RosterTeamsGrid.VerticalAlignment = showFixedRosterCapacity
                 ? VerticalAlignment.Top
                 : VerticalAlignment.Stretch;
-            UpdateFilterLabels();
+            var nextFilterLayout = (teamWidth < 440, teamWidth < 340);
+            if (filterLayout != nextFilterLayout)
+            {
+                filterLayout = nextFilterLayout;
+                UpdateFilterLabels();
+            }
             AnalysisDrawer.Width = Math.Min(420, Math.Max(320, ActualWidth - 64));
-            detailPopup.UpdateBounds();
         }
 
         private void Filter_Click(object sender, RoutedEventArgs e)
