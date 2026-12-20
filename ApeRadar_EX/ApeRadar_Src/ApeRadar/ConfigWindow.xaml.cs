@@ -468,8 +468,11 @@ namespace ApeRadar
         {
         }
 
-        internal ConfigWindow(bool initializeRuntime, string? watchListPath = null)
+        internal ConfigWindow(bool initializeRuntime, string? watchListPath = null,
+            PlayerDataCache? statsCache = null, PlayerIDCache? idCache = null)
         {
+            this.statsCache = statsCache ?? PlayerDataCache.Default;
+            this.idCache = idCache ?? PlayerIDCache.Default;
             this.watchListPath = watchListPath ?? WatchListUtils.DefaultPath;
             initialMainInterfaceStyle = NormalizeMainInterfaceStyle(Properties.Settings.Default.MainInterfaceStyle);
             settingsDraft = new SettingsDraft(Properties.Settings.Default);
@@ -605,6 +608,7 @@ namespace ApeRadar
             if (!target.IsEnabled)
             {
                 if (target == ChkBoxAutoCopy) target = ChkBoxTextOutputUnlocked;
+                if (target == TxtWgApplicationId) target = ComboBoxAPIType;
                 if (target == ComboBoxRosterPerformanceMetric || target == ComboBoxTagVisibility)
                     target = ChkBoxShowPerformanceRosterColumn;
             }
@@ -820,6 +824,15 @@ namespace ApeRadar
 
         private void InitializePreviews()
         {
+            void UpdateApplicationId()
+            {
+                bool direct = ComboBoxAPIType.SelectedValue is "WG_PUBLIC";
+                TxtWgApplicationId.IsEnabled = direct;
+                TxtWgApplicationId.Visibility = direct ? Visibility.Visible : Visibility.Collapsed;
+                WgHint.SetResourceReference(TextBlock.TextProperty, direct ? "ToolTipWgApplicationId" : "WgIdNotUsed");
+            }
+            ComboBoxAPIType.SelectionChanged += (_, _) => UpdateApplicationId();
+            UpdateApplicationId();
             ComboBoxMainInterfaceStyle.SelectionChanged += (_, _) => UpdateSkillPreview();
             ComboBoxRosterPerformanceMetric.SelectionChanged += (_, _) => UpdateSkillPreview();
             ComboBoxTagVisibility.SelectionChanged += (_, _) => UpdateSkillPreview();
@@ -1037,11 +1050,31 @@ namespace ApeRadar
             BtnUpdatePRData.IsEnabled = true;
         }
 
+        private readonly PlayerDataCache statsCache;
+        private readonly PlayerIDCache idCache;
+        private bool retryStats;
+        private bool retryIds;
+
         private void BtnClearCache_Click(object sender, RoutedEventArgs e)
         {
-            PlayerDataCache.Clear();
-            PlayerIDCache.Default.Clear();
-            NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessageCacheCleared") as string);
+            // A retry should not clear entries already refreshed in the successful cache.
+            bool retrying = retryStats || retryIds;
+            retryStats = (!retrying || retryStats) && !statsCache.TryClear();
+            retryIds = (!retrying || retryIds) && !idCache.TryClear();
+            string key = (retryStats, retryIds) switch
+            {
+                (true, true) => "CacheClearFailed",
+                (true, false) => "CacheClearStatsFailed",
+                (false, true) => "CacheClearIdsFailed",
+                _ => retrying ? "CacheRetryComplete" : "NotificationMessageCacheCleared"
+            };
+            bool failed = retryStats || retryIds;
+            BtnClearCache.SetResourceReference(ContentControl.ContentProperty, failed ? "CacheRetry" : "BtnClearCache");
+            CacheStatus.SetResourceReference(TextBlock.TextProperty, key);
+            CacheStatus.SetResourceReference(TextBlock.ForegroundProperty, failed ? "ErrorBrush" : "TextSecondaryBrush");
+            CacheStatus.Visibility = Visibility.Visible;
+            CacheStatus.BringIntoView();
+            NotificationMessageUtils.CreateMessage(failed ? MessageType.ERROR : MessageType.INFO, CacheStatus.Text);
         }
     }
 }

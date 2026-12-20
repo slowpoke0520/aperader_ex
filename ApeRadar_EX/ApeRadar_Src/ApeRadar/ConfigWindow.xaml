@@ -795,15 +795,22 @@
                                 <WrapPanel Margin="0,0,0,8">
                                     <StackPanel Width="294" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelAPIType}" Style="{StaticResource SettingLabel}"/>
-                                        <ComboBox ToolTip="{DynamicResource ToolTipAPIType}" x:Name="ComboBoxAPIType" AutomationProperties.Name="{DynamicResource LabelAPIType}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="280" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <ComboBox ToolTip="{DynamicResource ToolTipAPIType}" x:Name="ComboBoxAPIType" AutomationProperties.Name="{DynamicResource LabelAPIType}" AutomationProperties.HelpText="{DynamicResource ToolTipAPIType}"
+                                                  DisplayMemberPath="Content" SelectedValuePath="Value" Width="280" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeVortex}" Value="VORTEX"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublic}" Value="WG_PUBLIC"/>
                                             <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublicWithYuyukoProxy}" Value="WG_PUBLIC_WITH_YUYUKO_PROXY"/>
                                         </ComboBox>
+                                        <TextBlock Margin="5,1" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Text="{DynamicResource ToolTipAPIType}"/>
                                     </StackPanel>
                                     <StackPanel Width="294" Margin="0,0,10,5">
                                         <TextBlock Text="{DynamicResource LabelWgApplicationId}" Style="{StaticResource SettingLabel}"/>
-                                        <TextBox ToolTip="{DynamicResource ToolTipWgApplicationId}" x:Name="TxtWgApplicationId" AutomationProperties.Name="{DynamicResource LabelWgApplicationId}" Width="280" Margin="5" MaxLength="64" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                        <TextBox ToolTip="{DynamicResource ToolTipWgApplicationId}" x:Name="TxtWgApplicationId" AutomationProperties.Name="{DynamicResource LabelWgApplicationId}"
+                                                 AutomationProperties.HelpText="{DynamicResource ToolTipWgApplicationId}"
+                                                 Width="280" Margin="5" MaxLength="64" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="WgHint" Margin="5,1" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                                                   AutomationProperties.LiveSetting="Polite"/>
                                     </StackPanel>
                                 </WrapPanel>
                             </Grid>
@@ -821,9 +828,21 @@
                                                Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Grid>
-                            <Grid Grid.Row="5">
-                                <Button x:Name="BtnClearCache" Content="{DynamicResource BtnClearCache}" Width="144" Height="32" HorizontalAlignment="Left" Margin="5" Click="BtnClearCache_Click"/>
-                            </Grid>
+                            <StackPanel Grid.Row="5">
+                                <Border Style="{StaticResource SettingsDivider}" Margin="4,10"/>
+                                <TextBlock Text="{DynamicResource CacheClearHelp}" Margin="5,0,5,6" TextWrapping="Wrap"
+                                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BtnClearCache" Content="{DynamicResource BtnClearCache}" MinWidth="120" MinHeight="32"
+                                            Margin="5" VerticalAlignment="Center" Click="BtnClearCache_Click" AutomationProperties.HelpText="{DynamicResource CacheClearHelp}"/>
+                                    <TextBlock x:Name="CacheStatus" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center"
+                                               TextWrapping="Wrap" Margin="8,3,5,3" AutomationProperties.LiveSetting="Polite"/>
+                                </Grid>
+                            </StackPanel>
                         </Grid>
                     </TabItem>
                 </TabControl>

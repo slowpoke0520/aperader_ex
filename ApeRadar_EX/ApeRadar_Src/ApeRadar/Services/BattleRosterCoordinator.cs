@@ -67,7 +67,7 @@ namespace ApeRadar.Services
             request = request with { StatisticsOptions = request.StatisticsOptions ?? PlayerStatisticsOptions.Capture() };
             Stopwatch stopwatch = Stopwatch.StartNew();
             (long _, long requestCountBefore, long retryCountBefore) = NetworkUtils.GetMetricsSnapshot();
-            (long cacheLookupsBefore, long cacheHitsBefore, _) = PlayerDataCache.GetMetricsSnapshot();
+            (long cacheLookupsBefore, long cacheHitsBefore, _) = PlayerDataCache.Default.GetMetricsSnapshot();
             IPlayerStatsProvider provider = providerResolver.Resolve(request);
             // Providers populate private copies. A failed or cancelled request must not change a displayed row.
             var tasks = request.Entries.GroupBy(entry => entry.Server)
@@ -89,7 +89,7 @@ namespace ApeRadar.Services
                 return missing;
             }).ToList();
             (long _, long requestCountAfter, long retryCountAfter) = NetworkUtils.GetMetricsSnapshot();
-            (long cacheLookupsAfter, long cacheHitsAfter, _) = PlayerDataCache.GetMetricsSnapshot();
+            (long cacheLookupsAfter, long cacheHitsAfter, _) = PlayerDataCache.Default.GetMetricsSnapshot();
             long cacheLookups = cacheLookupsAfter - cacheLookupsBefore;
             long cacheHits = cacheHitsAfter - cacheHitsBefore;
             int successfulServers = results.Count(result => result.IsSuccess);

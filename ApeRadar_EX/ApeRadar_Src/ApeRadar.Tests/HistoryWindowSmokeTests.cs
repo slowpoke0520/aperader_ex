@@ -2433,6 +2433,7 @@ public sealed partial class HistoryWindowSmokeTests
         ValidateSettingsSearch(window, language);
         ValidateDashboardSettingsNavigation(window, language);
         window.Close();
+        ValidateCacheClearing(language);
     }
 
     private static void ValidateSummaryPreviews(ConfigWindow window, string language)
@@ -2627,6 +2628,34 @@ public sealed partial class HistoryWindowSmokeTests
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         Assert.Same(window.AdvancedSettingsTab, window.ConfigTabs.SelectedItem);
         Assert.True(window.ComboBoxAPIType.IsKeyboardFocusWithin);
+        window.TxtWgApplicationId.Text = "private-test-draft";
+        Assert.False(window.TxtWgApplicationId.IsEnabled);
+        Assert.True(search.Focus());
+        search.Text = "application_id";
+        Press(System.Windows.Input.Key.Enter);
+        Assert.True(window.ComboBoxAPIType.IsKeyboardFocusWithin);
+        window.ComboBoxAPIType.SelectedValue = "WG_PUBLIC";
+        Assert.True(window.TxtWgApplicationId.IsEnabled);
+        Assert.True(search.Focus());
+        search.Text = "private-test-draft";
+        Assert.Empty(results.Items);
+        search.Text = "application_id";
+        Press(System.Windows.Input.Key.Enter);
+        Assert.True(window.TxtWgApplicationId.IsKeyboardFocusWithin);
+        Assert.True(window.TxtWgApplicationId.IsVisible);
+        Assert.Equal(window.FindResource("ToolTipWgApplicationId"), window.WgHint.Text);
+        window.ComboBoxAPIType.SelectedValue = "WG_PUBLIC_WITH_YUYUKO_PROXY";
+        Assert.False(window.TxtWgApplicationId.IsEnabled);
+        window.ComboBoxAPIType.SelectedValue = "WG_PUBLIC";
+        Assert.Equal("private-test-draft", window.TxtWgApplicationId.Text);
+        window.TxtWgApplicationId.Clear();
+        window.ComboBoxAPIType.SelectedValue = "VORTEX";
+        Assert.False(window.TxtWgApplicationId.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, window.TxtWgApplicationId.Visibility);
+        Assert.Equal(window.FindResource("WgIdNotUsed"), window.WgHint.Text);
+        window.WgHint.BringIntoView();
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        SaveWindowSnapshot(window, $"config-{language}-source-hint.png");
         Assert.Equal("{PlayerName}{ShipName}", window.TxtOutputTextTemplateParticularPlayerStatistics.Text);
         Assert.Empty(search.Text);
     }

@@ -30,8 +30,6 @@ public sealed class PlayerStatsProviderTests : IDisposable
             Entries.TryGetValue((playerId, shipId), out snapshot);
         public void Set(Server server, string playerId, string shipId, PlayerDataSnapshot snapshot) =>
             Entries[(playerId, shipId)] = snapshot;
-        public void Save() => throw new NotSupportedException();
-        public int PruneStale(DateTimeOffset now) => throw new NotSupportedException();
     }
 
     private Task<BattleRosterLoadResult> Load(APIType api, Func<string, CancellationToken, Task<string>> get,
@@ -160,6 +158,42 @@ public sealed class PlayerStatsProviderTests : IDisposable
         Assert.Equal(20, result.Players[1].ShipBattles);
         Assert.DoesNotContain(requests, url => url.Contains("/102/") || url.Contains("ship_id=102"));
         Assert.Equal(api == APIType.VORTEX ? 6 : 4, requests.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClearDoesNotReimportLegacyStatisticsAfterRestart(bool loadBeforeClear)
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ApeRadarCache-");
+        try
+        {
+            string current = Path.Combine(directory.FullName, "PlayerDataCache.v2.json");
+            string legacy = Path.Combine(directory.FullName, "PlayerDataCache.json");
+            var now = DateTimeOffset.UtcNow;
+            object Entry(string id, int days) => new
+            {
+                Server = "ASIA", PlayerID = id, ShipID = "707",
+                Snapshot = new { Battles = 21, FetchedAt = now.AddDays(-40), LastAccessedAt = now.AddDays(-days) }
+            };
+            File.WriteAllText(legacy, JsonConvert.SerializeObject(new { Entries = new[] { Entry("1", 29), Entry("2", 31) } }));
+            byte[] original = File.ReadAllBytes(legacy);
+            PlayerDataCache cache = new(current, legacy);
+            if (loadBeforeClear)
+            {
+                Assert.True(cache.TryGet(Server.ASIA, "1", "707", out var row));
+                Assert.Equal(21, row!.Battles);
+                Assert.True(row.IsExpired());
+                Assert.False(cache.TryGet(Server.ASIA, "2", "707", out _));
+                Assert.True(new PlayerDataCache(current).TryGet(Server.ASIA, "1", "707", out _));
+            }
+            Assert.True(cache.TryClear());
+            Assert.False(cache.TryGet(Server.ASIA, "1", "707", out _));
+            Assert.False(new PlayerDataCache(current, legacy).TryGet(Server.ASIA, "1", "707", out _));
+            Assert.Empty(JObject.Parse(File.ReadAllText(current))["Entries"]!.Children());
+            Assert.Equal(original, File.ReadAllBytes(legacy));
+        }
+        finally { directory.Delete(recursive: true); }
     }
 
     [Fact]

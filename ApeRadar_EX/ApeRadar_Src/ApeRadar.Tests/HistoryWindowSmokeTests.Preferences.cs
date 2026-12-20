@@ -2,6 +2,8 @@ using ApeRadar.History;
 using ApeRadar.Models;
 using ApeRadar.Services;
 using ApeRadar.ViewModels;
+using ApeRadar.Utils;
+using System.IO;
 using Newtonsoft.Json.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,6 +16,79 @@ namespace ApeRadar.Tests;
 
 public sealed partial class HistoryWindowSmokeTests
 {
+    private static void ValidateCacheClearing(string language)
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ApeRadarClear-");
+        string statsFile = Path.Combine(directory.FullName, "stats.json");
+        string idsFile = Path.Combine(directory.FullName, "ids.json");
+        PlayerDataCache stats = new(statsFile);
+        PlayerIDCache ids = new(idsFile);
+        var messages = NotificationMessageUtils.NotificationMessageCollection;
+        int before = messages.Count;
+        ConfigWindow window = new(initializeRuntime: false, statsCache: stats, idCache: ids)
+        {
+            Width = 600, Height = 360, ShowInTaskbar = false
+        };
+        void Click(string expected, bool failed)
+        {
+            window.BtnClearCache.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Assert.Equal(window.FindResource(expected), window.CacheStatus.Text);
+            Assert.Equal(window.FindResource(failed ? "CacheRetry" : "BtnClearCache"), window.BtnClearCache.Content);
+            Assert.Equal(failed ? MessageType.ERROR : MessageType.INFO, messages.Last().Type);
+            Assert.Equal(window.CacheStatus.Text, messages.Last().Message);
+            Assert.True(window.BtnClearCache.IsEnabled);
+            Assert.InRange(window.BtnClearCache.ActualHeight, 32, 40);
+            foreach (FrameworkElement element in new FrameworkElement[] { window.CacheStatus, window.BtnClearCache })
+            {
+                Assert.True(element.IsVisible);
+                Rect bounds = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
+                Assert.InRange(bounds.Top, 0, window.ActualHeight);
+                Assert.InRange(bounds.Bottom, 0, window.ActualHeight);
+            }
+        }
+
+        try
+        {
+            Player player = new("Fixture", Server.ASIA, "0", "8001") { ID = "9001" };
+            stats.Set(player.Server, player.ID, player.ShipID, PlayerDataSnapshot.FromPlayer(player));
+            stats.Save();
+            ids.Remember(player.Server, [player]);
+            window.NavigateTo(SettingsDestination.DataSource);
+            window.Show();
+            window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            window.BtnClearCache.Focus();
+            using (var locked = File.Open(idsFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                using (File.Open(statsFile, FileMode.Open, FileAccess.Read, FileShare.None))
+                    Click("CacheClearFailed", true);
+                Assert.True(stats.TryGet(player.Server, player.ID, player.ShipID, out _));
+                Click("CacheClearIdsFailed", true);
+                Assert.False(stats.TryGet(player.Server, player.ID, player.ShipID, out _));
+                Assert.True(ids.TryGetID(player.Server, player.Name, out _));
+                SaveWindowSnapshot(window, $"config-{language}-cache-retry.png");
+            }
+            // A newly fetched entry must survive retrying just the ID cache.
+            stats.Set(player.Server, player.ID, player.ShipID, PlayerDataSnapshot.FromPlayer(player));
+            stats.Save();
+            Click("CacheRetryComplete", false);
+            Assert.False(new PlayerIDCache(idsFile).TryGetID(player.Server, player.Name, out _));
+            Assert.True(new PlayerDataCache(statsFile).TryGet(player.Server, player.ID, player.ShipID, out _));
+            using (File.Open(statsFile, FileMode.Open, FileAccess.Read, FileShare.None))
+                Click("CacheClearStatsFailed", true);
+            Click("CacheRetryComplete", false);
+            Assert.False(new PlayerDataCache(statsFile).TryGet(player.Server, player.ID, player.ShipID, out _));
+            Click("NotificationMessageCacheCleared", false);
+            SaveWindowSnapshot(window, $"config-{language}-cache-cleared.png");
+        }
+        finally
+        {
+            window.Close();
+            while (messages.Count > before) messages.RemoveAt(messages.Count - 1);
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static void ValidateRosterPreferences(string language, HistoryServices services, bool dashboard)
     {
         var settings = Properties.Settings.Default;
