@@ -38,34 +38,22 @@ namespace ApeRadar.Utils
     {
         bool TryGet(Server server, string playerId, string shipId, out PlayerDataSnapshot? snapshot);
         void Set(Server server, string playerId, string shipId, PlayerDataSnapshot snapshot);
-        void Save();
-        int PruneStale(DateTimeOffset now);
     }
 
-    internal sealed class PersistentStatsCache : IStatsCache
+    internal sealed class PlayerDataCache(string filename, string? legacyFilename = null) : IStatsCache
     {
-        public bool TryGet(Server server, string playerId, string shipId, out PlayerDataSnapshot? snapshot) =>
-            PlayerDataCache.TryGet(server, playerId, shipId, out snapshot);
-        public void Set(Server server, string playerId, string shipId, PlayerDataSnapshot snapshot) =>
-            PlayerDataCache.Set(server, playerId, shipId, snapshot);
-        public void Save() => PlayerDataCache.Save();
-        public int PruneStale(DateTimeOffset now) => PlayerDataCache.PruneStale(now);
-    }
-
-    //in-memory cache of assembled player data, keyed by server + playerID + shipID
-    static internal class PlayerDataCache
-    {
+        public static PlayerDataCache Default { get; } = new(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ApeRadar EX", "Cache", "PlayerDataCache.v2.json"),
+            @".\PlayerDataCache.json");
         public static readonly TimeSpan CurrentShipTtl = TimeSpan.FromHours(1);
-        public static readonly TimeSpan Retention = TimeSpan.FromDays(30);
-        private static readonly string CacheDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApeRadar EX", "Cache");
-        private static readonly string Filename = Path.Combine(CacheDirectory, "PlayerDataCache.v2.json");
-        private const string LegacyFilename = @".\PlayerDataCache.json";
+        private static readonly TimeSpan Retention = TimeSpan.FromDays(30);
 
-        private static readonly Dictionary<(Server, string, string), PlayerDataSnapshot> cache = new();
-        private static readonly object syncRoot = new();
-        private static bool loaded = false;
-        private static long lookupCount;
-        private static long hitCount;
+        private readonly Dictionary<(Server, string, string), PlayerDataSnapshot> cache = new();
+        private readonly object syncRoot = new();
+        private bool loaded;
+        private long lookupCount;
+        private long hitCount;
 
         private class CacheEntry
         {
@@ -81,7 +69,7 @@ namespace ApeRadar.Utils
             public List<CacheEntry> Entries { get; set; } = new();
         }
 
-        private static void EnsureLoaded()
+        private void EnsureLoaded()
         {
             lock (syncRoot)
             {
@@ -89,7 +77,7 @@ namespace ApeRadar.Utils
                 loaded = true;
                 try
                 {
-                    string source = File.Exists(Filename) ? Filename : LegacyFilename;
+                    string? source = File.Exists(filename) ? filename : legacyFilename;
                     if (!File.Exists(source)) return;
                     PlayerDataCacheFile? file = JsonConvert.DeserializeObject<PlayerDataCacheFile>(File.ReadAllText(source));
                     if (file?.Entries != null)
@@ -105,7 +93,7 @@ namespace ApeRadar.Utils
                         }
                     }
                     PruneStaleCore(DateTimeOffset.Now);
-                    if (!source.Equals(Filename, StringComparison.OrdinalIgnoreCase)) SaveCore();
+                    if (!source.Equals(filename, StringComparison.OrdinalIgnoreCase)) SaveCore();
                 }
                 catch (Exception ex)
                 {
@@ -115,24 +103,17 @@ namespace ApeRadar.Utils
             }
         }
 
-        public static void Save()
+        public void Save()
         {
             EnsureLoaded();
-            try
+            lock (syncRoot)
             {
-                lock (syncRoot)
-                {
-                    PruneStaleCore(DateTimeOffset.Now);
-                    SaveCore();
-                }
-            }
-            catch (Exception ex)
-            {
-                LogUtils.WriteError("Failed to save PlayerDataCache", ex);
+                PruneStaleCore(DateTimeOffset.Now);
+                SaveCore();
             }
         }
 
-        public static bool TryGet(Server server, string playerID, string shipID, out PlayerDataSnapshot? snapshot)
+        public bool TryGet(Server server, string playerID, string shipID, out PlayerDataSnapshot? snapshot)
         {
             EnsureLoaded();
             Interlocked.Increment(ref lookupCount);
@@ -145,7 +126,7 @@ namespace ApeRadar.Utils
             }
         }
 
-        public static void Set(Server server, string playerID, string shipID, PlayerDataSnapshot snapshot)
+        public void Set(Server server, string playerID, string shipID, PlayerDataSnapshot snapshot)
         {
             EnsureLoaded();
             lock (syncRoot)
@@ -155,40 +136,28 @@ namespace ApeRadar.Utils
             }
         }
 
-        public static void Clear()
+        public bool TryClear()
         {
-            EnsureLoaded();
-            lock (syncRoot) cache.Clear();
-            try
+            lock (syncRoot)
             {
-                if (File.Exists(Filename))
-                {
-                    File.Delete(Filename);
-                }
-            }
-            catch (Exception ex)
-            {
-                LogUtils.WriteError("Failed to delete PlayerDataCache file", ex);
+                // Deleting the v2 file would import the old cache again at the next launch.
+                if (!TryWrite(new PlayerDataCacheFile())) return false;
+                loaded = true;
+                cache.Clear();
+                return true;
             }
         }
 
-        public static int PruneStale(DateTimeOffset now)
-        {
-            EnsureLoaded();
-            lock (syncRoot) return PruneStaleCore(now);
-        }
-
-        private static int PruneStaleCore(DateTimeOffset now)
+        private void PruneStaleCore(DateTimeOffset now)
         {
             (Server, string, string)[] expired = cache
                 .Where(entry => now - (entry.Value.LastAccessedAt == default ? entry.Value.FetchedAt : entry.Value.LastAccessedAt) > Retention)
                 .Select(entry => entry.Key)
                 .ToArray();
             foreach ((Server, string, string) key in expired) cache.Remove(key);
-            return expired.Length;
         }
 
-        private static void SaveCore()
+        private void SaveCore()
         {
             PlayerDataCacheFile file = new();
             foreach (KeyValuePair<(Server, string, string), PlayerDataSnapshot> kv in cache)
@@ -201,10 +170,24 @@ namespace ApeRadar.Utils
                     Snapshot = kv.Value
                 });
             }
-            AtomicFileUtils.WriteAllText(Filename, JsonConvert.SerializeObject(file, Formatting.Indented));
+            TryWrite(file);
         }
 
-        public static (long Lookups, long Hits, double HitRate) GetMetricsSnapshot()
+        private bool TryWrite(PlayerDataCacheFile file)
+        {
+            try
+            {
+                AtomicFileUtils.WriteAllText(filename, JsonConvert.SerializeObject(file, Formatting.Indented));
+                return true;
+            }
+            catch (Exception ex) when (JsonUtils.IsLocalDataError(ex))
+            {
+                LogUtils.WriteError("Failed to save PlayerDataCache", ex);
+                return false;
+            }
+        }
+
+        public (long Lookups, long Hits, double HitRate) GetMetricsSnapshot()
         {
             long lookups = Interlocked.Read(ref lookupCount);
             long hits = Interlocked.Read(ref hitCount);
@@ -260,22 +243,32 @@ namespace ApeRadar.Utils
                     users[player.Name] = player.ID;
                     changed = true;
                 }
-                if (changed) Save();
+                if (changed) TryWrite(Data);
             }
         }
 
-        private void Save()
+        private bool TryWrite(JObject contents)
         {
-            try { AtomicFileUtils.WriteAllText(filename, Data.ToString(Formatting.Indented)); }
-            catch (Exception ex) { LogUtils.WriteError("Failed to save PlayerIDCache", ex); }
+            try
+            {
+                AtomicFileUtils.WriteAllText(filename, contents.ToString(Formatting.Indented));
+                return true;
+            }
+            catch (Exception ex) when (JsonUtils.IsLocalDataError(ex))
+            {
+                LogUtils.WriteError("Failed to save PlayerIDCache", ex);
+                return false;
+            }
         }
 
-        public void Clear()
+        public bool TryClear()
         {
             lock (sync)
             {
-                data = Empty();
-                Save();
+                var empty = Empty();
+                if (!TryWrite(empty)) return false;
+                data = empty;
+                return true;
             }
         }
     }

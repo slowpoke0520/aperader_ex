@@ -253,7 +253,8 @@
     <system:String x:Key="HistoryCompletenessFailed">解析失败</system:String>
     <system:String x:Key="NotificationMessageHistoryUnavailable">对局历史暂不可用，请查看日志。</system:String>
     <system:String x:Key="LabelWgApplicationId">WG application_id</system:String>
-    <system:String x:Key="ToolTipWgApplicationId">可选的 Wargaming Public API 应用 ID；留空时使用内置兼容 ID。</system:String>
+    <system:String x:Key="WgIdNotUsed">当前数据源无需填写。选择 WG Public API 后可设置应用 ID。</system:String>
+    <system:String x:Key="ToolTipWgApplicationId">仅直连 WG 时使用，留空会用内置 ID。请勿填写密码或令牌。</system:String>
 
     <system:String x:Key="ComboBoxItemLanguageAuto">自动</system:String>
     <system:String x:Key="ComboBoxItemLanguageEnglish">English</system:String>
@@ -355,7 +356,7 @@
     <system:String x:Key="LabelPositive">正面</system:String>
     <system:String x:Key="LabelNegtive">负面</system:String>
     <system:String x:Key="LabelCheater">外挂 / 脚本</system:String>
-    <system:String x:Key="LabelAPIType">API类型</system:String>
+    <system:String x:Key="LabelAPIType">战绩数据源</system:String>
 
     <system:String x:Key="SettingsCommonDisplay">新旧界面通用</system:String>
     <system:String x:Key="SkillPreview">水平列预览</system:String>
@@ -499,18 +500,7 @@
         <TextBlock MaxWidth="350" TextWrapping="Wrap">可在玩家详情中复制摘要，也可右键点击阵容中的玩家。手动填写的备注会原样输出。</TextBlock>
     </ToolTip>
 
-    <ToolTip x:Key="ToolTipAPIType">
-        <TextBlock>
-            Vortex API：支持所有新功能。支持所有服务器。
-            <LineBreak/>
-            WG Public API：不支持部分新功能。不支持俄服与国服。在这些服务器上此选项将被忽略且只会使用Vortex API。
-            <LineBreak/>
-            WG Public API（通过Yuyuko代理访问）：与WG Public API相同，但在中国国内的部分网络环境下可能会更稳定。
-            <LineBreak/>
-            <LineBreak/>
-            仅推荐在Vortex API持续出错时选择其他选项。
-        </TextBlock>
-    </ToolTip>
+    <system:String x:Key="ToolTipAPIType">Vortex 支持全部服务器。国服、俄服会自动使用 Vortex 查询战绩。</system:String>
 
     <system:String x:Key="PushDataExplanation">开启后，每场对局的双方玩家名、账号 ID、公会、舰船、服务器及对局时间等会发送给 Yuyuko 服务，用于跨设备查看。</system:String>
 
@@ -769,7 +759,13 @@
     <system:String x:Key="StringUnknownShip">未知舰艇</system:String>
     <system:String x:Key="NotificationMessageDataUsingCache">名玩家使用缓存数据，正在后台更新…</system:String>
     <system:String x:Key="NotificationMessageBackgroundUpdateComplete">后台数据更新完成。</system:String>
-    <system:String x:Key="NotificationMessageCacheCleared">缓存已清空。</system:String>
+    <system:String x:Key="CacheClearHelp">立即清空本机的战绩和账号 ID 缓存。对局历史、关注和备注都会保留。</system:String>
+    <system:String x:Key="CacheRetry">重试清空</system:String>
+    <system:String x:Key="CacheClearStatsFailed">账号 ID 缓存已清空。请检查战绩缓存文件是否被占用或只读，再重试。</system:String>
+    <system:String x:Key="CacheClearIdsFailed">战绩缓存已清空。请检查账号 ID 缓存文件是否被占用或只读，再重试。</system:String>
+    <system:String x:Key="CacheClearFailed">两项缓存都未清空。请检查文件是否被占用或只读，再重试。</system:String>
+    <system:String x:Key="CacheRetryComplete">已清空上次未能清理的缓存。</system:String>
+    <system:String x:Key="NotificationMessageCacheCleared">战绩和账号 ID 缓存已清空。</system:String>
     <system:String x:Key="BtnClearCache">清空缓存</system:String>
 
     <system:String x:Key="LabelRosterDisplay">名单密度</system:String>

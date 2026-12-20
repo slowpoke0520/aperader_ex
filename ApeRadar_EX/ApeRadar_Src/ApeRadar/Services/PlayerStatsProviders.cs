@@ -69,7 +69,7 @@ namespace ApeRadar.Services
         {
             this.get = get ?? NetworkUtils.HttpGet;
             this.useProxy = useProxy;
-            this.cache = cache ?? new PersistentStatsCache();
+            this.cache = cache ?? PlayerDataCache.Default;
         }
 
         public APIType Type => useProxy ? APIType.WG_PUBLIC_WITH_YUYUKO_PROXY : APIType.WG_PUBLIC;
@@ -92,7 +92,7 @@ namespace ApeRadar.Services
         public VortexPlayerStatsProvider(IStatsCache? cache = null, Func<string, CancellationToken, Task<string>>? get = null,
             PlayerIDCache? identities = null)
         {
-            this.cache = cache ?? new PersistentStatsCache();
+            this.cache = cache ?? PlayerDataCache.Default;
             this.get = get ?? NetworkUtils.HttpGet;
             this.identities = identities ?? PlayerIDCache.Default;
         }

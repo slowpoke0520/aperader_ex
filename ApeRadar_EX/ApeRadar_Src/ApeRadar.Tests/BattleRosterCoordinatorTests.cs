@@ -121,8 +121,6 @@ public sealed class BattleRosterCoordinatorTests
             return true;
         }
         public void Set(Server server, string playerId, string shipId, PlayerDataSnapshot snapshot) => throw new NotSupportedException();
-        public void Save() => throw new NotSupportedException();
-        public int PruneStale(DateTimeOffset now) => throw new NotSupportedException();
     }
 
     [Fact]
@@ -246,7 +244,6 @@ public sealed class BattleRosterCoordinatorTests
 
         Assert.False(fresh.IsExpired());
         Assert.True(stale.IsExpired());
-        Assert.Equal(TimeSpan.FromDays(30), PlayerDataCache.Retention);
     }
 
     private static BattleRosterRequest CreateRequest(

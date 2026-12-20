@@ -29,7 +29,7 @@ namespace ApeRadar
 {
     partial class MainWindow : Window
     {
-        private readonly IStatsCache statsCache = new PersistentStatsCache();
+        private readonly PlayerDataCache statsCache = PlayerDataCache.Default;
         private string retryFilename = "";
         private CancellationTokenSource? playerRefresh;
         private readonly bool runtimeEnabled;

@@ -253,7 +253,8 @@
     <system:String x:Key="HistoryCompletenessFailed">Failed</system:String>
     <system:String x:Key="NotificationMessageHistoryUnavailable">Battle history is unavailable; see the log for details.</system:String>
     <system:String x:Key="LabelWgApplicationId">WG application_id</system:String>
-    <system:String x:Key="ToolTipWgApplicationId">Optional Wargaming Public API application ID. Leave blank to use the built-in compatibility ID.</system:String>
+    <system:String x:Key="WgIdNotUsed">This source does not use an ID. Select WG Public API to enter an application ID.</system:String>
+    <system:String x:Key="ToolTipWgApplicationId">Direct WG only. Leave blank for the built-in ID. Do not enter passwords or tokens.</system:String>
 
     <system:String x:Key="ComboBoxItemLanguageAuto">Auto</system:String>
     <system:String x:Key="ComboBoxItemLanguageEnglish">English</system:String>
@@ -355,7 +356,7 @@
     <system:String x:Key="LabelPositive">Positive</system:String>
     <system:String x:Key="LabelNegtive">Negative</system:String>
     <system:String x:Key="LabelCheater">Cheater / Bot</system:String>
-    <system:String x:Key="LabelAPIType">API Type</system:String>
+    <system:String x:Key="LabelAPIType">Statistics source</system:String>
 
     <system:String x:Key="SettingsCommonDisplay">Both interfaces</system:String>
     <system:String x:Key="SkillPreview">Skill preview</system:String>
@@ -499,18 +500,7 @@
         <TextBlock MaxWidth="350" TextWrapping="Wrap">Copy from player details or the roster context menu. Notes are included as written.</TextBlock>
     </ToolTip>
 
-    <ToolTip x:Key="ToolTipAPIType">
-        <TextBlock>
-            Vortex API: All new features are supported, all servers are supported.
-            <LineBreak/>
-            WG Public API: Some new features may not be supported. RU &amp; CN server are not supported. The selection will be ignored and Vortex API will be used on those servers. 
-            <LineBreak/>
-            WG Public API with Yuyuko Proxy: Same as WG Public API, but may be more stable under certain network environments in China. 
-            <LineBreak/>
-            <LineBreak/>
-            It is recommended to select other options only if you keep getting errors with the Vortex API.
-        </TextBlock>
-    </ToolTip>
+    <system:String x:Key="ToolTipAPIType">Vortex works on all servers. CN and RU use Vortex automatically.</system:String>
 
     <system:String x:Key="PushDataExplanation">Send both teams’ names, account IDs, clans, ships, servers and battle time to Yuyuko after each battle loads for viewing on other devices.</system:String>
 
@@ -769,7 +759,13 @@
     <system:String x:Key="StringUnknownShip">Unknown Ship</system:String>
     <system:String x:Key="NotificationMessageDataUsingCache"> player(s) using cached data, updating in background...</system:String>
     <system:String x:Key="NotificationMessageBackgroundUpdateComplete">Background data update complete.</system:String>
-    <system:String x:Key="NotificationMessageCacheCleared">Cache cleared.</system:String>
+    <system:String x:Key="CacheClearHelp">Clears local statistics and account ID caches now. Battle history, watch lists and notes are kept.</system:String>
+    <system:String x:Key="CacheRetry">Retry clearing</system:String>
+    <system:String x:Key="CacheClearStatsFailed">Account IDs cleared. Check whether the statistics cache is locked or read-only, then retry.</system:String>
+    <system:String x:Key="CacheClearIdsFailed">Statistics cleared. Check whether the account ID cache is locked or read-only, then retry.</system:String>
+    <system:String x:Key="CacheClearFailed">Neither cache was cleared. Check for locked or read-only files, then retry.</system:String>
+    <system:String x:Key="CacheRetryComplete">Cleared the remaining cache.</system:String>
+    <system:String x:Key="NotificationMessageCacheCleared">Statistics and account ID caches cleared.</system:String>
     <system:String x:Key="BtnClearCache">Clear Cache</system:String>
 
     <system:String x:Key="LabelRosterDisplay">Roster density</system:String>
