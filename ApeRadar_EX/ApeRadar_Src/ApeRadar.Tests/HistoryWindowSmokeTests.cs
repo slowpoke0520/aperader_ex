@@ -872,8 +872,9 @@ public sealed partial class HistoryWindowSmokeTests
             Assert.Equal(12, window.DashboardView.EnemiesGrid.Items.Count);
             Assert.DoesNotContain(window.Dashboard.Allies, row => row.IsFetchFailed);
             Assert.Single(window.Dashboard.Enemies, row => row.IsFetchFailed);
-            Assert.Equal(12, window.Dashboard.Allies.Count(row => row.HasValidAccount));
-            Assert.Equal(11, window.Dashboard.Enemies.Count(row => row.HasValidAccount));
+            Assert.Equal(DashboardRosterContext.Account, window.Dashboard.Context);
+            Assert.Equal(12, window.Dashboard.Allies.Count(row => row.HasContextWinrate));
+            Assert.Equal(11, window.Dashboard.Enemies.Count(row => row.HasContextWinrate));
             Assert.Equal(window.DashboardView.AlliesGrid.RowHeight, window.DashboardView.EnemiesGrid.RowHeight);
             Assert.InRange(window.DashboardView.AlliesGrid.RowHeight, 46, 56);
             Assert.Equal(window.DashboardView.AlliesGrid.Columns.Count, window.DashboardView.EnemiesGrid.Columns.Count);
@@ -1122,7 +1123,7 @@ public sealed partial class HistoryWindowSmokeTests
             window.Dashboard.Update(battlefield, true, window.Dashboard.Metadata);
             window.RosterStatus.Set(RosterLoadState.Failed, language == "zh-cn" ? "战绩暂时不可用" : "Statistics temporarily unavailable");
             window.UpdateLayout();
-            Assert.All(window.Dashboard.Allies, row => Assert.False(row.HasValidAccount));
+            Assert.All(window.Dashboard.Allies, row => Assert.False(row.HasContextWinrate));
             Assert.Equal(0, window.Dashboard.Summary.Ally.ContextValidCount);
             Assert.All(FindVisualChildren<TextBlock>(window.DashboardView.ComparisonPanel)
                 .Where(text => text.Name == "ComparisonDifference"), text => Assert.Equal("—", text.Text));

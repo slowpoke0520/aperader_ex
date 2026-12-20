@@ -89,7 +89,6 @@ namespace ApeRadar
         public RosterStatusViewModel RosterStatus { get; } = new();
         internal BattleAnalysisCharts Analysis => useDashboardInterface ? DashboardView.Charts : LegacyCharts;
         internal BattleDashboardViewModel Dashboard => dashboard;
-        internal HistoryServices HistoryServices => historyServices;
 
         private ComboBox InterfaceLanguage => useDashboardInterface ? DashboardView.LanguageCombo : ComboBoxLanguage;
         private ComboBox RosterSort => useDashboardInterface ? DashboardView.SortCombo : ComboBoxSortBy;

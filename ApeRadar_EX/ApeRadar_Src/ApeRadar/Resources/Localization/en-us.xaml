@@ -297,11 +297,8 @@
 
     <system:String x:Key="LabelAllies">Allies</system:String>
     <system:String x:Key="LabelEnemies">Enemies</system:String>
-    <system:String x:Key="LabelAverageData">Avg.</system:String>
     <system:String x:Key="LabelAverageAccountWinrate">Account</system:String>
-    <system:String x:Key="LabelAverageWeightedWinrate">Weighted</system:String>
     <system:String x:Key="LabelAverageBattleCount">Battles</system:String>
-    <system:String x:Key="LabelAveragePR">PR</system:String>
     <system:String x:Key="LabelGamePathIsSet">Game Path is Set</system:String>
     <system:String x:Key="LabelGamePathIsNotSet">Game Path is NOT Set</system:String>
     <system:String x:Key="LabelChartType">Chart Type:</system:String>
@@ -311,14 +308,11 @@
     <system:String x:Key="LabelServer">Server</system:String>
     <system:String x:Key="LabelGamePath">Game Path</system:String>
     <system:String x:Key="LabelShipNameLanguage">Ship Name Language</system:String>
-    <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right">Maximum Retry<LineBreak/>Attempts on Error</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Software Version</system:String>
     <system:String x:Key="LabelShipListVersion">Ship List Version</system:String>
     <system:String x:Key="LabelPRDataVersion">PR Data Version</system:String>
-    <system:String x:Key="LabelWinrateRangeSettings">Winrate Range Settings</system:String>
     <system:String x:Key="LabelWinrateType">Winrate Type Used</system:String>
     <system:String x:Key="LabelColorStyle">Color Style</system:String>
-    <system:String x:Key="LabelIcon">Icon</system:String>
     <system:String x:Key="LabelApeIcon">Ape</system:String>
     <system:String x:Key="LabelUnicumIcon">Unicum</system:String>
     <system:String x:Key="LabelHiddenIcon">Hidden / Unavailable</system:String>
@@ -341,20 +335,11 @@
     <system:String x:Key="LabelOutputTextTemplateParticularPlayerStatistics">Output Text Template (Particular Player Statistics)</system:String>
     <system:String x:Key="LabelInsertTemplateTag">Tag Insert</system:String>
     <system:String x:Key="LabelTemplateTag">Tag:</system:String>
-    <system:String x:Key="LabelTagDefinition">Tag Definition</system:String>
     <system:String x:Key="LabelApe">Ape =</system:String>
     <system:String x:Key="LabelUnicum">Unicum =</system:String>
     <system:String x:Key="LabelWinrate">Winrate</system:String>
-    <system:String x:Key="LabelBattles">Battles</system:String>
-    <system:String x:Key="LabelAnd">And</system:String>
-    <system:String x:Key="LabelBelow">Below</system:String>
-    <system:String x:Key="LabelAbove">Above</system:String>
     <system:String x:Key="LabelDelimiter">Delimiter between Names (Default: White Space)</system:String>
     <system:String x:Key="LabelWeightedWinrate">Weighted Winrate</system:String>
-    <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep1">Step 1: </system:String>
-    <system:String x:Key="LabelWeightedWinrateStep1Line1">Calculate Weighted Account Winrate by</system:String>
-    <system:String x:Key="LabelWeightedWinrateStep1Line2">Solo, Div2 and Div3 Account Winrate.</system:String>
-    <system:String x:Key="LabelWeightedWinrateWeightMultiplier">Weight Multiplier</system:String>
     <system:String x:Key="LabelWeightedWinrateAccountSoloWeightMultiplier">Solo</system:String>
     <system:String x:Key="LabelWeightedWinrateAccountDiv2WeightMultiplier">Div 2</system:String>
     <system:String x:Key="LabelWeightedWinrateAccountDiv3WeightMultiplier">Div 3</system:String>
@@ -362,19 +347,11 @@
     <system:String x:Key="LabelWeightedWinratePieChartDiv2">Div 2</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDiv3">Div 3</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartShip">Ship</system:String>
-    <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep2">Step 2: </system:String>
-    <system:String x:Key="LabelWeightedWinrateStep2Line1">Calculate Weighted Winrate by</system:String>
-    <system:String x:Key="LabelWeightedWinrateStep2Line2">Weighted Account Winrate and Ship Winrate.</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Max Weight of Ship Winrate</system:String>
     <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Ship Battles at Max Weight</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">Contribution of each Battle Type to Weighted Winrate</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">(When Ship Battles ≥ Ship Battles at Max Weight)</system:String>
-    <system:String x:Key="LabelAboutLine1">This software is completely free and open-source under the MIT license.</system:String>
-    <system:String xml:space="preserve" x:Key="LabelAboutLine2Part1">Web: </system:String>
-    <system:String xml:space="preserve" x:Key="LabelAboutLine2Part2">  QQ Group: 1012624096 / 272868560</system:String>
     <system:String x:Key="LabelWatchList">Watch List</system:String>
     <system:String x:Key="LabelNote">Note  {0}</system:String>
-    <system:String x:Key="LabelNoteOnly">Notes Only</system:String>
     <system:String x:Key="LabelPositive">Positive</system:String>
     <system:String x:Key="LabelNegtive">Negative</system:String>
     <system:String x:Key="LabelCheater">Cheater / Bot</system:String>
@@ -473,35 +450,11 @@
         </TextBlock>
     </ToolTip>
 
-    <ToolTip x:Key="ToolTipWeightedWinrateStep1">
-        <TextBlock>
-            Account Solo Weight = Account Solo Battles * Solo Weight Multiplier
-            <LineBreak/>
-            Account Div2 Weight = Account Div2 Battles * Div2 Weight Multiplier
-            <LineBreak/>
-            Account Div3 Weight = Account Div3 Battles * Div3 Weight Multiplier
-            <LineBreak/>
-            Account Weighted Winrate = (Account Solo Winrate * Account Solo Weight + Account Div2 Winrate * Account Div2 Weight + Account Div3 Winrate * Account Div3 Weight) / (Account Solo Weight + Account Div2 Weight + Account Div3 Weight)
-        </TextBlock>
-    </ToolTip>
-
     <ToolTip x:Key="ToolTipWeightedWinrateWeightMultiplier">
         <TextBlock>
             The Weight Multipliers adjust the weight of each division types, together with battles of each division types.
             <LineBreak/>
             If all multipliers are equal, the Account Weighted Winrate will be equal to the Account Winrate.
-        </TextBlock>
-    </ToolTip>
-
-    <ToolTip x:Key="ToolTipWeightedWinrateStep2">
-        <TextBlock>
-            Ship Weight = Max Weight of Ship Winrate / Ship Battles&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;(Ship Battles ＜ Ship Battles at Max Weight)
-            <LineBreak/>
-            &#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;Max Weight of Ship Winrate&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;(Ship Battles ≥ Ship Battles at Max Weight)
-            <LineBreak/>
-            Account Weight = 1 - Ship Weight
-            <LineBreak/>
-            Weighted Winrate = Account Weighted Winrate * Account Weight + Ship Winrate * Ship Weight
         </TextBlock>
     </ToolTip>
 
@@ -544,16 +497,6 @@
 
     <ToolTip x:Key="ToolTipParticularPlayerStatistics">
         <TextBlock MaxWidth="350" TextWrapping="Wrap">Copy from player details or the roster context menu. Notes are included as written.</TextBlock>
-    </ToolTip>
-
-    <ToolTip x:Key="ToolTipWatchList">
-        <TextBlock>
-            These are all players on your watch list (right click on a player -> Add to Watch List).
-            <LineBreak/>
-            Right click on a player to check his statistics on websites or remove him from the watch list.
-            <LineBreak/>
-            The watch list is saved in the WatchList.json file in the software folder.
-        </TextBlock>
     </ToolTip>
 
     <ToolTip x:Key="ToolTipAPIType">
@@ -701,7 +644,6 @@
     <system:String x:Key="RosterStatusFailed">Could not load player statistics.</system:String>
     <system:String x:Key="NotificationMessageFileError">Choose a valid tempArenaInfo.json or .wowsreplay file.</system:String>
     <system:String x:Key="NotificationMessageServerAutoDetectionFailed">Could not detect the game server. Choose a server in settings.</system:String>
-    <system:String x:Key="NotificationMessageConnectionError">The connention to the Wargaming API has failed. Please check your network connection or try again later.</system:String>
     <system:String x:Key="NotificationMessageJsonError">The format of the retrieved data is incorrect. Please check your network connection or try again later.</system:String>
     <system:String x:Key="NotificationMessageOtherError">An error has occurred. Read log files under the /Log/ folder for more information.</system:String>
     <system:String xml:space="preserve" x:Key="NotificationMessageRetrying">Retrying. Attempt </system:String>
@@ -713,7 +655,6 @@
     <system:String x:Key="NotificationMessageSoftwareUpdateAlreadyRunning">A software update check is already running.</system:String>
     <system:String x:Key="NotificationMessageSoftwareUpdateAvailable">Version {0} is available on the {1} channel. Click Update app to install it.</system:String>
     <system:String x:Key="NotificationMessageShiplistUpdateDownloading">Downloading shiplist update, please wait...</system:String>
-    <system:String x:Key="NotificationMessageSoftwareUpdateComplete">Software update complete and will be closed. Run again to use the latest version.</system:String>
     <system:String x:Key="NotificationMessageShiplistUpdateComplete">Shiplist update complete.</system:String>
     <system:String x:Key="NotificationMessagePRDataUpdateDownloading">Downloading PR data, please wait...</system:String>
     <system:String x:Key="NotificationMessagePRDataUpdateComplete">PR data update complete.</system:String>
@@ -731,15 +672,12 @@
     <system:String x:Key="MsgBoxConfirmation">Confirmation</system:String>
     <system:String x:Key="MsgBoxOutputTextboxUnlockConfirmation">I promise I will NOT send any message that violate the EULA and/or Game and Clan Rules for World of Warships on in-game public channels.</system:String>
     <system:String x:Key="MsgBoxUpdate">Update</system:String>
-    <system:String x:Key="MsgBoxSoftwareUpdateFound">Software update found.</system:String>
     <system:String x:Key="MsgBoxShiplistUpdateFound">Shiplist update found.</system:String>
     <system:String x:Key="MsgBoxShipListUpdateNotFound">The ship list is already up to date.</system:String>
-    <system:String x:Key="MsgBoxUpdatesNotFound">Software and shiplist are up to date.</system:String>
     <system:String x:Key="MsgBoxSoftwareUpdateNotFound">Software is up to date.</system:String>
     <system:String xml:space="preserve" x:Key="MsgBoxCurrentVersion">Current version: </system:String>
     <system:String xml:space="preserve" x:Key="MsgBoxLatestVersion">Latest version: </system:String>
     <system:String x:Key="MsgBoxUpdateComfirm">Update?</system:String>
-    <system:String x:Key="MsgBoxSoftwareUpdateComplete">Software update complete and will be closed. Run again to use the latest version.</system:String>
     <system:String x:Key="MsgBoxShiplistUpdateComplete">Shiplist update complete.</system:String>
 
 
@@ -820,7 +758,6 @@
     <system:String x:Key="NoteQuickOptionsTitle">Quick notes</system:String>
     <system:String x:Key="NoteQuickOptionsManage">Manage quick notes…</system:String>
     <system:String x:Key="NoteQuickOptionsHint">One per line, up to 8 items and 24 characters each.</system:String>
-    <system:String x:Key="NoteQuickOptionsSave">Save options</system:String>
     <system:String x:Key="NoteQuickOptionsReset">Restore defaults</system:String>
     <system:String x:Key="NoteQuickOptionReliable">Reliable teammate</system:String>
     <system:String x:Key="NoteQuickOptionWatch">Needs attention</system:String>

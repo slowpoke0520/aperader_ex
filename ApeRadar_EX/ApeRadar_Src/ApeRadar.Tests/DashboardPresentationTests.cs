@@ -31,7 +31,6 @@ public sealed class DashboardPresentationTests
         DashboardPlayerRowViewModel account = Assert.Single(dashboard.Allies);
         Assert.Equal("5000", account.ContextBattlesText);
         Assert.Equal("1500", account.ContextPrMetric.DisplayValue);
-        Assert.Equal("1500", account.AccountPrMetric.DisplayValue);
         Assert.Equal("1620", account.ShipPrMetric.DisplayValue);
 
         dashboard.SetContext(DashboardRosterContext.Tier);
@@ -39,8 +38,12 @@ public sealed class DashboardPresentationTests
         DashboardPlayerRowViewModel tier = Assert.Single(dashboard.Allies);
         Assert.Equal("80", tier.ContextBattlesText);
         Assert.Equal("1400", tier.ContextPrMetric.DisplayValue);
-        Assert.Equal("1500", tier.AccountPrMetric.DisplayValue);
         Assert.Equal("1620", tier.ShipPrMetric.DisplayValue);
+
+        dashboard.SetContext(DashboardRosterContext.Account);
+        DashboardPlayerRowViewModel restored = Assert.Single(dashboard.Allies);
+        Assert.Equal("1500", restored.ContextPrMetric.DisplayValue);
+        Assert.Equal("1620", restored.ShipPrMetric.DisplayValue);
     }
 
     [Theory]

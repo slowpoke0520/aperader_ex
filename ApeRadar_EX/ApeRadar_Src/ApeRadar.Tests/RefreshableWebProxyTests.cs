@@ -185,15 +185,17 @@ public sealed class RefreshableWebProxyTests
     [InlineData("https://external.test", "<local>", false)]
     public void ManualBypassRules_ArePreserved(string destination, string bypass, bool expectedDirect)
     {
-        Assert.Equal(expectedDirect, RefreshableWebProxy.SelectManualProxy("localhost:8101", bypass, new(destination)) == null);
+        RefreshableWebProxy proxy = Create(() => new("localhost:8101", bypass));
+        Assert.Equal(expectedDirect ? null : new Uri("http://localhost:8101"), proxy.GetProxy(new(destination)));
     }
 
     [Fact]
     public void ManualProtocolSelection_IsPreserved()
     {
         const string configured = "http=localhost:8101;https=localhost:8102";
-        Assert.Equal(new Uri("http://localhost:8101"), RefreshableWebProxy.SelectManualProxy(configured, null, new("http://example.test")));
-        Assert.Equal(new Uri("http://localhost:8102"), RefreshableWebProxy.SelectManualProxy(configured, null, new("https://example.test")));
+        RefreshableWebProxy proxy = Create(() => new(configured));
+        Assert.Equal(new Uri("http://localhost:8101"), proxy.GetProxy(new("http://example.test")));
+        Assert.Equal(new Uri("http://localhost:8102"), proxy.GetProxy(new("https://example.test")));
     }
 
     [Fact]
