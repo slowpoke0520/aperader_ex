@@ -56,8 +56,6 @@ namespace ApeRadar.Utils
     static internal class PlayerDataCache
     {
         public static readonly TimeSpan CurrentShipTtl = TimeSpan.FromHours(1);
-        public static readonly TimeSpan AccountAndTierTtl = TimeSpan.FromHours(6);
-        public static readonly TimeSpan IdentityTtl = TimeSpan.FromDays(7);
         public static readonly TimeSpan Retention = TimeSpan.FromDays(30);
         private static readonly string CacheDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApeRadar EX", "Cache");
         private static readonly string Filename = Path.Combine(CacheDirectory, "PlayerDataCache.v2.json");

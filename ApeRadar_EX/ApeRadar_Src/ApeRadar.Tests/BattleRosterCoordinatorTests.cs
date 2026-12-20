@@ -246,8 +246,6 @@ public sealed class BattleRosterCoordinatorTests
 
         Assert.False(fresh.IsExpired());
         Assert.True(stale.IsExpired());
-        Assert.Equal(TimeSpan.FromHours(6), PlayerDataCache.AccountAndTierTtl);
-        Assert.Equal(TimeSpan.FromDays(7), PlayerDataCache.IdentityTtl);
         Assert.Equal(TimeSpan.FromDays(30), PlayerDataCache.Retention);
     }
 

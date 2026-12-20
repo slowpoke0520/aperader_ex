@@ -21,14 +21,6 @@ namespace ApeRadar.Utils.Converters
         internal static readonly Brush DrawBackground = CreateBrush("#FFF8D7");
         internal static readonly Brush UnknownForeground = CreateBrush("#5B636B");
         internal static readonly Brush UnknownBackground = CreateBrush("#F1F3F5");
-        private static readonly Brush PrBadBackground = CreateBrush("#FDECEA");
-        private static readonly Brush PrBelowAverageBackground = CreateBrush("#FFF0E0");
-        private static readonly Brush PrAverageBackground = CreateBrush("#FFF8D7");
-        private static readonly Brush PrGoodBackground = CreateBrush("#EAF6EC");
-        private static readonly Brush PrVeryGoodBackground = CreateBrush("#E1F1E4");
-        private static readonly Brush PrGreatBackground = CreateBrush("#E0F5F2");
-        private static readonly Brush PrUnicumBackground = CreateBrush("#F3E8FF");
-        private static readonly Brush PrSuperUnicumBackground = CreateBrush("#EEE4F7");
 
         internal static Brush GetResultBackground(object? value) => value switch
         {
@@ -41,18 +33,6 @@ namespace ApeRadar.Utils.Converters
         internal static Brush GetPrForeground(object? value) => TryGetPr(value, out var pr)
             ? RosterMetricBrushConverter.ForValue(pr, ViewModels.RosterMetricKind.PersonalRating)
             : UnknownForeground;
-
-        internal static Brush GetPrBackground(object? value) => TryGetPr(value, out var pr) ? pr switch
-        {
-            < 750 => PrBadBackground,
-            < 1100 => PrBelowAverageBackground,
-            < 1350 => PrAverageBackground,
-            < 1550 => PrGoodBackground,
-            < 1750 => PrVeryGoodBackground,
-            < 2100 => PrGreatBackground,
-            < 2450 => PrUnicumBackground,
-            _ => PrSuperUnicumBackground
-        } : Brushes.Transparent;
 
         private static bool TryGetPr(object? value, out double pr)
         {
@@ -97,15 +77,6 @@ namespace ApeRadar.Utils.Converters
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
             HistoryColorPalette.GetPrForeground(value);
-
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-            throw new NotSupportedException();
-    }
-
-    internal sealed class HistoryPrBackgroundColorConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-            HistoryColorPalette.GetPrBackground(value);
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
             throw new NotSupportedException();

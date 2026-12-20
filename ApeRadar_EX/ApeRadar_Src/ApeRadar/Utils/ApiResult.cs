@@ -5,7 +5,6 @@ namespace ApeRadar.Utils
     internal enum ApiFailureKind
     {
         None,
-        Cancelled,
         Timeout,
         RateLimited,
         Network,
@@ -13,7 +12,6 @@ namespace ApeRadar.Utils
         Unauthorized,
         NotFound,
         InvalidResponse,
-        HiddenProfile,
         Unknown
     }
 

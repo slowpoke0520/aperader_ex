@@ -256,9 +256,6 @@ namespace ApeRadar.Utils
             }
         }
 
-        internal static Uri? SelectManualProxy(string? proxyList, string? bypassList, Uri destination)
-            => GetManualProxies(proxyList, bypassList, destination).FirstOrDefault();
-
         private static IEnumerable<Uri> GetManualProxies(string? proxyList, string? bypassList, Uri destination)
         {
             if (string.IsNullOrWhiteSpace(proxyList) || IsWindowsBypassed(bypassList, destination)) yield break;

@@ -152,7 +152,6 @@ namespace ApeRadar.ViewModels
             ? Player.Karma.ToString("0", CultureInfo.CurrentCulture)
             : "";
 
-        public bool HasValidAccount => Available(Player.AccountWinrate, RosterMetricKind.Winrate);
         public bool HasValidShip => Available(Player.ShipWinrate, RosterMetricKind.Winrate);
         public bool HasContextWinrate => ContextWinrateMetric.IsAvailable;
         public bool HasContextPr => ContextPrMetric.IsAvailable;
@@ -180,7 +179,6 @@ namespace ApeRadar.ViewModels
         public string ShipBattlesText => Format(Value(Player.ShipBattles), "0");
         public MetricItemViewModel ShipWinrateMetric => Metric(Value(Player.ShipWinrate, RosterMetricKind.Winrate), "P1", RosterMetricKind.Winrate);
         public string ShipDamageText => Format(Value(Player.ShipAvgDmgPerBattle), "0");
-        public MetricItemViewModel AccountPrMetric => Metric(Value(Player.PR), "0", RosterMetricKind.PersonalRating);
         public MetricItemViewModel ShipPrMetric => Metric(Value(Player.ShipPR), "0", RosterMetricKind.PersonalRating);
         public PerformanceCellViewModel Performance => BaseRow.Performance;
         public string PerformanceDisplay => RosterPresentationService.SkillBandText(Performance.Band);
