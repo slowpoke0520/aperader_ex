@@ -7,11 +7,11 @@ namespace ApeRadar.Models
         INFO,
         ERROR,
     }
-    class NotificationMessage
+    internal sealed class NotificationMessage
     {
-        public DateTimeOffset Time { get; set; }
-        public MessageType Type { get; set; }
-        public string Message { get; set; }
+        public DateTimeOffset Time { get; }
+        public MessageType Type { get; }
+        public string Message { get; }
 
         public NotificationMessage(DateTimeOffset time, MessageType type, string message)
         {

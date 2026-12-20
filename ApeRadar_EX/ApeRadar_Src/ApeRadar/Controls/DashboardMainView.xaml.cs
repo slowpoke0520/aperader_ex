@@ -367,12 +367,7 @@ namespace ApeRadar.Controls
 
         private void Recovery_Click(object sender, RoutedEventArgs e) => RecoveryRequested?.Invoke();
 
-        private void Status_Click(object sender, RoutedEventArgs e)
-        {
-            NotificationPopup.IsOpen = !NotificationPopup.IsOpen;
-            if (NotificationPopup.IsOpen && NotificationList.Items.Count > 0)
-                NotificationList.ScrollIntoView(NotificationList.Items[NotificationList.Items.Count - 1]);
-        }
+        private void Status_Click(object sender, RoutedEventArgs e) => NotificationPopup.Toggle((Button)sender);
         private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         private void OpenReplay_Click(object sender, RoutedEventArgs e) => OpenReplayRequested?.Invoke(this, EventArgs.Empty);
         private void History_Click(object sender, RoutedEventArgs e) => HistoryRequested?.Invoke(sender == SessionCard || sender == CompactSessionButton);
@@ -389,8 +384,7 @@ namespace ApeRadar.Controls
             if (e.Key != Key.Escape) return;
             if (NotificationPopup.IsOpen)
             {
-                NotificationPopup.IsOpen = false;
-                StatusButton.Focus();
+                NotificationPopup.Dismiss();
                 e.Handled = true;
             }
             else if (PlayerDetailPopup.IsOpen)

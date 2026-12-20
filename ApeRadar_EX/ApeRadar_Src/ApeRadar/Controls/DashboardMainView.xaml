@@ -823,9 +823,7 @@
             </Border>
         </Grid>
 
-        <Popup x:Name="NotificationPopup" PlacementTarget="{Binding ElementName=StatusButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-            <Grid Style="{StaticResource PageContent}"><Border Width="560" Height="170" Style="{StaticResource Card}" Padding="6" Margin="0,5,0,0" PreviewKeyDown="Root_PreviewKeyDown"><DataGrid x:Name="NotificationList" HeadersVisibility="Column" RowHeight="27" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" ItemsSource="{Binding Source={x:Static utils:NotificationMessageUtils.NotificationMessageCollection}}"><DataGrid.Columns><DataGridTextColumn Header="{DynamicResource DataGridHeaderTime}" Binding="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}" Width="78"/><DataGridTextColumn Header="{DynamicResource DataGridHeaderMessage}" Binding="{Binding Message}" Width="*"/></DataGrid.Columns></DataGrid></Border></Grid>
-        </Popup>
+        <controls:NotificationHistoryPopup x:Name="NotificationPopup" Placement="Bottom"/>
         <Popup x:Name="PlayerDetailPopup" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
             <Border x:Name="PlayerDetailBorder" Width="560" MaxHeight="720" Style="{StaticResource Card}" Padding="10" Margin="6">
                 <controls:PlayerDetailCard x:Name="PlayerDetailCardContent"/>

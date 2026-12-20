@@ -578,10 +578,7 @@ public sealed partial class HistoryWindowSmokeTests
         SaveWindowSnapshot(window, $"history-{language}-sorted-return.png");
         void Arrow(System.Windows.Input.Key key)
         {
-            var focused = Assert.IsAssignableFrom<UIElement>(System.Windows.Input.Keyboard.FocusedElement);
-            var args = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
-                PresentationSource.FromVisual(focused), Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
-            focused.RaiseEvent(args);
+            SendFocusedKey(key);
             Layout();
             Assert.False(vm.IsBattleDetailOpen);
         }
@@ -658,7 +655,7 @@ public sealed partial class HistoryWindowSmokeTests
             window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             ValidateBattleChartRendering(window, language, dashboard: false);
             ValidateLegacySummaryAvailability(window);
-            ValidateNotificationEscape(window, dashboard: false);
+            ValidateNotificationHistory(window, language, dashboard: false);
             AssertShipTypeIconsRefreshWithoutReload(window, language);
             foreach ((double width, double height) in new[] { (800d, 500d), (1180d, 760d), (1280d, 720d), (1366d, 768d), (1600d, 900d), (1920d, 1040d), (800d, 500d) })
             {
@@ -668,7 +665,7 @@ public sealed partial class HistoryWindowSmokeTests
                 window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 double renderedWidth = window.ActualWidth;
 
-                FrameworkElement messages = Assert.IsAssignableFrom<FrameworkElement>(window.FindName("DataGridNotificationMessages"));
+                Button messages = window.BtnToggleNotifications;
                 FrameworkElement buttons = Assert.IsAssignableFrom<FrameworkElement>(window.FindName("MainFooterButtons"));
                 FrameworkElement summary = Assert.IsAssignableFrom<FrameworkElement>(window.FindName("CurrentSessionSummaryCard"));
                 AssertElementsDoNotOverlap(window, messages, buttons, width, height);
@@ -1003,7 +1000,7 @@ public sealed partial class HistoryWindowSmokeTests
             }
             SaveWindowSnapshot(window, $"dashboard-{language}-1920x1040.png");
             ValidateBattleChartRendering(window, language, dashboard: true);
-            ValidateNotificationEscape(window, dashboard: true);
+            ValidateNotificationHistory(window, language, dashboard: true);
 
             SetDashboardViewport(window, 1600, 940);
             AssertDashboardColumnsFit(window);
@@ -1209,32 +1206,97 @@ public sealed partial class HistoryWindowSmokeTests
         finally { window.DataContext = previousContext; }
     }
 
-    private static void ValidateNotificationEscape(MainWindow window, bool dashboard)
+    private static void SendFocusedKey(System.Windows.Input.Key key)
+    {
+        var focused = Assert.IsAssignableFrom<UIElement>(System.Windows.Input.Keyboard.FocusedElement);
+        var args = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+            PresentationSource.FromVisual(focused), Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
+        focused.RaiseEvent(args);
+    }
+
+    private static void ValidateNotificationHistory(MainWindow window, string language, bool dashboard)
     {
         window.RosterStatus.Set(RosterLoadState.Complete, "RosterStatusComplete");
+        window.Activate();
         window.UpdateLayout();
         var popup = dashboard ? window.DashboardView.NotificationPopup : window.NotificationPopup;
         Button button = dashboard ? window.DashboardView.StatusButton : window.BtnToggleNotifications;
-        UIElement root = dashboard ? window.DashboardView.Root : window.MainWindowGrid;
-        foreach (bool insidePopup in new[] { false, true })
+        FrameworkElement root = dashboard ? window.DashboardView.Root : window.MainWindowGrid;
+        var history = NotificationMessageUtils.NotificationMessageCollection;
+        var previous = history.ToArray();
+        var grid = popup.Messages;
+        void Layout() => window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        void Open()
         {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            PumpDispatcher(TimeSpan.FromMilliseconds(100));
+            Layout();
             Assert.True(popup.IsOpen);
-            UIElement source = insidePopup ? Assert.IsType<DataGrid>(FindVisualChild<DataGrid>(popup.Child)) : root;
-            if (insidePopup) source.Focus();
-            var presentationSource = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(source));
-            System.Windows.Input.KeyEventArgs escape = new(System.Windows.Input.Keyboard.PrimaryDevice, presentationSource,
-                Environment.TickCount, System.Windows.Input.Key.Escape)
-            {
-                RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent
-            };
-            source.RaiseEvent(escape);
-            PumpDispatcher(TimeSpan.FromMilliseconds(100));
-            Assert.True(escape.Handled);
+            Assert.Same(button, popup.PlacementTarget);
+            if (!dashboard) Assert.Equal("−", window.NotificationGlyph.Text);
+        }
+        void AssertClosed()
+        {
+            Layout();
             Assert.False(popup.IsOpen);
             Assert.True(button.IsKeyboardFocused);
-            if (!dashboard) Assert.Equal("＋", button.Content);
+            if (!dashboard) Assert.Equal("＋", window.NotificationGlyph.Text);
+        }
+        try
+        {
+            history.Clear();
+            Open();
+            Assert.True(popup.EmptyNotice.IsVisible);
+            Assert.False(grid.IsVisible);
+            Assert.True(popup.CloseHistory.IsKeyboardFocused);
+            PressKey(root, System.Windows.Input.Key.Escape);
+            AssertClosed();
+
+            for (int i = 0; i < 20; i++) NotificationMessageUtils.CreateMessage(MessageType.INFO, $"Test {i}");
+            NotificationMessageUtils.CreateMessage(MessageType.INFO, new string('A', 112));
+            string text = (string)window.FindResource("YuyukoPushFailed");
+            NotificationMessageUtils.CreateMessage(MessageType.ERROR, text);
+            Open();
+            Assert.True(grid.IsVisible && grid.IsReadOnly && grid.IsKeyboardFocusWithin);
+            Assert.False(popup.EmptyNotice.IsVisible);
+            Assert.Same(history[^1], grid.SelectedItem);
+            Assert.Same(history[^1], grid.CurrentItem);
+            Assert.True(System.Windows.Input.ApplicationCommands.Copy.CanExecute(null, grid));
+            Assert.Equal(text, popup.MessageColumn.OnCopyingCellClipboardContent(grid.SelectedItem));
+            Assert.False(grid.BeginEdit());
+            var row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromItem(history[^1]));
+            var message = Assert.Single(FindVisualChildren<TextBlock>(row), block => block.Text == text);
+            Assert.Equal(TextWrapping.Wrap, message.TextWrapping);
+            Assert.True(row.ActualHeight > grid.MinRowHeight);
+            Assert.InRange(row.TranslatePoint(new Point(0, row.ActualHeight), grid).Y, 0, grid.ActualHeight);
+            Assert.Same(window.FindResource("ErrorBrush"), message.Foreground);
+            if (!dashboard) Assert.Equal(text, window.LatestNotification.Text);
+            SaveControlSnapshot(grid, $"notifications-{language}-{(dashboard ? "dashboard" : "legacy")}.png");
+            SendFocusedKey(System.Windows.Input.Key.Up);
+            Layout();
+            var current = history[^2];
+            Assert.Same(current, grid.SelectedItem);
+            var reading = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromItem(current));
+            double top = reading.TranslatePoint(new Point(), grid).Y;
+            NotificationMessageUtils.CreateMessage(MessageType.INFO, "New arrival");
+            Layout();
+            Assert.Same(current, grid.SelectedItem);
+            Assert.Equal(top, reading.TranslatePoint(new Point(), grid).Y, 1);
+            if (!dashboard) Assert.Equal("New arrival", window.LatestNotification.Text);
+            SendFocusedKey(System.Windows.Input.Key.Down);
+            Layout();
+            Assert.Same(history[^2], grid.SelectedItem);
+            PressKey(grid, System.Windows.Input.Key.Escape);
+            AssertClosed();
+            Open();
+            Assert.Same(history[^1], grid.SelectedItem);
+            popup.CloseHistory.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            AssertClosed();
+        }
+        finally
+        {
+            popup.IsOpen = false;
+            history.Clear();
+            foreach (var entry in previous) history.Add(entry);
         }
     }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Collections;
 using System.ComponentModel;
 using System.Linq;
@@ -45,7 +46,6 @@ namespace ApeRadar
         private bool analysisDrawerOpen;
         private string[] rosterColumnKeys = Array.Empty<string>();
         private bool rosterMirrored;
-        private bool notificationsExpanded;
         private readonly PlayerDetailPopupController<PlayerRosterRowViewModel> detailPopup;
         private readonly IRosterLoadUseCase rosterLoadUseCase;
         private readonly IRosterHistoryCaptureService rosterHistoryCaptureService;
@@ -279,7 +279,11 @@ namespace ApeRadar
             DashboardView.DataContext = dashboard;
             PropertyChangedEventManager.AddHandler(Properties.Settings.Default, PlayerNamesVisibilityChanged,
                 nameof(Properties.Settings.PlayerNamesVisibility));
-            NotificationMessageUtils.NotificationMessageCollection.CollectionChanged += NotificationsChanged;
+            if (!useDashboardInterface)
+            {
+                BtnToggleNotifications.DataContext = NotificationMessageUtils.NotificationMessageCollection.LastOrDefault();
+                NotificationMessageUtils.NotificationMessageCollection.CollectionChanged += NotificationsChanged;
+            }
             DashboardView.RefreshRequested += (_, _) => BtnRefresh_Click(DashboardView, new RoutedEventArgs());
             DashboardView.RecoveryRequested += RecoverRoster;
             DashboardView.OpenReplayRequested += (_, _) => BtnOpen_Click(DashboardView, new RoutedEventArgs());
@@ -455,8 +459,7 @@ namespace ApeRadar
             }
             if (NotificationPopup.IsOpen)
             {
-                NotificationPopup.IsOpen = false;
-                BtnToggleNotifications.Focus();
+                NotificationPopup.Dismiss();
                 e.Handled = true;
             }
             else if (PlayerDetailPopup.IsOpen)
@@ -553,21 +556,15 @@ namespace ApeRadar
 
         private void ClosePlayerDetail() => detailPopup.Close();
 
-        private void BtnToggleNotifications_Click(object sender, RoutedEventArgs e)
-        {
-            notificationsExpanded = !notificationsExpanded;
-            NotificationPopup.IsOpen = notificationsExpanded;
-            BtnToggleNotifications.Content = notificationsExpanded ? "−" : "＋";
-            BtnToggleNotifications.ToolTip = FindResource(notificationsExpanded ? "NotificationCollapse" : "NotificationExpand");
-            if (DataGridNotificationHistory.Items.Count > 0)
-                DataGridNotificationHistory.ScrollIntoView(DataGridNotificationHistory.Items[^1]);
-        }
+        private void NotificationsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+            BtnToggleNotifications.DataContext = NotificationMessageUtils.NotificationMessageCollection.LastOrDefault();
 
-        private void NotificationPopup_Closed(object? sender, EventArgs e)
+        private void BtnToggleNotifications_Click(object sender, RoutedEventArgs e) => NotificationPopup.Toggle(BtnToggleNotifications);
+
+        private void NotificationPopup_Changed(object? sender, EventArgs e)
         {
-            notificationsExpanded = false;
-            BtnToggleNotifications.Content = "＋";
-            BtnToggleNotifications.ToolTip = FindResource("NotificationExpand");
+            NotificationGlyph.Text = NotificationPopup.IsOpen ? "−" : "＋";
+            BtnToggleNotifications.SetResourceReference(ToolTipProperty, NotificationPopup.IsOpen ? "NotificationCollapse" : "NotificationExpand");
         }
 
         private void BtnMore_Click(object sender, RoutedEventArgs e)

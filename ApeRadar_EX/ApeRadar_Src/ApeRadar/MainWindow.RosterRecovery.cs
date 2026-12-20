@@ -4,7 +4,6 @@ using ApeRadar.Services;
 using ApeRadar.Utils;
 using ApeRadar.ViewModels;
 using System;
-using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -16,12 +15,6 @@ namespace ApeRadar;
 partial class MainWindow
 {
     private Player? retryPlayer;
-
-    private void NotificationsChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        if (e.NewItems is { Count: > 0 } && DataGridNotificationMessages.IsVisible)
-            DataGridNotificationMessages.ScrollIntoView(e.NewItems[0]);
-    }
 
     private void RecoverySettings_Click(object sender, RoutedEventArgs e) => OpenSettings(RosterStatus.Destination);
     private void RecoverRoster_Click(object sender, RoutedEventArgs e) => RecoverRoster();

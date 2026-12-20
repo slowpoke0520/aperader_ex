@@ -22,7 +22,6 @@
         <cvt:BattleDataAvailabilityConverter x:Key="CvtBattleData"/>
         <cvt:LabelGamePathIsSetContentConverter x:Key="CvtGamePathIsSetText"/>
         <cvt:LabelGamePathIsSetColorConverter x:Key="CvtGamePathIsSetColor"/>
-        <cvt:NotificationMessageColorConverter x:Key="CvtNotificationMessageColor"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         
         <DataTemplate x:Key="RosterPlayerHeaderTemplate">
@@ -280,30 +279,33 @@
                     <TextBlock Text="PR" VerticalAlignment="Center"/><TextBlock x:Name="TxtMainSessionPr" Text="-" FontWeight="SemiBold" VerticalAlignment="Center" Margin="3,0,0,0"/>
                 </WrapPanel>
                 </Button>
-                <Grid Margin="0,0,6,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Button x:Name="BtnToggleNotifications" Grid.Column="0" Content="＋" Width="32" Height="32" Padding="0" Margin="0" Click="BtnToggleNotifications_Click" ToolTip="{DynamicResource NotificationExpand}"/>
-                    <DataGrid x:Name="DataGridNotificationMessages" Grid.Column="1" Height="32" HeadersVisibility="None" RowHeight="28" Margin="5,0,0,0" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single" ItemsSource="{Binding Source={x:Static utils:NotificationMessageUtils.NotificationMessageCollection}}" CanUserReorderColumns="False" CanUserSortColumns="False" VerticalScrollBarVisibility="Hidden">
-                        <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="66"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}" FontSize="10" Foreground="{Binding Type, Converter={StaticResource CvtNotificationMessageColor}}" Margin="4,0"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="*" MinWidth="150"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Message}" FontSize="11" Foreground="{Binding Type, Converter={StaticResource CvtNotificationMessageColor}}" Margin="4,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
+                <Button x:Name="BtnToggleNotifications" Height="32" Margin="0,0,6,0" Padding="8,0" HorizontalContentAlignment="Stretch"
+                        AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+                        ToolTip="{DynamicResource NotificationExpand}" AutomationProperties.HelpText="{Binding Message}" DataContext="{x:Null}" Click="BtnToggleNotifications_Click">
+                    <DockPanel>
+                        <TextBlock x:Name="NotificationGlyph" Text="＋" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}" Foreground="{StaticResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center" FontSize="11" Margin="0,0,8,0" Typography.NumeralAlignment="Tabular"/>
+                        <TextBlock x:Name="LatestNotification" VerticalAlignment="Center" ToolTip="{Binding Message}"
+                                   FontSize="12" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource NotificationText}">
+                                    <Setter Property="Text" Value="{Binding Message}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                            <Setter Property="Text" Value="{DynamicResource NotificationTitle}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                </Button>
             </DockPanel>
         </Border>
 
-        <Popup x:Name="NotificationPopup" PlacementTarget="{Binding ElementName=BtnToggleNotifications}" Placement="Top" StaysOpen="False" AllowsTransparency="True" Closed="NotificationPopup_Closed">
-            <Grid Style="{StaticResource PageContent}"><Border Width="560" Height="150" Style="{StaticResource SurfaceCardStyle}" Padding="6" Margin="0,0,0,5" PreviewKeyDown="MainWindowGrid_PreviewKeyDown">
-                <Border.Effect><DropShadowEffect Color="#29415F" BlurRadius="14" ShadowDepth="2" Opacity="0.20"/></Border.Effect>
-                <DataGrid x:Name="DataGridNotificationHistory" HeadersVisibility="Column" RowHeight="27" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" ItemsSource="{Binding Source={x:Static utils:NotificationMessageUtils.NotificationMessageCollection}}">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="{DynamicResource DataGridHeaderTime}" Binding="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}" Width="78"/>
-                        <DataGridTextColumn Header="{DynamicResource DataGridHeaderMessage}" Binding="{Binding Message}" Width="*" MinWidth="360"/>
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Border></Grid>
-        </Popup>
+        <controls:NotificationHistoryPopup x:Name="NotificationPopup" Placement="Top"
+                                           Opened="NotificationPopup_Changed" Closed="NotificationPopup_Changed"/>
 
         <Popup x:Name="PlayerDetailPopup" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
             <Border x:Name="PlayerDetailCardBorder" Width="560" MaxWidth="560" MaxHeight="720" Style="{StaticResource SurfaceCardStyle}" Padding="10" Margin="6">
