@@ -588,6 +588,10 @@
     <system:String x:Key="ShipTypeCruiser">Cruiser</system:String>
     <system:String x:Key="ShipTypeDestroyer">Destroyer</system:String>
     <system:String x:Key="ShipTypeSubmarine">Submarine</system:String>
+    <system:String x:Key="NotificationTitle">Notification history</system:String>
+    <system:String x:Key="NotificationKeys">↑ ↓ Select a message    Ctrl+C Copy</system:String>
+    <system:String x:Key="NotificationClose">Close (Esc)</system:String>
+    <system:String x:Key="NotificationEmpty">No notifications yet. Messages will appear here when you refresh or load a battle.</system:String>
     <system:String x:Key="NotificationExpand">Expand notifications</system:String>
     <system:String x:Key="NotificationCollapse">Collapse notifications</system:String>
     <system:String x:Key="TierStatsTitle">Tier performance</system:String>

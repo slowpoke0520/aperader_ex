@@ -588,6 +588,10 @@
     <system:String x:Key="ShipTypeCruiser">巡洋舰</system:String>
     <system:String x:Key="ShipTypeDestroyer">驱逐舰</system:String>
     <system:String x:Key="ShipTypeSubmarine">潜艇</system:String>
+    <system:String x:Key="NotificationTitle">通知历史</system:String>
+    <system:String x:Key="NotificationKeys">↑ ↓ 选择消息　Ctrl+C 复制</system:String>
+    <system:String x:Key="NotificationClose">关闭 (Esc)</system:String>
+    <system:String x:Key="NotificationEmpty">暂无通知。刷新或读取对局后，相关消息会显示在这里。</system:String>
     <system:String x:Key="NotificationExpand">展开通知</system:String>
     <system:String x:Key="NotificationCollapse">收起通知</system:String>
     <system:String x:Key="TierStatsTitle">层级战绩</system:String>

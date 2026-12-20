@@ -171,7 +171,10 @@ public sealed partial class HistoryWindowSmokeTests
                 AssertElementsDoNotOverlap(window, view.RecoveryReason, view.RecoveryLogs, 800, 500);
                 Click(view.RecoveryLogs);
                 Assert.True(view.NotificationPopup.IsOpen);
-                Click(view.RecoveryLogs);
+                Assert.Same(view.RecoveryLogs, view.NotificationPopup.PlacementTarget);
+                PressKey(view.NotificationPopup.Messages, System.Windows.Input.Key.Escape);
+                Assert.False(view.NotificationPopup.IsOpen);
+                Assert.True(view.RecoveryLogs.IsKeyboardFocused);
             }
             SaveWindowSnapshot(window, $"roster-{style}-{language}-timeout.png");
 
