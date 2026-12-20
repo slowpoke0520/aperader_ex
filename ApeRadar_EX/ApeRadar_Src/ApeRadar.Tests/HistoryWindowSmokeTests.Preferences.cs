@@ -253,6 +253,11 @@ public sealed partial class HistoryWindowSmokeTests
                     Assert.Equal(window.FindResource("RosterStatusComplete"), window.RosterStatus.Text);
                     if (dashboard)
                     {
+                        foreach (var team in new[] { view.AlliesGrid, view.EnemiesGrid })
+                        {
+                            Assert.Equal(window.FindResource("DashboardColumnPlayer"), team.Columns[0].Header);
+                            Assert.Equal(window.FindResource("DashboardColumnCurrentShip"), team.Columns[2].Header);
+                        }
                         Assert.Equal(window.FindResource("DashboardModeRandom"), window.Dashboard.Metadata.Mode);
                         string expected = locale == "ZH_CN" ? "无尽之海" : "Ocean";
                         Assert.Equal(expected, window.Dashboard.Metadata.MapName);

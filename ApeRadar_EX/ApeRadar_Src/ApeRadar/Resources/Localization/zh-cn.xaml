@@ -875,6 +875,8 @@
     <system:String x:Key="DashboardFilterMarked">标记</system:String>
     <system:String x:Key="DashboardFilterLowSample">低样本</system:String>
     <system:String x:Key="DashboardFilterAnomaly">异常</system:String>
+    <system:String x:Key="DashboardFilterMarkedTip">包括你特别关注或加了星标的玩家。仅有备注的玩家不计入。</system:String>
+    <system:String x:Key="DashboardFilterAnomalyTip">包括战绩隐藏、查询失败、胜率或 PR 缺失，以及高低等级战绩差异明显的玩家。</system:String>
     <system:String x:Key="DashboardNoTeam">本场未提供这支队伍的名单。</system:String>
     <system:String x:Key="DashboardNoMarked">这支队伍没有已标记的玩家。</system:String>
     <system:String x:Key="DashboardNoLowSample">没查到单船场次少于 20 场的玩家。</system:String>
