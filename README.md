@@ -349,7 +349,7 @@ dotnet test $tests -c Release --filter "FullyQualifiedName~HistoryWindow_Constru
 
 `--environment` 只对本次测试生效。可以把 `settings` 换成 `dashboard`（新版主窗口）、`legacy`（旧版主窗口）、`roster`（名单交互与重试）、`details`（玩家详情）、`history`（对局历史）、`encounters`（常遇玩家）或 `notes`（备注）。需要截图时可设置 `APERADAR_UI_SNAPSHOT_DIR`。
 
-合并请求会触发一次 Windows `test`，新提交会取消同一请求中仍在运行的旧检查。只改 Markdown 时检查差异。其他改动运行快速测试（`--filter "Category!=Extended"`）并离线启动新旧主窗口。整套窗口交互和万条历史记录测试归入 `Extended`。
+合并请求会触发一次 Windows `test`，新提交会取消同一请求中仍在运行的旧检查。只改 Markdown 时检查差异。其他改动用 `--filter "Category=Smoke"` 检查对局读取、名单加载、主面板展示、玩家菜单、历史分页和设置保存，并离线启动新旧主窗口。具体功能的测试仍按本次改动在本地选取。
 
 整批高风险改动完成后，用 `dotnet test ApeRadar_EX/ApeRadar_Src/ApeRadar.sln -c Release --environment APERADAR_UI_SCOPE=all` 运行全量测试。打包脚本保留全量验证。
 

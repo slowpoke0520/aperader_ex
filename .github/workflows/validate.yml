@@ -39,7 +39,7 @@ jobs:
       - name: Run fast tests
         if: steps.changes.outputs.docs != 'true'
         shell: pwsh
-        run: dotnet test ApeRadar_EX/ApeRadar_Src/ApeRadar.sln -c Release --filter "Category!=Extended"
+        run: dotnet test ApeRadar_EX/ApeRadar_Src/ApeRadar.sln -c Release --filter "Category=Smoke" -- RunConfiguration.TreatNoTestsAsError=true
 
       - name: Verify offline startup of both interfaces
         if: steps.changes.outputs.docs != 'true'

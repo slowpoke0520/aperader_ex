@@ -15,7 +15,7 @@ namespace ApeRadar.Tests;
 
 public sealed partial class HistoryWindowSmokeTests
 {
-    [Fact, Trait("Category", "Extended")]
+    [Fact]
     public void HistoryWindow_ConstructsWithApplicationResources()
     {
         string scope = Environment.GetEnvironmentVariable("APERADAR_UI_SCOPE")?.Trim().ToLowerInvariant()

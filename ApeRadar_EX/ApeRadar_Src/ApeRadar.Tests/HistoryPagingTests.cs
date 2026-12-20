@@ -6,6 +6,7 @@ using Xunit.Abstractions;
 
 namespace ApeRadar.Tests;
 
+[Trait("Category", "Smoke")]
 public sealed class HistoryPagingTests(ITestOutputHelper output)
 {
     [Fact]

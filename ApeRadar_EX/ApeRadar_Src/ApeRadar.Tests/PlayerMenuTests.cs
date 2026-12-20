@@ -4,6 +4,7 @@ using Xunit;
 
 namespace ApeRadar.Tests;
 
+[Trait("Category", "Smoke")]
 public class PlayerMenuTests
 {
     [Theory]

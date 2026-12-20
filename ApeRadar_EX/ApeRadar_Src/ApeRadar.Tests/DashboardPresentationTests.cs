@@ -6,6 +6,7 @@ using Xunit;
 
 namespace ApeRadar.Tests;
 
+[Trait("Category", "Smoke")]
 public sealed class DashboardPresentationTests
 {
     [Theory]
