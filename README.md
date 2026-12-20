@@ -335,6 +335,22 @@ ApeRadar_EX/ApeRadar_Src/ApeRadar/bin/Release/net8.0-windows/win-x64/
 
 ### 本地验收
 
-从仓库根目录运行 `dotnet test ApeRadar_EX/ApeRadar_Src/ApeRadar.Tests/ApeRadar.Tests.csproj -c Release --no-restore`。设置 `APERADAR_UI_SNAPSHOT_DIR` 可输出实际 WPF 回归截图；测试覆盖中英文、常见窗口尺寸、100%–200% 布局缩放、部分数据和完整数字。
+日常改动只选相关检查。从仓库根目录打开 PowerShell，以设置功能为例，保存逻辑和窗口交互可以分开验证。
+
+```powershell
+$tests = 'ApeRadar_EX/ApeRadar_Src/ApeRadar.Tests/ApeRadar.Tests.csproj'
+
+# 设置保存与取消
+dotnet test $tests -c Release --filter "FullyQualifiedName~SettingsDraftTests"
+
+# 只检查中英文设置窗口
+dotnet test $tests -c Release --filter "FullyQualifiedName~HistoryWindow_ConstructsWithApplicationResources" --environment APERADAR_UI_SCOPE=settings
+```
+
+`--environment` 只对本次测试生效。可以把 `settings` 换成 `dashboard`（新版主窗口）、`legacy`（旧版主窗口）、`roster`（名单交互与重试）、`details`（玩家详情）、`history`（对局历史）、`encounters`（常遇玩家）或 `notes`（备注）。需要截图时可设置 `APERADAR_UI_SNAPSHOT_DIR`。
+
+合并请求会触发一次 Windows `test`，新提交会取消同一请求中仍在运行的旧检查。只改 Markdown 时检查差异。其他改动运行快速测试（`--filter "Category!=Extended"`）并离线启动新旧主窗口。整套窗口交互和万条历史记录测试归入 `Extended`。
+
+整批高风险改动完成后，用 `dotnet test ApeRadar_EX/ApeRadar_Src/ApeRadar.sln -c Release --environment APERADAR_UI_SCOPE=all` 运行全量测试。打包脚本保留全量验证。
 
 发布后的 `ApeRadar.exe --verify-startup` 会离线加载共享主题和必需 JSON，创建并渲染新旧主窗口，向程序目录写入 `startup-verification.json` 和两张截图，然后返回退出码。此模式使用现有的 UI 检查路径，不迁移设置、导入真实录像或请求在线数据。正式打包继续使用 `Publish-Release.ps1`。

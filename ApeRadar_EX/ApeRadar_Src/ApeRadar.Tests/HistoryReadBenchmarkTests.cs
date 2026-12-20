@@ -8,7 +8,7 @@ namespace ApeRadar.Tests;
 
 public sealed class HistoryReadBenchmarkTests(ITestOutputHelper output)
 {
-    [Fact]
+    [Fact, Trait("Category", "Extended")]
     public async Task SqliteCountAndPages_MatchFiltersOnTenThousandRecords()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"ApeRadar.ReadBenchmark.{Guid.NewGuid():N}");

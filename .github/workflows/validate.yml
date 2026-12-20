@@ -1,10 +1,11 @@
 name: Validate Windows build
 
 on:
-  push:
-    branches:
-      - "codex/**"
   pull_request:
+
+concurrency:
+  group: validate-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -14,11 +15,37 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+
+      # Keep the required test check present even on documentation-only PRs.
+      - name: Check the PR diff
+        id: changes
+        shell: pwsh
+        run: |
+          git -c core.whitespace=cr-at-eol diff --check HEAD^1 HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $files = git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($files -and !($files -notmatch '\.md$')) {
+            'docs=true' >> $env:GITHUB_OUTPUT
+          }
 
       - uses: actions/setup-dotnet@v5
+        if: steps.changes.outputs.docs != 'true'
         with:
           dotnet-version: 8.0.x
 
-      - name: Run release tests
+      - name: Run fast tests
+        if: steps.changes.outputs.docs != 'true'
         shell: pwsh
-        run: dotnet test ApeRadar_EX/ApeRadar_Src/ApeRadar.sln -c Release
+        run: dotnet test ApeRadar_EX/ApeRadar_Src/ApeRadar.sln -c Release --filter "Category!=Extended"
+
+      - name: Verify offline startup of both interfaces
+        if: steps.changes.outputs.docs != 'true'
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path 'ApeRadar_EX/ApeRadar_Src/ApeRadar/bin/Release/net8.0-windows/win-x64/ApeRadar.exe'
+          $app = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList '--verify-startup' -WindowStyle Hidden -Wait -PassThru
+          exit $app.ExitCode
