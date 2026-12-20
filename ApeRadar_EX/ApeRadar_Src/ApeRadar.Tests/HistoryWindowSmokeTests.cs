@@ -18,6 +18,8 @@ public sealed partial class HistoryWindowSmokeTests
     [Fact]
     public void HistoryWindow_ConstructsWithApplicationResources()
     {
+        string scope = Environment.GetEnvironmentVariable("APERADAR_UI_SCOPE")?.Trim().ToLowerInvariant()
+            ?? (Environment.GetEnvironmentVariable("APERADAR_HISTORY_LAYOUT_ONLY") == "1" ? "history" : "all");
         Exception? error = null;
         string progress = "starting";
         Thread thread = new(() =>
@@ -46,36 +48,36 @@ public sealed partial class HistoryWindowSmokeTests
                         {
                             Source = new Uri("/ApeRadar;component/Resources/Styles/ModernLight.xaml", UriKind.Relative)
                         });
-                    // Opt-in isolation for history layout checks. Normal test runs keep every
-                        // main-window, dashboard and real-pointer regression below.
-                        if (Environment.GetEnvironmentVariable("APERADAR_HISTORY_LAYOUT_ONLY") == "1")
+                        // A single WPF Application owns all windows in this test process.
+                        bool matched = false;
+                        void Check(string area, Action run)
                         {
-                            progress = $"{language}: history-only layout";
-                            ValidateHistoryWindowLayout(language);
-                            continue;
+                            if (scope != "all" && scope != area) return;
+                            matched = true;
+                            progress = $"{language}: {area}";
+                            run();
                         }
-                        progress = $"{language}: roster recovery";
-                        ValidateRosterRecovery(language, historyServices);
-                        progress = $"{language}: player encounters";
-                        ValidateEncounterWindow(language);
-                        if (Environment.GetEnvironmentVariable("APERADAR_ENCOUNTER_PREVIEW_DB") is { Length: > 0 } db)
-                            ValidateEncounterWindow(language, db);
-                        ValidateShipTypePresentation(language);
-                        progress = $"{language}: player detail numbers";
-                        PlayerDetailCardLayoutAssertions.Verify(language);
-                        progress = $"{language}: history window";
-                        ValidateHistoryWindowLayout(language);
-                        ValidateRealHistoryCopyIfRequested(language);
-                        progress = $"{language}: note tag layouts";
-                        NoteTagsLayoutAssertions.Verify(language, historyServices);
-                        progress = $"{language}: main window";
-                        ValidateMainWindowLayout(language, historyServices);
-                        progress = $"{language}: dashboard window";
-                        ValidateDashboardWindowLayout(language, historyServices);
-                        progress = $"{language}: config window";
-                        ValidateConfigWindowLayout(language);
-                        progress = $"{language}: note editor";
-                        ValidateNoteEditor(language);
+
+                        Check("roster", () => ValidateRosterRecovery(language, historyServices));
+                        Check("encounters", () =>
+                        {
+                            ValidateEncounterWindow(language);
+                            if (Environment.GetEnvironmentVariable("APERADAR_ENCOUNTER_PREVIEW_DB") is { Length: > 0 } db)
+                                ValidateEncounterWindow(language, db);
+                        });
+                        Check("details", () =>
+                        {
+                            ValidateShipTypePresentation(language);
+                            PlayerDetailCardLayoutAssertions.Verify(language);
+                        });
+                        Check("history", () => ValidateHistoryWindowLayout(language));
+                        if (scope == "all") ValidateRealHistoryCopyIfRequested(language);
+                        Check("notes", () => NoteTagsLayoutAssertions.Verify(language, historyServices));
+                        Check("legacy", () => ValidateMainWindowLayout(language, historyServices));
+                        Check("dashboard", () => ValidateDashboardWindowLayout(language, historyServices));
+                        Check("settings", () => ValidateConfigWindowLayout(language));
+                        Check("notes", () => ValidateNoteEditor(language));
+                        if (!matched) throw new ArgumentException($"Unknown APERADAR_UI_SCOPE '{scope}'.");
                     }
                 }
                 finally { historyServices.DisposeAsync().AsTask().GetAwaiter().GetResult(); }

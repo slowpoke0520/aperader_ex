@@ -77,7 +77,7 @@ if ($settingsVersion -ne $Version -or $configVersion -ne $Version) {
     throw 'Version synchronization failed'
 }
 
-dotnet test $solutionFile --configuration Release
+dotnet test $solutionFile --configuration Release --environment APERADAR_UI_SCOPE=all
 if ($LASTEXITCODE -ne 0) { throw 'dotnet test failed' }
 
 if (Test-Path -LiteralPath $publishDir) {

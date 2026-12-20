@@ -10,6 +10,7 @@ using Xunit;
 
 namespace ApeRadar.Tests;
 
+[Trait("Category", "Smoke")]
 public sealed class ExternalBehaviorContractTests : IDisposable
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), $"ApeRadar.ContractTests.{Guid.NewGuid():N}");
