@@ -502,7 +502,8 @@
 
     <system:String x:Key="ToolTipAPIType">Vortex 支持全部服务器。国服、俄服会自动使用 Vortex 查询战绩。</system:String>
 
-    <system:String x:Key="PushDataExplanation">开启后，每场对局的双方玩家名、账号 ID、公会、舰船、服务器及对局时间等会发送给 Yuyuko 服务，用于跨设备查看。</system:String>
+    <system:String x:Key="YuyukoPushFailed">未能确认 Yuyuko 收到名单，不会自动重发。本地战绩不受影响。可在“设置 → 高级”关闭推送。</system:String>
+    <system:String x:Key="PushDataExplanation">默认关闭。开启后，每次加载会发送双方原始昵称、账号 ID、军团 ID 和标签、舰船、服务器、阵营、战绩隐私状态及对局模式和时间。隐藏昵称仅影响本机，备注和标记不会上传。</system:String>
 
     <ToolTip x:Key="ToolTipDebugMode">
         <TextBlock>
@@ -603,7 +604,7 @@
     <system:String x:Key="ChkBoxExcludeYourself">名单和人数中排除自己</system:String>
     <system:String x:Key="ChkBoxUnlockOutputTextbox">解锁输出文本框</system:String>
     <system:String x:Key="ChkBoxAutoCopyOutputTextToClipboard">自动复制输出文本到剪贴板</system:String>
-    <system:String x:Key="ChkBoxEnableYuyukoAPIPush">启用Yuyuko API推送服务（测试版）</system:String>
+    <system:String x:Key="ChkBoxEnableYuyukoAPIPush">向 Yuyuko API 推送对局名单（测试版）</system:String>
     <system:String x:Key="ChkBoxEnableDebugMode">启用调试模式</system:String>
 
     <system:String x:Key="NotificationMessageRetrivingData">正在从服务器获取数据，请稍候…</system:String>

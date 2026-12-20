@@ -502,7 +502,8 @@
 
     <system:String x:Key="ToolTipAPIType">Vortex works on all servers. CN and RU use Vortex automatically.</system:String>
 
-    <system:String x:Key="PushDataExplanation">Send both teams’ names, account IDs, clans, ships, servers and battle time to Yuyuko after each battle loads for viewing on other devices.</system:String>
+    <system:String x:Key="YuyukoPushFailed">Yuyuko delivery was not confirmed. No automatic retry. Local results are unaffected. You can turn off sharing in Settings → Advanced.</system:String>
+    <system:String x:Key="PushDataExplanation">Off by default. Each load sends both teams’ original names, account IDs, clan IDs and tags, ships, servers, sides, profile privacy, battle type and time. Hiding names only changes the local display. Notes and personal markers are excluded.</system:String>
 
     <ToolTip x:Key="ToolTipDebugMode">
         <TextBlock>
@@ -603,7 +604,7 @@
     <system:String x:Key="ChkBoxExcludeYourself">Exclude me from lists and counts</system:String>
     <system:String x:Key="ChkBoxUnlockOutputTextbox">Unlock Output Textbox</system:String>
     <system:String x:Key="ChkBoxAutoCopyOutputTextToClipboard">Auto Copy Output Text to Clipboard</system:String>
-    <system:String x:Key="ChkBoxEnableYuyukoAPIPush">Enable Yuyuko API Push Service (Beta)</system:String>
+    <system:String x:Key="ChkBoxEnableYuyukoAPIPush">Send battle rosters to the Yuyuko API (beta)</system:String>
     <system:String x:Key="ChkBoxEnableDebugMode">Enable Debug Mode</system:String>
 
     <system:String x:Key="NotificationMessageRetrivingData">Retriving data from server, please wait...</system:String>

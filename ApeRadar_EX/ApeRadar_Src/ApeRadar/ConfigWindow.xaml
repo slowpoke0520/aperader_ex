@@ -823,7 +823,8 @@
                             </Grid>
                             <Grid Grid.Row="4">
                                 <StackPanel>
-                                    <CheckBox x:Name="ChkBoxEnableYuyukoAPIPush" Content="{DynamicResource ChkBoxEnableYuyukoAPIPush}" Margin="5,4,5,2"/>
+                                    <CheckBox x:Name="ChkBoxEnableYuyukoAPIPush" Content="{DynamicResource ChkBoxEnableYuyukoAPIPush}"
+                                              AutomationProperties.HelpText="{DynamicResource PushDataExplanation}" Margin="5,4,5,2"/>
                                     <TextBlock Text="{DynamicResource PushDataExplanation}" Margin="26,0,6,8" MaxWidth="440" HorizontalAlignment="Left" FontSize="12"
                                                Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>

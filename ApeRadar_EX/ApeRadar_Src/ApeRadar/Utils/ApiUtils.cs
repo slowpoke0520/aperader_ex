@@ -1,8 +1,10 @@
 using ApeRadar.Models;
 using ApeRadar.Services;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Threading;
@@ -382,16 +384,38 @@ namespace ApeRadar.Utils
             TierPerformanceUtils.ApplyTo(player, byTier);
         }
 
-        public async static void YuyukoApiPushBattlefieldInfo(Battlefield battlefield)
+        internal static async Task<bool> TryPushYuyukoAsync(Battlefield battlefield,
+            Func<string, string, string, CancellationToken, Task> post)
         {
-            string pushStr = battlefield.GetBattlefieldInfoStrForYuyukoApiPush();
+            if (battlefield.Allies.Count == 0 && battlefield.Enemies.Count == 0) return false;
+
             try
             {
-                await NetworkUtils.HttpPost("https://dev-proxy.wows.shinoaki.com:7700/upload/wows/game/player", pushStr, "application/json");
+                // Only send the fields in the upload contract. Player also holds private notes and markers.
+                var payload = new
+                {
+                    battleType = battlefield.BattleType,
+                    time = battlefield.BattleStartTime.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
+                    infoList = battlefield.Allies.Concat(battlefield.Enemies).Select(p => new
+                    {
+                        server = ServerExt.GetNameByServer(p.Server).ToLowerInvariant(),
+                        accountId = long.Parse(p.ID, CultureInfo.InvariantCulture),
+                        userName = p.Name,
+                        shipId = long.Parse(p.ShipID, CultureInfo.InvariantCulture),
+                        hidden = p.IsHidden,
+                        clanId = long.Parse(p.ClanID, CultureInfo.InvariantCulture),
+                        tag = p.ClanTag,
+                        relation = int.Parse(p.Relation, CultureInfo.InvariantCulture)
+                    })
+                };
+                await post("https://dev-proxy.wows.shinoaki.com:7700/upload/wows/game/player",
+                    JsonConvert.SerializeObject(payload), "application/json", CancellationToken.None).ConfigureAwait(false);
+                return true;
             }
-            catch
+            catch (Exception)
             {
-
+                // A malformed record or a failed upload must not interrupt the local roster or expose the response.
+                return false;
             }
         }
     }
