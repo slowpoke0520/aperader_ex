@@ -182,11 +182,6 @@ namespace ApeRadar.Models
             this.WatchStatus = WatchStatus;
         }
 
-        public string GetPlayerInfoStrForYuyukoApiPush()
-        {
-            return $@"{{""server"": ""{ServerExt.GetNameByServer(Server).ToLower()}"", ""accountId"": {ID}, ""userName"": ""{Name}"", ""shipId"": {ShipID}, ""hidden"": {IsHidden.ToString().ToLower()}, ""clanId"": {ClanID}, ""tag"": ""{ClanTag}"", ""relation"": {Relation}}}";
-        }
-
         //copy statistics only, keep watchlist status / note / identity untouched
         public void CopyFrom(Player other)
         {

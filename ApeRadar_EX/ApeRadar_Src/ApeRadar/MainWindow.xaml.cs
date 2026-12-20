@@ -629,9 +629,6 @@ namespace ApeRadar
                         NotificationMessageUtils.CreateMessage(MessageType.INFO, $"{FindResource("NotificationMessageNoteEncountered") as string}{TextUtils.DisplayIdentity(player.Name, Properties.Settings.Default.PlayerNamesVisibility)}{FindResource("NotificationMessageNoteEncounteredMiddle") as string}{player.Note}");
                 }
 
-                if (runtimeEnabled && Properties.Settings.Default.YuyukoAPIPushEnabled)
-                    ApiUtils.YuyukoApiPushBattlefieldInfo(battlefield);
-
                 SetWatchAvailability(!execution.WatchListUnavailable);
                 string output = ApplyBattlefieldToUI(battlefield, loadCompleted: true);
                 if (writeClipboard != null && !forceRefresh && execution.BattleId != currentBattleID &&
@@ -642,6 +639,7 @@ namespace ApeRadar
                 {
                     statsCache.Save();
                     if (execution.HistoryCapture != null) _ = CaptureHistoryAsync(execution.HistoryCapture);
+                    _ = PushRosterAsync(battlefield, NetworkUtils.HttpPost);
                 }
                 currentBattleID = execution.BattleId;
                 currentBattleStartTime = execution.BattleStartTime;
@@ -674,6 +672,17 @@ namespace ApeRadar
             {
                 if (uiGeneration == Interlocked.Read(ref rosterUiGeneration)) SetRosterInputEnabled(true);
             }
+        }
+
+        internal async Task PushRosterAsync(Battlefield battlefield, Func<string, string, string, CancellationToken, Task> post)
+        {
+            if (!Properties.Settings.Default.YuyukoAPIPushEnabled ||
+                (battlefield.Allies.Count == 0 && battlefield.Enemies.Count == 0)) return;
+
+            long generation = Interlocked.Read(ref rosterUiGeneration);
+            if (await ApiUtils.TryPushYuyukoAsync(battlefield, post)) return;
+            if (generation != Interlocked.Read(ref rosterUiGeneration) || !Properties.Settings.Default.YuyukoAPIPushEnabled) return;
+            NotificationMessageUtils.CreateMessage(MessageType.ERROR, FindResource("YuyukoPushFailed") as string);
         }
 
         private void SetRosterInputEnabled(bool enabled)

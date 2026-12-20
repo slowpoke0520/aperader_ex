@@ -223,7 +223,43 @@ public sealed partial class HistoryWindowSmokeTests
             row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(0));
             Click(Assert.Single(FindVisualChildren<Button>(row), b => b.Name == "OpenPlayerDetail"));
             Click(card.RetryPlayerButton);
-            Load("next.wowsreplay");
+            var beforeSwitch = Assert.IsType<Battlefield>(window.DataContext);
+            var preferences = Properties.Settings.Default;
+            bool wasEnabled = preferences.YuyukoAPIPushEnabled;
+            try
+            {
+                int sent = 0;
+                var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                Task Send(string url, string body, string type, CancellationToken token)
+                {
+                    sent++;
+                    return pending.Task;
+                }
+                preferences.YuyukoAPIPushEnabled = false;
+                Assert.True(window.PushRosterAsync(beforeSwitch, Send).IsCompletedSuccessfully);
+                preferences.YuyukoAPIPushEnabled = true;
+                Assert.True(window.PushRosterAsync(new Battlefield([], []), Send).IsCompletedSuccessfully);
+                Assert.Equal(0, sent);
+
+                Task upload = window.PushRosterAsync(beforeSwitch, Send);
+                Assert.Equal(1, sent);
+                Assert.False(upload.IsCompleted);
+                Load("next.wowsreplay");
+                int count = messages.Count;
+                pending.SetException(new TimeoutException("private server response"));
+                Wait(() => upload.IsCompleted);
+                Assert.True(upload.IsCompletedSuccessfully);
+                Assert.Equal(count, messages.Count);
+
+                var current = Assert.IsType<Battlefield>(window.DataContext);
+                Task failed = window.PushRosterAsync(current, Send);
+                Wait(() => failed.IsCompleted);
+                Assert.True(failed.IsCompletedSuccessfully);
+                Assert.Equal(count + 1, messages.Count);
+                Assert.Equal(window.FindResource("YuyukoPushFailed"), messages[^1].Message);
+                Assert.Same(current, window.DataContext);
+            }
+            finally { preferences.YuyukoAPIPushEnabled = wasEnabled; }
             late.SetResult(new BattleRosterLoadResult([], APIType.VORTEX, 0, [ApiFailureKind.Network]));
             Layout();
             Assert.Equal(RosterLoadState.Complete, status.State);

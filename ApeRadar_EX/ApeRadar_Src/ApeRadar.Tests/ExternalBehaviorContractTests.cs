@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using ApeRadar.Models;
@@ -14,6 +15,109 @@ public sealed class ExternalBehaviorContractTests : IDisposable
     private readonly string root = Path.Combine(Path.GetTempPath(), $"ApeRadar.ContractTests.{Guid.NewGuid():N}");
 
     public ExternalBehaviorContractTests() => Directory.CreateDirectory(root);
+
+    [Fact]
+    public async Task YuyukoSendsOnlyRosterFieldsAndPreservesNamesAcrossCultures()
+    {
+        var ally = new Player("舰长\"\\\n🌊", Server.ASIA, "0", "4285000012")
+        {
+            ID = "3123456789", ClanID = "6123456789", ClanTag = "[\"\\]", IsHidden = true,
+            Note = "private note", IsCustomMarked = true, WatchStatus = WatchStatus.POSITIVE,
+            RecentEncounterDetails = "private encounter"
+        };
+        var enemy = new Player("Opponent", Server.EU, "2", "41");
+        var battle = new Battlefield([ally], [enemy])
+        {
+            BattleType = "Random \"battle\"", BattleStartTime = DateTimeOffset.FromUnixTimeMilliseconds(1700000000123)
+        };
+        var requests = new List<(string Url, string Body, string MediaType)>();
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
+            Assert.True(await ApiUtils.TryPushYuyukoAsync(battle, (url, body, type, _) =>
+            {
+                requests.Add((url, body, type));
+                return Task.CompletedTask;
+            }));
+        }
+        finally { CultureInfo.CurrentCulture = previous; }
+
+        var request = Assert.Single(requests);
+        Assert.Equal("https://dev-proxy.wows.shinoaki.com:7700/upload/wows/game/player", request.Url);
+        Assert.Equal("application/json", request.MediaType);
+        var expected = new
+        {
+            battleType = battle.BattleType,
+            time = "1700000000123",
+            infoList = new[]
+            {
+                new { server = "asia", accountId = 3123456789L, userName = ally.Name, shipId = 4285000012L,
+                    hidden = true, clanId = 6123456789L, tag = ally.ClanTag, relation = 0 },
+                new { server = "eu", accountId = -1L, userName = enemy.Name, shipId = 41L,
+                    hidden = false, clanId = -1L, tag = "", relation = 2 }
+            }
+        };
+        Assert.True(JToken.DeepEquals(JObject.FromObject(expected), JObject.Parse(request.Body)));
+    }
+
+    [Fact]
+    public async Task EmptyOrInvalidRostersNeverSendAPartialPayload()
+    {
+        int sent = 0;
+        Task Send(string url, string body, string mediaType, CancellationToken token)
+        {
+            sent++;
+            return Task.CompletedTask;
+        }
+
+        Assert.False(await ApiUtils.TryPushYuyukoAsync(new Battlefield([], []), Send));
+        var player = new Player("Malformed", Server.ASIA, "2", "not a ship");
+        var battle = new Battlefield([new Player("Valid", Server.ASIA, "0", "12")], [player]);
+        Assert.False(await ApiUtils.TryPushYuyukoAsync(battle, Send));
+        player.ShipID = "123";
+        player.ID = "9223372036854775808";
+        Assert.False(await ApiUtils.TryPushYuyukoAsync(battle, Send));
+        player.ID = "123";
+        player.Relation = "2,3";
+        Assert.False(await ApiUtils.TryPushYuyukoAsync(battle, Send));
+        Assert.Equal(0, sent);
+    }
+
+    [Fact]
+    public async Task OptionalUploadContainsBothSynchronousAndAsynchronousFailures()
+    {
+        var battle = new Battlefield([], [new Player("Visitor", Server.EU, "2", "42")]);
+        int attempts = 0;
+        Assert.False(await ApiUtils.TryPushYuyukoAsync(battle, (_, _, _, _) =>
+        {
+            attempts++;
+            throw new InvalidOperationException("private response");
+        }));
+        Assert.False(await ApiUtils.TryPushYuyukoAsync(battle, (_, _, _, _) =>
+        {
+            attempts++;
+            return Task.FromException(new OperationCanceledException());
+        }));
+        Assert.Equal(2, attempts);
+        Assert.Equal("Visitor", Assert.Single(battle.Enemies).Name);
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 3)]
+    public async Task OnlyReadsAreRetriedAfterAnAmbiguousTimeout(bool isGet, int expectedAttempts)
+    {
+        int attempts = 0;
+        var error = await Assert.ThrowsAsync<NetworkRequestException>(() =>
+            NetworkUtils.ExecuteWithRetryAsync<string>(new Uri("https://example.invalid/"), _ =>
+            {
+                attempts++;
+                throw new NetworkRequestException(ApiFailureKind.Timeout, retryAfter: TimeSpan.Zero);
+            }, isGet, CancellationToken.None));
+        Assert.Equal(ApiFailureKind.Timeout, error.FailureKind);
+        Assert.Equal(expectedAttempts, attempts);
+    }
 
     [Fact]
     public void MissingShipFileMetadataDoesNotBlockSettingsOrInventAnUpdateDate()

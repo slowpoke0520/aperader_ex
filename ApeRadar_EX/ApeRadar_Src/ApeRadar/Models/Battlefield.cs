@@ -21,21 +21,6 @@ namespace ApeRadar.Models
         public List<Player> Allies { get; set; }
         public List<Player> Enemies { get; set; }
 
-        public string GetBattlefieldInfoStrForYuyukoApiPush()
-        {
-            string playerList = "";
-            foreach (Player p in Allies)
-            {
-                playerList = $"{playerList}{p.GetPlayerInfoStrForYuyukoApiPush()}, ";
-            }
-            foreach (Player p in Enemies)
-            {
-                playerList = $"{playerList}{p.GetPlayerInfoStrForYuyukoApiPush()}, ";
-            }
-            playerList = playerList.Remove(playerList.Length - 2, 2);
-            return $@"{{""battleType"": ""{BattleType}"", ""time"": ""{BattleStartTime.ToUnixTimeMilliseconds()}"", ""infoList"": [{playerList}]}}";
-        }
-
         public Battlefield(string battleType, DateTimeOffset battleStartTime, List<Player> playerList)
         {
             BattleType = battleType;

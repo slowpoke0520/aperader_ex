@@ -144,9 +144,10 @@ namespace ApeRadar.Utils
             }
         }
 
-        private static async Task<T> ExecuteWithRetryAsync<T>(Uri uri, Func<CancellationToken, Task<T>> operation, bool isGet, CancellationToken cancellationToken)
+        internal static async Task<T> ExecuteWithRetryAsync<T>(Uri uri, Func<CancellationToken, Task<T>> operation, bool isGet, CancellationToken cancellationToken)
         {
-            const int maximumAttempts = 3;
+            // A timed-out roster upload may already have reached the server.
+            int maximumAttempts = isGet ? 3 : 1;
             for (int attempt = 1; attempt <= maximumAttempts; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
